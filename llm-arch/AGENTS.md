@@ -51,20 +51,49 @@ This file is the contract: a change that breaks a requirement below is a regress
   rows, biases), GPT-BigCode (multi-query), Qwen2 window (`max_window_layers`), Gemma 2/3 (4 norms,
   QK-norm, window pattern), Granite 4.0 pure-attention (dense MLP in `shared_intermediate_size`),
   multimodal configs (text model only, top-level `tie_word_embeddings`, the Hub gap explained as the
-  vision part). Rejected with a reason, by one deny-list (`UNSUPPORTED_TYPES` / `unsupportedListing` in
-  `model.js`, used by the loader and the model list): MLA (DeepSeek V2+, Kimi), linear-attention or
-  hybrid layers (Qwen3-Next, Qwen3.5, Granite 4.0 -h-, Nemotron-H), state-space and convolution models
-  (Mamba, Liquid LFM), per-layer embeddings (Gemma 3n).
+  vision part). Also supported: MLA with MTP (R29) and short-conv hybrids (R30). Rejected with a
+  reason, by one deny-list (`UNSUPPORTED_TYPES` / `unsupportedListing` in `model.js`, used by the
+  loader and the model list): MLA variants with extra modules or linear attention (DeepSeek-V3.2 and
+  later, Kimi Linear, LongCat), linear-attention or hybrid layers (Qwen3-Next, Qwen3.5, Granite 4.0 -h-,
+  Nemotron-H), state-space models (Mamba), Liquid families other than `lfm2` / `lfm2_moe`, per-layer
+  embeddings (Gemma 3n).
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a
-  documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers). Tested.
+  documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers; MLA RoPE
+  `inv_freq` buffers of d_rope values per layer, as in Moonlight). Tested. Presets: GPT-2, Llama 3.2 1B,
+  Llama 3.1 8B, Mistral 7B, Mixtral 8x7B, Qwen2.5 7B, Qwen3 0.6B / 8B / 30B-A3B, Gemma 2 9B, Gemma 3 1B,
+  Phi-4, OLMo 2 7B, SmolLM3 3B, LFM2 1.2B, LFM2 8B-A1B, DeepSeek-V2-Lite, DeepSeek-V3 (all exact).
 - R9. Reference numbers that must not change: Qwen3 8B KV cache 147 456 B/token (BF16), 4.5 GiB at
   32K tokens; Llama 3.1 8B LoRA r=16 on all linear layers 41 943 040 trainable params; Qwen3 30B-A3B
   ≈3.3B active; full training with AdamW and BF16 autocast = 16 B/param of state; Gemma 3 1B has
   22 of 26 layers with a 512-token window; `gangel/Slayer1B-1.10-Instruct-30.11-GGUF` counts
-  1 073 912 832 vs 1 073 912 851 in the GGUF, the gap being 19 `attn_value_residual` scalars.
-- R27. Schematic: E > 0 with L_moe = 0 is drawn as a dense MLP; norm boxes follow N_norm (1 pre-attention,
+  1 073 912 832 vs 1 073 912 851 in the GGUF, the gap being 19 `attn_value_residual` scalars;
+  LFM2-1.2B 1 170 340 608 (config.json and GGUF); LFM2-8B-A1B 8 339 929 856 from config.json and
+  8 339 930 560 from the GGUF (which stores the expert bias, 22 × 32); DeepSeek-V2-Lite 15 706 484 224;
+  DeepSeek-V3 684 489 845 504 with its MTP module, 671 026 419 200 without (= the GGUF); MLA KV cache
+  576 values per token per layer for DeepSeek (kv_lora 512 + d_rope 64).
+- R27. Schematic: a short-conv box ("Short conv (k = 3), in 10 of 16 layers") above the attention box,
+  joined by "or", when L_conv > 0; MLA drawn as d → q_lora → heads and d → kv_lora → heads with its cache
+  width; a dashed MTP box after the logits when n_mtp > 0; the MLP box named after the activation
+  (SwiGLU, GeGLU). E > 0 with L_moe = 0 is drawn as a dense MLP; norm boxes follow N_norm (1 pre-attention,
   2 + pre-MLP, 3 + post-attention, 4 + post-MLP). Substituted values keep one decimal above 10 000 and
   print exponents explicitly (× 10^) from 1e21.
+- R29. Multi-head latent attention (`deepseek_v2`, `deepseek_v3`, `kimi_k2`; GGUF `deepseek2`). Fields:
+  attention type (standard / MLA), q_lora (0 = none), kv_lora, d_nope, d_rope, d_v. Q goes d → n_q ·
+  (d_nope + d_rope), or through a q_lora bottleneck with its norm; KV goes d → kv_lora + d_rope (with a
+  kv_lora norm) → n_q · (d_nope + d_v); output n_q · d_v → d. KV cache counts the latent form, kv_lora +
+  d_rope values per token per attention layer, noting that HF Transformers eager keeps full K and V.
+  MoE layers: the first `first_k_dense_replace` are dense, then every `moe_layer_freq`-th; shared experts
+  `n_shared_experts` × `moe_intermediate_size`; `topk_method = noaux_tc` adds a stored router bias (E per
+  MoE layer). MTP (`num_nextn_predict_layers`): each module is one block, a 2d → d projection, three
+  norms and its own embedding and LM head copies; counted in P_total, not in P_active nor in inference
+  weights. GGUF has no MTP; newer conversions split kv_b into k_b / v_b and name head sizes `*_mla`.
+- R30. Short convolutions (`lfm2`, `lfm2_moe`, GGUF `lfm2` / `lfm2moe`): L_conv of the L layers mix
+  tokens with a gated depthwise convolution instead of attention, P_conv = 4 · d · d + d · k_conv per
+  layer. Layer types from `layer_types` or `full_attn_idxs`; the MLP width from `block_ff_dim` (2/3,
+  multiplier, rounded up to `block_multiple_of`); `num_dense_layers` dense MLP layers first. KV cache
+  only on L − L_conv attention layers; the conv state, L_conv · d · k_conv values per sequence, does not
+  grow with T. LoRA on conv adds r · 6d per layer (in_proj and out_proj); QLoRA quantizes them. The
+  LFM2 expert bias is a buffer (not in safetensors), but GGUF stores it as `exp_probs_b`.
 - R10. Memory model: inference = weights + KV cache (sliding-window aware), no activations. Training on
   one GPU, no sharding: 4 precision modes, 5 optimizers, full / LoRA (FP32 adapters, BF16 base) /
   QLoRA (NF4 + 0.127 or 0.5 bit constants), activations after Korthikanti et al. 2022 adapted to GQA,
@@ -83,8 +112,9 @@ This file is the contract: a change that breaks a requirement below is a regress
   "other owner…" turns the field in place into a text input with "List models"; Enter lists, Esc or
   leaving it empty returns to the list.
   Real `<select>` dropdowns, not datalists. Model list shows full-precision models only (no GGUF,
-  GPTQ, AWQ, MLX, bnb, FP8 and similar copies, no adapters or tokenizers); "Text LLMs only" on by
-  default and also hides speculative-decoding drafters (DFlash, draft, EAGLE); top 10 / 30 / 100 / all
+  GPTQ, AWQ, MLX, bnb, FP8 and similar copies, no adapters or tokenizers) and text LLMs only, always,
+  with no switch (the calculator models nothing else): no speech, embedding, vision-language or omni
+  models, no speculative-decoding drafters (DFlash, draft, EAGLE); top 10 / 30 / 100 / all
   by 30-day downloads, default 30. Option text is `name size`, plus `· gated` / `· not supported`; no
   download counts; models the loader would reject (R7) are disabled. The Hub listing stops at 1000
   repos, shown as "1000+".
@@ -113,11 +143,21 @@ This file is the contract: a change that breaks a requirement below is a regress
 
 ## Comparison and UI
 
-- R15. Two cards (A blue, B orange) share one scenario. Field groups (Dimensions, Attention, MLP / MoE,
-  Other) start at the same height in both cards (CSS subgrid), whatever the loader panel height.
-  Below 900 px the field grids tighten and the scenario stacks; A and B stay side by side down to
-  760 px, then stack, with no horizontal scrolling. A dense model (E = 0) hides its expert fields
-  (k, ff_e, S, ff_s, L_moe) behind a one-line hint; typing E > 0 shows them.
+- R15. Two cards (A blue, B orange) share one scenario. Field groups follow the schematic: "Embedding
+  and LM head" (V, P, positions, tie, MTP), "Block × L" (d, L, norm type, N_norm), "Attention" (type,
+  heads, MLA fields, biases, QK-norm, window, short-conv layers), "MLP / MoE" (type, activation, sizes,
+  experts, router bias). They start at the same height in both cards (CSS subgrid), whatever the loader
+  panel height. Below 900 px the field grids tighten and the scenario stacks; A and B stay side by side
+  down to 760 px, then stack, with no horizontal scrolling. Fields that do not apply are hidden, values
+  kept (`show` in FIELDS): expert fields when E = 0 (behind a one-line hint), MLA fields for standard
+  attention and n_kv, d_h, Q/K/V bias, QK-norm for MLA, k_conv without short-conv layers. A field hidden
+  on either side is not compared (R16).
+- R31. Architecture labels in standard abbreviations, computed live from the effective architecture
+  (`archTags` in `engine.js`): in each group legend and, joined, as a line under the model name. E.g.
+  `RoPE`, `tied` / `untied`, `MTP ×1`; `RMSNorm`, `sandwich norm`; `MHA` / `MQA` / `GQA 4:1` / `MLA`,
+  `QK-norm`, `QKV bias`, `SWA 512 ×22`, `conv 10/16`; `SwiGLU` / `GeGLU` / `GELU`, `MoE 128 top-8`,
+  `+1 shared`, `MoE in 58/61`. A label the other model lacks in the same group gets the R16 glow.
+  Activation (`hidden_act`) only names the MLP; it changes no count.
 - R16. Fields where A and B differ get one neutral violet glow (`box-shadow`, palette c7) on both sides,
   whatever the type or direction; fill and border stay normal. The direction and size sit in a semibold
   pill next to the label, in text ink: ▲ / ▼ with the signed percentage relative to the other side (both

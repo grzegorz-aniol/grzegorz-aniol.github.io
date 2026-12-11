@@ -42,7 +42,7 @@
   section { margin-top: 2.2rem; }
   .bar { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; }
   /* Each card is 6 rows (header, loader, 4 field groups) on a shared subgrid,
-     so Dimensions, Attention, ... start at the same height in A and B. */
+     so the field groups (embedding, block, attention, MLP) start at the same height in A and B. */
   .cards { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); column-gap: 1.25rem; }
   .card { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: .9rem; align-content: start; }
   .card > fieldset { margin: 0; }
@@ -55,7 +55,13 @@
   fieldset { border: 1px solid var(--line); border-left: 5px solid var(--gc, var(--line)); border-radius: 10px; margin: .9rem 0 0; padding: .6rem .9rem .9rem; background: var(--panel); }
   legend { font-weight: 700; font-size: 13px; padding: 0 .4rem; }
   legend::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--gc, var(--muted)); margin-right: .45rem; vertical-align: 0; }
-  .g-dimensions { --gc: var(--c1); } .g-attention { --gc: var(--c3); } .g-mlpmoe { --gc: var(--c4); } .g-other { --gc: var(--c6); }
+  .g-embeddingandlmhead { --gc: var(--c1); } .g-blockl { --gc: var(--c6); } .g-attention { --gc: var(--c3); } .g-mlpmoe { --gc: var(--c4); }
+  /* Architecture labels: in group legends and, joined, under the model name. */
+  .tags { display: inline-flex; flex-wrap: wrap; gap: .3rem; margin-left: .5rem; vertical-align: 1px; }
+  .tg { font: 600 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 .45em; border-radius: 5px; background: var(--chip, rgba(127,127,127,.12)); color: var(--fg); white-space: nowrap; }
+  .tg.dif { box-shadow: 0 0 0 2px var(--glow); cursor: help; }
+  .archsum { display: flex; flex-wrap: wrap; gap: .3rem; margin: .15rem 0 .35rem !important; }
+  .fld.hid { display: none; }
   .g-inference { --gc: var(--c1); } .g-training { --gc: var(--c7); } .g-loraqlora { --gc: var(--c5); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem .9rem; align-items: end; }
   label, .lbl { display: flex; flex-direction: column; gap: .15rem; font-size: 13px; }
@@ -180,7 +186,6 @@
   footer.site { margin-top: 3rem; padding: 1.2rem 0 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
   footer.site a { color: var(--muted); }
   footer.site a:hover { color: var(--link); }
-  .moe-off .fld[data-moe] { display: none; }
   .hint { display: none; font-size: 12px; margin: .6rem 0 0; }
   .moe-off .hint { display: block; }
   .seg:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
@@ -279,7 +284,8 @@
     <div>
       <h2 data-i18n="assumptions">Assumptions and sources</h2>
       <ul class="small" data-i18n="assumptions-list">
-        <li>Decoder-only Transformers only. Multi-head latent attention (DeepSeek), linear-attention and state-space hybrids are rejected on import.</li>
+        <li>Decoder-only Transformers only, with two extensions: multi-head latent attention with multi-token prediction (DeepSeek-V2, DeepSeek-V3, Kimi K2) and short-convolution hybrids (LFM2). Linear-attention and state-space hybrids, and DeepSeek-V3.2 sparse attention, are rejected on import.</li>
+        <li>MLA KV cache is counted as the compressed latent plus the shared RoPE key (kv_lora + d_rope values per token per layer), as vLLM, SGLang and llama.cpp keep it; HF Transformers in eager mode keeps full K and V instead. MTP modules count in the total but not in active parameters or served weights.</li>
         <li>Parameter counts of all presets match the Hugging Face safetensors count exactly, or differ by a stored buffer that the row note explains.</li>
         <li>Inference memory is weights plus KV cache only: no activations, runtime buffers or quantization scales.</li>
         <li>Activation memory follows Korthikanti et al., <a href="https://arxiv.org/abs/2205.05198">Reducing Activation Recomputation in Large Transformer Models</a> (2022), without dropout and adapted to grouped-query attention, gated MLPs and experts. Real kernels and frameworks differ, so treat it as an estimate.</li>

@@ -90,7 +90,8 @@ export function parseGGUF(buf) {
 }
 
 // Tensor names the formulas cover (llama.cpp naming).
-const KNOWN = /^(token_embd|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
+// token_embd_norm is LFM2's final norm. MLA: attn_q_a/q_b/kv_a_mqa/kv_b (or kv_b split into k_b and v_b).
+const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|attn_q_a|attn_q_a_norm|attn_q_b|attn_kv_a_mqa|attn_kv_a_norm|attn_kv_b|attn_k_b|attn_v_b|shortconv\.(in_proj|conv|out_proj)|exp_probs_b|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
 const numel = (t) => t.shape.reduce((a, b) => a * b, 1);
 const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
@@ -104,8 +105,8 @@ export function archFromGGUF({ kv, tensors }, name) {
   const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
   const has = (n) => n in T;
 
-  if (tensors.some((t) => /ssm_|attn_kv_a_mqa|time_mix|shortconv|conv1d/.test(t.name))) {
-    throw new LocError('{a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.', { a });
+  if (tensors.some((t) => /ssm_|time_mix|conv1d/.test(t.name))) {
+    throw new LocError('{a}: not a pure Transformer (state-space or recurrent layers), not supported.', { a });
   }
   const emb = T['token_embd.weight'];
   if (!emb) throw new LocError('GGUF has no token_embd.weight tensor.');
@@ -115,8 +116,20 @@ export function archFromGGUF({ kv, tensors }, name) {
   const n_q = get('attention.head_count');
   const n_kv = get('attention.head_count_kv') ?? n_q;
   if (!L || !n_q) throw new LocError('GGUF metadata lacks {a}.block_count or {a}.attention.head_count.', { a });
-  const q = T['blk.0.attn_q.weight'];
-  const d_h = get('attention.key_length') ?? (q ? q.shape[1] / n_q : d / n_q);
+  // The first layer may be a short-conv layer: look up attention tensors in any layer.
+  const any = (suffix) => tensors.find((t) => t.name.startsWith('blk.') && t.name.endsWith(`.${suffix}`));
+  const q = any('attn_q.weight');
+  const mla = Boolean(any('attn_kv_a_mqa.weight'));
+  const d_rope = mla ? get('rope.dimension_count') ?? 0 : 0;
+  // Newer llama.cpp conversions store the MLA head sizes under *_mla (key_length then is kv_lora + d_rope).
+  const keyLen = (mla && get('attention.key_length_mla')) || get('attention.key_length');
+  const d_h = mla ? keyLen : keyLen ?? (q ? q.shape[1] / n_q : d / n_q);
+  const mlaFields = mla ? {
+    attn: 'mla', q_lora: get('attention.q_lora_rank') ?? 0, kv_lora: get('attention.kv_lora_rank'),
+    d_rope, d_nope: keyLen - d_rope, d_v: (get('attention.value_length_mla') || get('attention.value_length')),
+  } : {};
+  const L_conv = tensors.filter((t) => /^blk\.\d+\.shortconv\.in_proj\.weight$/.test(t.name)).length;
+  const conv = any('shortconv.conv.weight');
   // A fused Q/K/V tensor hides the split; it is fine when its width equals (n_q + 2 · n_kv) · d_h.
   const qkv = T['blk.0.attn_qkv.weight'];
   const qkvWidth = (n_q + 2 * n_kv) * (get('attention.key_length') ?? d / n_q);
@@ -124,10 +137,11 @@ export function archFromGGUF({ kv, tensors }, name) {
     warnings.push(msg('Fused QKV tensor is {w} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = {exp}: check the attention fields.', { w: qkv.shape[1], exp: qkvWidth }));
   }
 
-  const qn = T['blk.0.attn_q_norm.weight'];
+  const qn = any('attn_q_norm.weight');
   const qk_norm = !qn ? 'none' : numel(qn) === d_h ? 'per_head' : 'full';
   const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : 'rmsnorm';
-  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm\.weight$/.test(t.name) && !/attn_[qk]_norm/.test(t.name)).length;
+  // Block norms only: QK-norm and the MLA latent norms belong to the attention formula.
+  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm\.weight$/.test(t.name) && !/attn_(q|k|q_a|kv_a)_norm/.test(t.name)).length;
 
   const up = T['blk.0.ffn_up.weight'];
   const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
@@ -141,16 +155,22 @@ export function archFromGGUF({ kv, tensors }, name) {
   const arch = normalizeArch({
     name: name ?? kv['general.name'] ?? a,
     V, d, L, P: get('context_length') ?? 4096,
-    n_q, n_kv, d_h,
-    qkv_bias: has('blk.0.attn_q.bias') || has('blk.0.attn_qkv.bias'),
-    o_bias: has('blk.0.attn_output.bias'),
+    n_q, n_kv, d_h, ...mlaFields,
+    qkv_bias: Boolean(any('attn_q.bias') || any('attn_qkv.bias')),
+    o_bias: Boolean(any('attn_output.bias')),
     qk_norm, W: 0, L_swa: 0,
+    L_conv, k_conv: conv ? conv.shape[0] : get('shortconv.l_cache') ?? 3,
     mlp, ff, mlp_bias: up ? has('blk.0.ffn_up.bias') : false,
+    // GGUF does not name the activation; these families use GELU, the rest SiLU.
+    act: /^(gemma|gpt2|phi2|starcoder|bloom|falcon|gptneox|gpt_neox)/.test(a) ? 'gelu' : 'silu',
     E: exps ? exps.shape[2] : 0,
     k: exps ? get('expert_used_count') ?? 0 : 0,
     ff_e: exps ? exps.shape[1] : 0,
     S: shexp ? 1 : 0, ff_s: shexp ? shexp.shape[1] : 0,
     L_moe: moeLayers,
+    router_bias: Boolean(any('exp_probs_b.bias')),
+    // MTP modules are left out of GGUF conversions (llama.cpp does not run them).
+    n_mtp: 0,
     norm, N_norm, pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
   });

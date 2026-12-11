@@ -2,12 +2,14 @@
 // Every fact drawn here is also listed as a number in the results table.
 
 import { t } from './i18n.js';
+import { mlpName as glu } from './engine.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 // Component colors, shared by the schematic and the parameter bars.
-export const PARAM_SLOTS = { emb: 1, pos: 2, attn: 3, mlp: 4, moe: 5, norm: 6, head: 7 };
+// MTP shares the colour of learned positions: no supported model has both.
+export const PARAM_SLOTS = { emb: 1, pos: 2, attn: 3, mlp: 4, moe: 5, norm: 6, head: 7, conv: 8, mtp: 2 };
 
 export function archDiagram(a) {
   // Layout constants: one place to tune spacing.
@@ -53,29 +55,46 @@ export function archDiagram(a) {
   const blockTop = y;
   y += 34;
   const bx = pad + 12;
-  if (a.N_norm >= 1) { normBox(bx, inner, t('{norm} (pre-attention)', { norm: normName })); y += GAP; }
+  if (a.N_norm >= 1) { normBox(bx, inner, t(a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
-  const type = t(a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention');
-  const qpg = Math.max(1, Math.round(a.n_q / a.n_kv));
-  const extras = [];
-  if (a.qk_norm !== 'none') extras.push('QK-norm');
-  if (a.L_swa) extras.push(t('window {W} in {L_swa}/{L} layers', { W: n(a.W), L_swa: a.L_swa, L: a.L }));
-  if (a.qkv_bias || a.o_bias) extras.push(t('biases'));
-  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, t('query heads per KV head: {q}', { q: qpg })];
-  if (extras.length) lines.push(extras.join(' · '));
-  // Head glyphs: circles are query heads, the bar under each group is its shared KV head.
-  const drawHeads = a.n_q <= 64 && a.n_kv <= a.n_q;
-  const groupW = qpg * 9 + 10;
-  const perRow = Math.max(1, Math.floor((inner - 30) / groupW));
-  const headRows = drawHeads ? Math.ceil(a.n_kv / perRow) : 0;
-  const attnTop = box(bx, inner, boxH(lines.length, headRows ? headRows * 26 + 6 : 0), PARAM_SLOTS.attn, type, lines);
-  if (drawHeads) {
-    const gy0 = attnTop + 30 + lines.length * LINE + 4;
-    for (let g = 0; g < a.n_kv; g++) {
-      const gx = bx + 15 + (g % perRow) * groupW;
-      const gy = gy0 + Math.floor(g / perRow) * 26;
-      for (let h = 0; h < qpg; h++) parts.push(`<circle cx="${gx + 4 + h * 9}" cy="${gy + 4}" r="3.3" style="fill:var(--c${PARAM_SLOTS.attn})"/>`);
-      parts.push(`<rect x="${gx}" y="${gy + 12}" width="${Math.max(7, qpg * 9 - 1)}" height="6" rx="2" class="d-kv"/>`);
+  // Token mixing: short convolutions in L_conv layers, attention in the rest (LFM2 hybrids).
+  const L_att = a.L - a.L_conv;
+  if (a.L_conv > 0) {
+    box(bx, inner, boxH(2), PARAM_SLOTS.conv, t('Short conv (k = {k}), in {n} of {L} layers', { k: a.k_conv, n: a.L_conv, L: a.L }),
+      [`d → 3d → ${t('conv')} → d = ${n(a.d)} → ${n(3 * a.d)} → ${n(a.d)}`, t('gated by the input; keeps the last {k} inputs, no KV cache', { k: a.k_conv })]);
+    if (L_att > 0) { center(y + 14, t('or')); y += 20; }
+  }
+  const inLayers = a.L_conv > 0 ? ` ${t('in {n} of {L} layers', { n: L_att, L: a.L })}` : '';
+  if (L_att > 0 && a.attn === 'mla') {
+    const lines = [
+      a.q_lora ? `Q: d → q_lora → ${t('heads')} = ${n(a.d)} → ${n(a.q_lora)} → ${a.n_q} × ${a.d_nope + a.d_rope}` : `Q: d → ${t('heads')} = ${n(a.d)} → ${a.n_q} × ${a.d_nope + a.d_rope}`,
+      `KV: d → kv_lora → ${t('heads')} = ${n(a.d)} → ${n(a.kv_lora)} → ${a.n_q} × (${a.d_nope} + ${a.d_v})`,
+      t('KV cache: kv_lora + d_rope = {w} values per token', { w: n(a.kv_lora + a.d_rope) }),
+    ];
+    box(bx, inner, boxH(lines.length), PARAM_SLOTS.attn, t('Multi-head latent attention (MLA)') + inLayers, lines);
+  } else if (L_att > 0) {
+    const type = t(a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention') + inLayers;
+    const qpg = Math.max(1, Math.round(a.n_q / a.n_kv));
+    const extras = [];
+    if (a.qk_norm !== 'none') extras.push('QK-norm');
+    if (a.L_swa) extras.push(t('window {W} in {L_swa}/{L} layers', { W: n(a.W), L_swa: a.L_swa, L: a.L }));
+    if (a.qkv_bias || a.o_bias) extras.push(t('biases'));
+    const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, t('query heads per KV head: {q}', { q: qpg })];
+    if (extras.length) lines.push(extras.join(' · '));
+    // Head glyphs: circles are query heads, the bar under each group is its shared KV head.
+    const drawHeads = a.n_q <= 64 && a.n_kv <= a.n_q;
+    const groupW = qpg * 9 + 10;
+    const perRow = Math.max(1, Math.floor((inner - 30) / groupW));
+    const headRows = drawHeads ? Math.ceil(a.n_kv / perRow) : 0;
+    const attnTop = box(bx, inner, boxH(lines.length, headRows ? headRows * 26 + 6 : 0), PARAM_SLOTS.attn, type, lines);
+    if (drawHeads) {
+      const gy0 = attnTop + 30 + lines.length * LINE + 4;
+      for (let g = 0; g < a.n_kv; g++) {
+        const gx = bx + 15 + (g % perRow) * groupW;
+        const gy = gy0 + Math.floor(g / perRow) * 26;
+        for (let h = 0; h < qpg; h++) parts.push(`<circle cx="${gx + 4 + h * 9}" cy="${gy + 4}" r="3.3" style="fill:var(--c${PARAM_SLOTS.attn})"/>`);
+        parts.push(`<rect x="${gx}" y="${gy + 12}" width="${Math.max(7, qpg * 9 - 1)}" height="6" rx="2" class="d-kv"/>`);
+      }
     }
   }
   y += GAP;
@@ -83,7 +102,7 @@ export function archDiagram(a) {
   if (a.N_norm >= 3) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
   if (a.N_norm >= 2) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
-  const mlpName = a.mlp === 'gated' ? t('Gated MLP (SwiGLU / GeGLU)') : 'MLP';
+  const mlpName = a.mlp === 'gated' ? t('Gated MLP ({name})', { name: glu(a) }) : `MLP (${glu(a)})`;
   // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
   if (a.E > 0 && a.L_moe > 0) {
     const mLines = [t('E = {E} experts, k = {k} active per token', a), t('each expert: d → ff_e → d = {d} → {ff_e} → {d}', { d: n(a.d), ff_e: n(a.ff_e) })];
@@ -114,6 +133,12 @@ export function archDiagram(a) {
   arrow();
   center(y + 10, t('next-token logits'));
   y += 18;
+  if (a.n_mtp > 0) {
+    y += 10;
+    box(pad, W - 2 * pad, boxH(2), PARAM_SLOTS.mtp, t('Multi-token prediction (MTP) × {n}', { n: a.n_mtp }),
+      [t('one more block each, fed the final hidden state and the next token'), t('predicts a token further ahead; training and speculative decoding only')], true);
+    y += 6;
+  }
 
   // Block frame first so boxes draw on top of it.
   const frameIdx = parts.findIndex((p) => p.includes('d-block'));

@@ -21,6 +21,10 @@ const MODELS = [
   ['Phi-4 14B', 'microsoft/phi-4'],
   ['OLMo 2 7B', 'allenai/OLMo-2-1124-7B'],
   ['SmolLM3 3B', 'HuggingFaceTB/SmolLM3-3B'],
+  ['LFM2 1.2B', 'LiquidAI/LFM2-1.2B'],
+  ['LFM2 8B-A1B', 'LiquidAI/LFM2-8B-A1B'],
+  ['DeepSeek-V2-Lite 16B', 'deepseek-ai/DeepSeek-V2-Lite'],
+  ['DeepSeek-V3 671B', 'deepseek-ai/DeepSeek-V3'],
 ];
 
 async function getJson(url) {
@@ -39,6 +43,6 @@ for (const [name, repo] of MODELS) {
   const { note: hf_note, unexplained } = explainHFCount(arch, hf, ours);
   if (unexplained) warnings.push(`Parameter count differs from Hugging Face by ${unexplained}.`);
   presets.push({ name, repo, arch, hf_params: hf, hf_note, warnings });
-  console.log(`${name.padEnd(16)} ours=${ours} hf=${hf} ${hf === ours ? 'exact' : hf_note ? 'explained' : 'DIFF ' + (hf - ours)}`);
+  console.log(`${name.padEnd(22)} ours=${ours} hf=${hf} ${hf === ours ? 'exact' : hf_note ? 'explained' : 'DIFF ' + (hf - ours)}`);
 }
 await writeFile(new URL('../data/presets.json', import.meta.url), JSON.stringify(presets, null, 1) + '\n');

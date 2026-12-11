@@ -3,48 +3,69 @@ import { msg, LocError } from './i18n.js';
 // Architecture description used by the calculator, and conversion from a
 // Hugging Face config.json. Only decoder-only Transformers are supported.
 
-// Form fields. `sym` is the symbol used in formulas.
+// Form fields, in four groups that follow the schematic: embedding and LM head, the block, attention, MLP.
+// `sym` is the symbol used in formulas. `show` hides a field that does not apply to this architecture
+// (its value is kept). `optional` marks fields added after spec version 1 was defined: a spec without
+// them gets the neutral default silently.
+const MLA = (a) => a.attn === 'mla';
+const STD = (a) => a.attn !== 'mla';
+const MOE = (a) => a.E > 0;
 export const FIELDS = [
-  { key: 'V', sym: 'V', label: 'Vocabulary size', group: 'Dimensions', type: 'int', min: 1 },
-  { key: 'd', sym: 'd', label: 'Hidden size', group: 'Dimensions', type: 'int', min: 1 },
-  { key: 'L', sym: 'L', label: 'Layers', group: 'Dimensions', type: 'int', min: 1 },
-  { key: 'P', sym: 'P', label: 'Max context (positions)', group: 'Dimensions', type: 'int', min: 1 },
+  { key: 'V', sym: 'V', label: 'Vocabulary size', group: 'Embedding and LM head', type: 'int', min: 1 },
+  { key: 'P', sym: 'P', label: 'Max context (positions)', group: 'Embedding and LM head', type: 'int', min: 1 },
+  { key: 'pos', label: 'Positions', group: 'Embedding and LM head', type: 'select',
+    options: [['rope', 'RoPE (no parameters)'], ['learned', 'learned (P × d)']] },
+  { key: 'tie', label: 'Tied embedding / LM head', group: 'Embedding and LM head', type: 'bool' },
+  { key: 'n_mtp', sym: 'n_mtp', label: 'MTP modules', group: 'Embedding and LM head', type: 'int', min: 0, optional: true,
+    help: 'Multi-token prediction modules (DeepSeek-V3): extra blocks that predict tokens further ahead' },
 
+  { key: 'd', sym: 'd', label: 'Hidden size', group: 'Block × L', type: 'int', min: 1 },
+  { key: 'L', sym: 'L', label: 'Layers', group: 'Block × L', type: 'int', min: 1 },
+  { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
+    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)']] },
+  { key: 'N_norm', sym: 'N_norm', label: 'Norms per layer', group: 'Block × L', type: 'int', min: 0 },
+
+  { key: 'attn', label: 'Attention type', group: 'Attention', type: 'select', optional: true,
+    options: [['std', 'MHA / GQA / MQA'], ['mla', 'MLA (multi-head latent)']] },
   { key: 'n_q', sym: 'n_q', label: 'Query heads', group: 'Attention', type: 'int', min: 1 },
-  { key: 'n_kv', sym: 'n_kv', label: 'KV heads', group: 'Attention', type: 'int', min: 1,
+  { key: 'n_kv', sym: 'n_kv', label: 'KV heads', group: 'Attention', type: 'int', min: 1, show: STD,
     help: 'n_kv = n_q: MHA, n_kv = 1: MQA, otherwise GQA' },
-  { key: 'd_h', sym: 'd_h', label: 'Head dim', group: 'Attention', type: 'int', min: 1 },
-  { key: 'qkv_bias', label: 'Q/K/V bias', group: 'Attention', type: 'bool' },
+  { key: 'd_h', sym: 'd_h', label: 'Head dim', group: 'Attention', type: 'int', min: 1, show: STD },
+  { key: 'q_lora', sym: 'q_lora', label: 'Q compression rank (0 = none)', group: 'Attention', type: 'int', min: 0, show: MLA, optional: true },
+  { key: 'kv_lora', sym: 'kv_lora', label: 'KV compression rank', group: 'Attention', type: 'int', min: 1, show: MLA, optional: true },
+  { key: 'd_nope', sym: 'd_nope', label: 'Q/K head dim without RoPE', group: 'Attention', type: 'int', min: 0, show: MLA, optional: true },
+  { key: 'd_rope', sym: 'd_rope', label: 'Q/K head dim with RoPE', group: 'Attention', type: 'int', min: 0, show: MLA, optional: true },
+  { key: 'd_v', sym: 'd_v', label: 'V head dim', group: 'Attention', type: 'int', min: 1, show: MLA, optional: true },
+  { key: 'qkv_bias', label: 'Q/K/V bias', group: 'Attention', type: 'bool', show: STD },
   { key: 'o_bias', label: 'Output proj. bias', group: 'Attention', type: 'bool' },
-  { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select',
+  { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select', show: STD,
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
+  { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
+  { key: 'k_conv', sym: 'k_conv', label: 'Conv kernel size', group: 'Attention', type: 'int', min: 1, show: (a) => a.L_conv > 0, optional: true },
 
   { key: 'mlp', label: 'MLP type', group: 'MLP / MoE', type: 'select',
-    options: [['gated', 'gated (SwiGLU / GeGLU), 3 matrices'], ['standard', 'standard, 2 matrices']] },
+    options: [['gated', 'gated (GLU), 3 matrices'], ['standard', 'standard, 2 matrices']] },
+  { key: 'act', label: 'Activation', group: 'MLP / MoE', type: 'select', optional: true,
+    options: [['silu', 'SiLU (Swish)'], ['gelu', 'GELU'], ['relu', 'ReLU']] },
   { key: 'ff', sym: 'ff', label: 'Dense MLP size', group: 'MLP / MoE', type: 'int', min: 1 },
   { key: 'mlp_bias', label: 'MLP bias', group: 'MLP / MoE', type: 'bool' },
   { key: 'E', sym: 'E', label: 'Experts (0 = dense)', group: 'MLP / MoE', type: 'int', min: 0 },
-  { key: 'k', sym: 'k', label: 'Active experts per token', group: 'MLP / MoE', type: 'int', min: 0 },
-  { key: 'ff_e', sym: 'ff_e', label: 'Expert MLP size', group: 'MLP / MoE', type: 'int', min: 0 },
-  { key: 'S', sym: 'S', label: 'Shared experts', group: 'MLP / MoE', type: 'int', min: 0 },
-  { key: 'ff_s', sym: 'ff_s', label: 'Shared expert MLP size', group: 'MLP / MoE', type: 'int', min: 0 },
-  { key: 'L_moe', sym: 'L_moe', label: 'MoE layers', group: 'MLP / MoE', type: 'int', min: 0 },
-
-  { key: 'norm', label: 'Norm type', group: 'Other', type: 'select',
-    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)']] },
-  { key: 'N_norm', sym: 'N_norm', label: 'Norms per layer', group: 'Other', type: 'int', min: 0 },
-  { key: 'pos', label: 'Positions', group: 'Other', type: 'select',
-    options: [['rope', 'RoPE (no parameters)'], ['learned', 'learned (P × d)']] },
-  { key: 'tie', label: 'Tied embedding / LM head', group: 'Other', type: 'bool' },
+  { key: 'k', sym: 'k', label: 'Active experts per token', group: 'MLP / MoE', type: 'int', min: 0, show: MOE },
+  { key: 'ff_e', sym: 'ff_e', label: 'Expert MLP size', group: 'MLP / MoE', type: 'int', min: 0, show: MOE },
+  { key: 'S', sym: 'S', label: 'Shared experts', group: 'MLP / MoE', type: 'int', min: 0, show: MOE },
+  { key: 'ff_s', sym: 'ff_s', label: 'Shared expert MLP size', group: 'MLP / MoE', type: 'int', min: 0, show: MOE },
+  { key: 'L_moe', sym: 'L_moe', label: 'MoE layers', group: 'MLP / MoE', type: 'int', min: 0, show: MOE },
+  { key: 'router_bias', label: 'Router bias (E per layer)', group: 'MLP / MoE', type: 'bool', show: MOE, optional: true },
 ];
 
 export const DEFAULT_ARCH = {
   name: 'Custom', V: 32000, d: 4096, L: 32, P: 4096,
-  n_q: 32, n_kv: 8, d_h: 128, qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0,
-  mlp: 'gated', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0,
-  norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false,
+  attn: 'std', n_q: 32, n_kv: 8, d_h: 128, q_lora: 0, kv_lora: 512, d_nope: 128, d_rope: 64, d_v: 128,
+  qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
+  mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
+  norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false, n_mtp: 0,
 };
 
 export const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -79,15 +100,21 @@ export function normalizeArch(a) {
 // The architecture the formulas use: field minimums and limits between fields applied,
 // each change explained in `notes`. The stored (typed) values are left untouched.
 export function effectiveArch(a) {
-  const e = { ...a };
+  const e = { ...DEFAULT_ARCH, ...a };
   const notes = [];
   for (const f of FIELDS) {
-    if (f.type === 'int' && f.min && e[f.key] < f.min) {
+    if (f.type === 'int' && f.min && e[f.key] < f.min && (!f.show || f.show(e))) {
       notes.push(msg('{sym} = {v} is below its minimum: {min} is used.', { sym: f.sym, v: e[f.key], min: f.min }));
       e[f.key] = f.min;
     }
   }
-  if (e.n_kv > e.n_q) {
+  if (e.attn === 'mla') {
+    // MLA has no KV heads of its own (every head gets its K and V from the latent) and no Q/K/V bias or QK-norm.
+    e.n_kv = e.n_q;
+    e.d_h = e.d_nope + e.d_rope;
+    e.qkv_bias = false;
+    e.qk_norm = 'none';
+  } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
   } else if (e.n_q % e.n_kv) {
@@ -105,20 +132,28 @@ export function effectiveArch(a) {
       if (e.ff_e === 0) notes.push(msg('ff_e = 0: the experts have no parameters.'));
     }
   }
+  if (e.L_conv > e.L) {
+    notes.push(msg('L_conv = {L_conv} is more than L = {L}: L_conv = L is used.', e));
+    e.L_conv = e.L;
+  }
+  if (e.E === 0) e.router_bias = false;
   if (e.W === 0) {
     if (e.L_swa > 0) notes.push(msg('W = 0: no sliding window, so L_swa = {L_swa} is ignored.', e));
     e.L_swa = 0;
-  } else if (e.L_swa > e.L) {
-    notes.push(msg('L_swa = {L_swa} is more than L = {L}: L_swa = L is used.', e));
-    e.L_swa = e.L;
+  } else if (e.L_swa > e.L - e.L_conv) {
+    notes.push(msg('L_swa = {L_swa} is more than the {n} attention layers: L_swa = {n} is used.', { ...e, n: e.L - e.L_conv }));
+    e.L_swa = e.L - e.L_conv;
   }
   return { arch: e, notes };
 }
 
 // Families the calculator cannot express, by Hugging Face model_type. One list for the model picker
-// (hub.js, which also matches repo tags) and the loader: MLA, hybrid linear-attention or state-space
-// layers, convolutions, per-layer embeddings.
-export const UNSUPPORTED_TYPES = /^(deepseek_v[2-9]\w*|kimi\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+// (hub.js, which also matches repo tags) and the loader: hybrid linear-attention or state-space
+// layers, per-layer embeddings, MLA variants with extra modules. Supported on purpose: MLA (deepseek_v2,
+// deepseek_v3, kimi_k2) and short convolutions (lfm2, lfm2_moe).
+export const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+const MLA_TYPES = new Set(['deepseek_v2', 'deepseek_v3', 'kimi_k2']);
+const CONV_TYPES = new Set(['lfm2', 'lfm2_moe']);
 // Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
 export function unsupportedListing(mt, name) {
   if (mt === 'granitemoehybrid') return /-h-/i.test(name);
@@ -127,7 +162,7 @@ export function unsupportedListing(mt, name) {
 
 export function unsupportedReason(mt) {
   if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
-  if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.', { mt }];
+  if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: this attention variant (extra modules on top of MLA, or linear attention) is not supported yet.', { mt }];
   return ['{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.', { mt }];
 }
 
@@ -151,15 +186,18 @@ export function fromHFConfig(raw, name) {
   // model_type is untrusted text (pasted configs): bounded before it appears in any message.
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
-  if (c.kv_lora_rank != null) throw new LocError('{mt}: multi-head latent attention (MLA) is not supported yet.', { mt });
   const why = unsupportedReason(mt);
   if (why) throw new LocError(...why);
-  const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention'];
+  const isMla = MLA_TYPES.has(mt);
+  const isConv = CONV_TYPES.has(mt);
+  if (c.kv_lora_rank != null && !isMla) throw new LocError('{mt}: multi-head latent attention (MLA) is not supported for this family yet.', { mt });
+  const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention', ...(isConv ? ['conv'] : [])];
   if (Array.isArray(c.layer_types) && c.layer_types.some((t) => !ATTN_LAYERS.includes(t))) {
     throw new LocError('{mt}: hybrid layers ({types}) are not supported.', { mt, types: cleanText([...new Set(c.layer_types)].join(', '), '?') });
   }
 
   const pick = (...keys) => { for (const k of keys) if (c[k] != null) return c[k]; return undefined; };
+  const posInt = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
   const d = pick('hidden_size', 'n_embd', 'd_model');
   const L = pick('num_hidden_layers', 'n_layer', 'num_layers');
   const n_q = pick('num_attention_heads', 'n_head');
@@ -181,14 +219,14 @@ export function fromHFConfig(raw, name) {
   let tie = c.tie_word_embeddings ?? raw.tie_word_embeddings;
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
-    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$/.test(mt)) {
+    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$|^lfm2/.test(mt)) {
       warnings.push(msg('tie_word_embeddings not set: assumed {tie} (Transformers default).', { tie }));
     }
   }
 
   let mlp = 'gated';
   if (STANDARD_MLP.has(mt)) mlp = 'standard';
-  else if (!GATED_MLP.has(mt)) warnings.push(msg('Unknown family "{mt}": assumed gated MLP (3 matrices). Check the MLP type.', { mt }));
+  else if (!GATED_MLP.has(mt) && !isMla && !isConv) warnings.push(msg('Unknown family "{mt}": assumed gated MLP (3 matrices). Check the MLP type.', { mt }));
 
   const isGpt2 = mt === 'gpt2' || mt === 'gpt_bigcode';
   const isOpt = mt === 'opt';
@@ -196,6 +234,19 @@ export function fromHFConfig(raw, name) {
   // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
   const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
   let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
+  // LFM2 derives its MLP width from block_ff_dim: 2/3 of it, times a multiplier, rounded up to a multiple.
+  if (mt === 'lfm2' && c.block_ff_dim) {
+    ff = c.block_ff_dim;
+    if (c.block_auto_adjust_ff_dim) {
+      ff = Math.floor((2 * ff) / 3);
+      if (c.block_ffn_dim_multiplier) ff = Math.floor(c.block_ffn_dim_multiplier * ff);
+      const m = posInt(c.block_multiple_of) || 1;
+      ff = m * Math.ceil(ff / m);
+    }
+  }
+  // Activation: names the GLU variant (SwiGLU, GeGLU); it does not change the counts.
+  const actName = String(pick('hidden_act', 'hidden_activation', 'activation_function') ?? 'silu').toLowerCase();
+  const act = /gelu/.test(actName) ? 'gelu' : /relu/.test(actName) ? 'relu' : 'silu';
 
   // Biases.
   let qkv_bias = Boolean(c.attention_bias);
@@ -208,7 +259,7 @@ export function fromHFConfig(raw, name) {
   const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
   const N_norm = /^gemma[23]/.test(mt) ? 4 : 2;
   let qk_norm = 'none';
-  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text') qk_norm = 'per_head';
+  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2') qk_norm = 'full';
 
   const pos = isGpt2 || isOpt ? 'learned' : 'rope';
@@ -233,6 +284,23 @@ export function fromHFConfig(raw, name) {
     if (L_swa > 0) W = sw;
   }
 
+  // Short convolutions (LFM2): layers listed as "conv" in layer_types, or all but full_attn_idxs.
+  let L_conv = 0;
+  let k_conv = 3;
+  if (isConv) {
+    if (Array.isArray(c.layer_types)) L_conv = c.layer_types.filter((t) => t === 'conv').length;
+    else if (Array.isArray(c.full_attn_idxs)) L_conv = Math.max(0, L - new Set(c.full_attn_idxs.filter((i) => Number.isInteger(i) && i >= 0 && i < L)).size);
+    k_conv = posInt(c.conv_L_cache) || 3;
+    if (c.conv_bias) warnings.push(msg('Short-conv biases are not counted.'));
+  }
+
+  // Multi-head latent attention (DeepSeek V2/V3, Kimi K2): K and V come from one compressed latent.
+  const mla = isMla ? {
+    attn: 'mla', q_lora: posInt(c.q_lora_rank), kv_lora: c.kv_lora_rank,
+    d_nope: c.qk_nope_head_dim, d_rope: c.qk_rope_head_dim, d_v: c.v_head_dim,
+  } : {};
+  const n_mtp = isMla ? posInt(c.num_nextn_predict_layers) : 0;
+
   // Mixture of experts.
   let E = pick('num_local_experts', 'num_experts', 'n_routed_experts') ?? 0;
   let k = E ? pick('num_experts_per_tok', 'top_k') ?? 0 : 0;
@@ -240,8 +308,23 @@ export function fromHFConfig(raw, name) {
   let S = 0;
   let ff_s = 0;
   let L_moe = 0;
+  let router_bias = false;
   if (E) {
-    if (mt === 'mixtral') {
+    if (isMla) {
+      // The first first_k_dense_replace layers are dense; after them every moe_layer_freq-th layer is MoE.
+      ff_e = c.moe_intermediate_size ?? ff;
+      const fk = Math.max(0, Math.min(L, posInt(c.first_k_dense_replace)));
+      const freq = posInt(c.moe_layer_freq) || 1;
+      L_moe = Number.isFinite(L) && L > fk ? Math.floor((L - 1) / freq) - Math.ceil(fk / freq) + 1 : 0;
+      S = posInt(c.n_shared_experts);
+      ff_s = S ? ff_e : 0;
+      // noaux_tc routing keeps a per-expert score bias as a parameter (e_score_correction_bias).
+      router_bias = c.topk_method === 'noaux_tc';
+    } else if (mt === 'lfm2_moe') {
+      ff_e = c.moe_intermediate_size ?? ff;
+      L_moe = Math.max(0, L - Math.min(L, posInt(c.num_dense_layers)));
+      // LFM2's expert bias is a buffer: not in safetensors (GGUF stores it, see gguf.js).
+    } else if (mt === 'mixtral') {
       ff_e = ff;
       L_moe = L;
     } else {
@@ -262,8 +345,8 @@ export function fromHFConfig(raw, name) {
 
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
-    V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa,
-    mlp, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, norm, N_norm, pos, tie,
+    V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, pos, tie, n_mtp,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
@@ -277,6 +360,9 @@ export function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   }
   if (arch.tie && hf - ours === arch.V * arch.d) {
     return { note: msg('safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d'), unexplained: 0 };
+  }
+  if (arch.attn === 'mla' && hf - ours === arch.L * arch.d_rope) {
+    return { note: msg('safetensors also stores a RoPE inv_freq buffer of d_rope values per layer, which is not a parameter'), unexplained: 0 };
   }
   if (hf - ours === arch.L * arch.P * arch.P) {
     return { note: msg('safetensors also stores L causal-mask buffers of P × P values, which are not parameters'), unexplained: 0 };

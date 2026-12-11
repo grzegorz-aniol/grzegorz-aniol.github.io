@@ -54,7 +54,8 @@ export function importSpec(o) {
   if (bad.length) throw new LocError('invalid values in {fields}', { fields: `${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}` });
 
   const warnings = [];
-  const missing = FIELDS.filter((f) => !(f.key in loaded)).map((f) => f.key);
+  // Fields added later (optional) get their neutral default silently: older specs stay valid.
+  const missing = FIELDS.filter((f) => !f.optional && !(f.key in loaded)).map((f) => f.key);
   if (missing.length) warnings.push(msg('The spec lacks {fields}: defaults are used.', { fields: missing.join(', ') }));
   if (unknown) warnings.push(msg('Unknown fields ignored: {n}.', { n: unknown }));
 

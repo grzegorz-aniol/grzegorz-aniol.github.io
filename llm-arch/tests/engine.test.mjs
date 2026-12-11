@@ -89,7 +89,8 @@ test('gradient checkpointing reduces activation memory', () => {
 });
 
 test('unsupported architectures are rejected with a reason', () => {
-  assert.throws(() => fromHFConfig({ model_type: 'deepseek_v3', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1, kv_lora_rank: 512 }), /MLA/);
+  assert.throws(() => fromHFConfig({ model_type: 'deepseek_v32', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1, kv_lora_rank: 512 }), /not supported/);
+  assert.throws(() => fromHFConfig({ model_type: 'mistral', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1, kv_lora_rank: 512 }), /MLA/);
   assert.throws(() => fromHFConfig({ model_type: 'qwen3_next', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1 }), /not supported/);
 });
 
@@ -179,7 +180,7 @@ test('owner listing keeps full-precision language models only', async () => {
   ];
   const out = filterOwnerModels(raw);
   assert.deepEqual(out.map((m) => m.id), ['Qwen/Qwen3-8B', 'LiquidAI/LFM2-1.2B']);
-  assert.equal(out[1].unsupported, true);
+  assert.equal(out[1].unsupported, false);
 });
 
 test('model list: text LLMs only, most downloaded first, cut to top N', async () => {
@@ -190,12 +191,11 @@ test('model list: text LLMs only, most downloaded first, cut to top N', async ()
     m('Qwen/Qwen3-TTS-1.7B', 'text-generation', 9999), m('Qwen/Qwen2.5-VL-7B-Instruct', 'image-text-to-text', 800),
     m('Qwen/Qwen3-32B', 'text-generation', 100),
   ]);
-  const llm = selectModels(models, { llmOnly: true, top: 2 });
+  const llm = selectModels(models, { top: 2 });
   assert.equal(llm.matching, 3);
   assert.deepEqual(llm.shown.map((x) => x.name), ['Qwen3-0.6B', 'Qwen3-8B']);
-  assert.equal(selectModels(models, { llmOnly: false, top: 0 }).shown.length, 5);
   // The most downloaded are kept, then shown in natural name order.
-  assert.deepEqual(selectModels(models, { llmOnly: true, top: 0 }).shown.map((x) => x.name), ['Qwen3-0.6B', 'Qwen3-8B', 'Qwen3-32B']);
+  assert.deepEqual(selectModels(models, { top: 0 }).shown.map((x) => x.name), ['Qwen3-0.6B', 'Qwen3-8B', 'Qwen3-32B']);
 });
 
 test('natural sort: numbers in names compare as numbers, case ignored', async () => {
@@ -281,8 +281,8 @@ test('family fixes: OPT, GPT-BigCode, Qwen2 window, multimodal tie and vision ga
 
 test('one deny-list for the loader and the model picker (R7, R12)', async () => {
   const { filterOwnerModels } = await import('../js/hub.js');
-  for (const mt of ['deepseek_v3', 'deepseek_v4', 'qwen3_next', 'qwen3_5_text', 'nemotron_h', 'lfm2']) assert.ok(unsupportedReason(mt), mt);
-  for (const mt of ['llama', 'qwen2', 'qwen3', 'qwen3_moe', 'gemma3_text', 'gpt_oss', 'glm4_moe']) assert.equal(unsupportedReason(mt), null, mt);
+  for (const mt of ['deepseek_v32', 'deepseek_v4', 'kimi_linear', 'qwen3_next', 'qwen3_5_text', 'nemotron_h', 'lfm3', 'lfm2_vl_audio']) assert.ok(unsupportedReason(mt), mt);
+  for (const mt of ['llama', 'qwen2', 'qwen3', 'qwen3_moe', 'gemma3_text', 'gpt_oss', 'glm4_moe', 'deepseek_v2', 'deepseek_v3', 'kimi_k2', 'lfm2', 'lfm2_moe']) assert.equal(unsupportedReason(mt), null, mt);
   assert.throws(() => fromHFConfig({ model_type: 'nemotron_h', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1 }), /not supported/);
   const m = (id, extra) => ({ id, pipeline_tag: 'text-generation', tags: ['safetensors'], ...extra });
   const out = Object.fromEntries(filterOwnerModels([
@@ -392,4 +392,79 @@ test('MoE layer count is arithmetic, and limit notes show the typed values', () 
   assert.deepEqual(notes({ k: 200 }), ['k = 200 is more than E = 128: k = E is used.']);
   assert.deepEqual(notes({ W: 0, L_swa: 22 }), ['W = 0: no sliding window, so L_swa = 22 is ignored.']);
   assert.deepEqual(notes({ n_kv: 40 }), ['n_kv = 40 is more than n_q = 32: n_kv = n_q is used.']);
+});
+
+test('short convolutions (LFM2): KV cache on attention layers only, a fixed conv state, config import', () => {
+  const a = preset('LFM2 1.2B');
+  assert.equal(a.L_conv, 10);
+  const r = compute(normalizeArch(a), sc({ T: 1000, B: 2 }));
+  // 6 attention layers × 2 · 8 KV heads × 64 × 2 bytes.
+  assert.equal(row(r.inf, 'kv_tok').value, 6 * 2 * 8 * 64 * 2);
+  assert.equal(row(r.inf, 'M_state').value, 10 * 2048 * 3 * 2 * 2);
+  assert.equal(row(r.params, 'P_conv').value, 4 * 2048 * 2048 + 2048 * 3);
+  // Layer types from full_attn_idxs; the MLP width derived from block_ff_dim.
+  const { arch } = fromHFConfig({ model_type: 'lfm2', vocab_size: 65536, hidden_size: 2048, num_hidden_layers: 16, num_attention_heads: 32, num_key_value_heads: 8,
+    full_attn_idxs: [2, 5, 8, 10, 12, 14], conv_L_cache: 3, block_ff_dim: 12288, block_auto_adjust_ff_dim: true, block_ffn_dim_multiplier: 1, block_multiple_of: 256, tie_embedding: true });
+  assert.equal(arch.L_conv, 10);
+  assert.equal(arch.ff, 8192);
+  assert.equal(compute(arch, sc()).totals.params, 1170340608);
+});
+
+test('MLA (DeepSeek-V3): latent KV cache, MTP counted in the total but not in active or served weights', () => {
+  const a = normalizeArch(preset('DeepSeek-V3 671B'));
+  const r = compute(a, sc({ T: 1, B: 1 }));
+  assert.equal(row(r.props, 'kv_w').value, 576);
+  assert.equal(row(r.inf, 'kv_tok').value, 61 * 576 * 2);
+  const mtp = row(r.params, 'P_mtp').value;
+  assert.equal(r.totals.params - mtp, 671026419200); // the GGUF total, which has no MTP module
+  assert.equal(row(r.inf, 'M_w_inf').value, (r.totals.params - mtp) * 2);
+  assert.ok(row(r.params, 'P_active').value < 38e9);
+  // first_k_dense_replace and moe_layer_freq give the MoE layer count without a loop over L.
+  const t0 = Date.now();
+  const { arch } = fromHFConfig({ model_type: 'deepseek_v3', vocab_size: 10, hidden_size: 8, num_hidden_layers: 1e12, num_attention_heads: 2,
+    q_lora_rank: null, kv_lora_rank: 4, qk_nope_head_dim: 2, qk_rope_head_dim: 2, v_head_dim: 2, n_routed_experts: 4, num_experts_per_tok: 2,
+    moe_intermediate_size: 4, first_k_dense_replace: 3, moe_layer_freq: 1, intermediate_size: 16 });
+  assert.ok(Date.now() - t0 < 200);
+  assert.equal(arch.L_moe, 1e12 - 3);
+  assert.equal(arch.q_lora, 0);
+});
+
+test('GGUF: LFM2 short-conv and DeepSeek MLA tensors map to the same fields as config.json', async () => {
+  const { archFromGGUF } = await import('../js/gguf.js');
+  const d = 8, V = 16;
+  const tn = (name, shape) => ({ name, shape });
+  const lfm = [tn('token_embd.weight', [d, V]), tn('token_embd_norm.weight', [d])];
+  for (let l = 0; l < 3; l++) {
+    lfm.push(tn(`blk.${l}.attn_norm.weight`, [d]), tn(`blk.${l}.ffn_norm.weight`, [d]), tn(`blk.${l}.ffn_gate.weight`, [d, 12]), tn(`blk.${l}.ffn_up.weight`, [d, 12]), tn(`blk.${l}.ffn_down.weight`, [12, d]));
+    if (l === 1) lfm.push(tn('blk.1.attn_q.weight', [d, d]), tn('blk.1.attn_k.weight', [d, 4]), tn('blk.1.attn_v.weight', [d, 4]), tn('blk.1.attn_output.weight', [d, d]), tn('blk.1.attn_q_norm.weight', [4]), tn('blk.1.attn_k_norm.weight', [4]));
+    else lfm.push(tn(`blk.${l}.shortconv.in_proj.weight`, [d, 3 * d]), tn(`blk.${l}.shortconv.conv.weight`, [3, d]), tn(`blk.${l}.shortconv.out_proj.weight`, [d, d]));
+  }
+  const g1 = archFromGGUF({ kv: { 'general.architecture': 'lfm2', 'lfm2.block_count': 3, 'lfm2.attention.head_count': 2, 'lfm2.attention.head_count_kv': { head: [0, 1, 0] }, 'lfm2.attention.key_length': 4 }, tensors: lfm }, 'lfm');
+  assert.deepEqual([g1.arch.L_conv, g1.arch.k_conv, g1.arch.qk_norm, g1.arch.N_norm, g1.arch.tie], [2, 3, 'per_head', 2, true]);
+  assert.equal(compute(g1.arch, sc()).totals.params, g1.params);
+  assert.equal(g1.extraParams, 0);
+
+  const ds = [tn('token_embd.weight', [d, V]), tn('output.weight', [d, V]), tn('output_norm.weight', [d]),
+    tn('blk.0.attn_norm.weight', [d]), tn('blk.0.ffn_norm.weight', [d]), tn('blk.0.attn_q.weight', [d, 2 * 6]),
+    tn('blk.0.attn_kv_a_mqa.weight', [d, 4 + 2]), tn('blk.0.attn_kv_a_norm.weight', [4]), tn('blk.0.attn_kv_b.weight', [4, 2 * (4 + 4)]),
+    tn('blk.0.attn_output.weight', [2 * 4, d]), tn('blk.0.ffn_gate.weight', [d, 16]), tn('blk.0.ffn_up.weight', [d, 16]), tn('blk.0.ffn_down.weight', [16, d])];
+  const g2 = archFromGGUF({ kv: { 'general.architecture': 'deepseek2', 'deepseek2.block_count': 1, 'deepseek2.attention.head_count': 2, 'deepseek2.attention.kv_lora_rank': 4,
+    'deepseek2.attention.key_length': 6, 'deepseek2.attention.value_length': 4, 'deepseek2.rope.dimension_count': 2 }, tensors: ds }, 'ds');
+  assert.deepEqual([g2.arch.attn, g2.arch.kv_lora, g2.arch.d_nope, g2.arch.d_rope, g2.arch.d_v, g2.arch.N_norm], ['mla', 4, 4, 2, 4, 2]);
+  assert.equal(compute(g2.arch, sc()).totals.params, g2.params);
+});
+
+test('architecture labels and older specs without the new fields', async () => {
+  const { archTags } = await import('../js/engine.js');
+  const { exportSpec, importSpec } = await import('../js/spec.js');
+  assert.deepEqual(archTags(normalizeArch(preset('Gemma 3 1B'))).Attention, ['MQA', 'QK-norm', 'SWA 512 ×22']);
+  assert.deepEqual(archTags(normalizeArch(preset('Gemma 3 1B')))['MLP / MoE'], ['GeGLU']);
+  assert.deepEqual(archTags(normalizeArch(preset('LFM2 8B-A1B')))['MLP / MoE'], ['SwiGLU', 'MoE 32 top-4', 'MoE in 22/24']);
+  assert.deepEqual(archTags(normalizeArch(preset('DeepSeek-V3 671B')))['Embedding and LM head'], ['RoPE', 'untied', 'MTP ×1']);
+  // A spec written before MLA, short conv and MTP existed: no "lacks" warning, neutral defaults.
+  const spec = exportSpec({ arch: normalizeArch(preset('Qwen3 8B')), orig: normalizeArch(preset('Qwen3 8B')), kind: 'preset', repo: 'Qwen/Qwen3-8B' });
+  for (const k of ['attn', 'q_lora', 'kv_lora', 'd_nope', 'd_rope', 'd_v', 'L_conv', 'k_conv', 'act', 'router_bias', 'n_mtp']) { delete spec.loaded[k]; delete spec.edited?.[k]; }
+  const got = importSpec(spec);
+  assert.deepEqual(got.warnings, []);
+  assert.equal(compute(got.arch, sc()).totals.params, 8190735360);
 });

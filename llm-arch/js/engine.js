@@ -67,21 +67,39 @@ function archVars(a) {
   return {
     V: a.V, d: a.d, L: a.L, P: a.P, n_q: a.n_q, n_kv: a.n_kv, d_h: a.d_h, ff: a.ff,
     E: a.E, k: a.k, ff_e: a.ff_e, S: a.S, ff_s: a.ff_s, L_moe: a.L_moe, L_dense: a.L - a.L_moe,
-    N_norm: a.N_norm, W: a.W, L_swa: a.L_swa, L_full: a.L - a.L_swa,
+    N_norm: a.N_norm, W: a.W, L_conv: a.L_conv, k_conv: a.k_conv, L_att: a.L - a.L_conv,
+    L_swa: a.L_swa, L_full: a.L - a.L_conv - a.L_swa,
+    q_lora: a.q_lora, kv_lora: a.kv_lora, d_nope: a.d_nope, d_rope: a.d_rope, d_v: a.d_v, n_mtp: a.n_mtp,
   };
 }
+
+// Display names of the MLP: the GLU variant follows the activation.
+const GLU = { silu: 'SwiGLU', gelu: 'GeGLU', relu: 'ReGLU' };
+const ACT = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' };
+export const mlpName = (a) => (a.mlp === 'gated' ? GLU[a.act] ?? 'GLU' : ACT[a.act] ?? 'MLP');
+
+// MLA, as formula terms: the Q path (direct, or through a q_lora bottleneck), the KV latent, the output.
+const mlaQ = (a) => (a.q_lora ? 'd · q_lora + q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
+const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 
 // Number of matrices in one MLP: gated (gate, up, down) = 3, standard (up, down) = 2.
 const nMat = (a) => (a.mlp === 'gated' ? 3 : 2);
 
 function properties(a, vars) {
   const r = new Rows(vars);
-  const type = a.n_kv === a.n_q ? 'MHA (multi-head)' : a.n_kv === 1 ? 'MQA (multi-query)' : 'GQA (grouped-query)';
-  r.text('attn_type', 'Attention type', type, 'n_kv = n_q → MHA; n_kv = 1 → MQA; otherwise GQA');
-  r.add('q_per_kv', 'Query heads per KV head', 'n_q / n_kv', 'ratio');
-  r.add('attn_width', 'Attention width (Q heads × head dim)', 'n_q · d_h', 'count');
-  r.add('attn_width_ratio', 'Attention width / hidden size', 'n_q · d_h / d', 'ratio');
-  r.add('kv_width', 'K (or V) width', 'n_kv · d_h', 'count');
+  const mla = a.attn === 'mla';
+  const type = mla ? 'MLA (multi-head latent)' : a.n_kv === a.n_q ? 'MHA (multi-head)' : a.n_kv === 1 ? 'MQA (multi-query)' : 'GQA (grouped-query)';
+  r.text('attn_type', 'Attention type', type, mla ? 'attn = mla' : 'n_kv = n_q → MHA; n_kv = 1 → MQA; otherwise GQA');
+  if (mla) r.text('q_per_kv', 'Query heads per KV head', '—', 'MLA: K and V per head, from one latent');
+  else r.add('q_per_kv', 'Query heads per KV head', 'n_q / n_kv', 'ratio');
+  r.add('attn_width', 'Attention width (Q heads × head dim)', mla ? 'n_q · (d_nope + d_rope)' : 'n_q · d_h', 'count');
+  r.add('attn_width_ratio', 'Attention width / hidden size', mla ? 'n_q · (d_nope + d_rope) / d' : 'n_q · d_h / d', 'ratio');
+  if (mla) r.text('kv_width', 'K (or V) width', '—', 'MLA');
+  else r.add('kv_width', 'K (or V) width', 'n_kv · d_h', 'count');
+  r.add('kv_w', 'KV cache values per token, one layer', mla ? 'kv_lora + d_rope' : '2 · n_kv · d_h', 'count',
+    { note: mla ? 'the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers eager keeps full K and V' : 'a key and a value per KV head' });
+  r.add('L_att', 'Attention layers', 'L − L_conv', 'count');
+  r.add('L_conv_p', 'Short-conv layers', 'L_conv', 'count');
   r.add('L_dense', 'Dense MLP layers', 'L − L_moe', 'count');
   r.add('mlp_ratio', 'Dense MLP expansion', 'ff / d', 'ratio',
     vars.L_dense === 0 ? { note: 'no dense MLP layers in this model' } : {});
@@ -93,15 +111,16 @@ function properties(a, vars) {
     r.text('expert_ratio', 'Expert MLP expansion', '—', 'E = 0');
     r.text('active_experts', 'Active experts per token', '—', 'E = 0');
   }
-  r.add('L_full_p', 'Full-attention layers', 'L − L_swa', 'count');
+  r.add('L_full_p', 'Full-attention layers', 'L_att − L_swa', 'count');
   r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
-  r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? 'gated, 3 matrices (gate, up, down)' : 'standard, 2 matrices (up, down)', 'mlp');
+  r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? ['{name}: gated, 3 matrices (gate, up, down)', { name: mlpName(a) }] : ['{name}: standard, 2 matrices (up, down)', { name: mlpName(a) }], 'mlp, act');
   r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
   const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
   r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
   r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
   r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
+  r.add('mtp_p', 'Multi-token prediction (MTP) modules', 'n_mtp', 'count');
   return r.list;
 }
 
@@ -112,13 +131,22 @@ function parameters(a, vars, meta) {
   r.add('P_pos', 'Position embedding', a.pos === 'learned' ? 'P · d' : '0', 'params',
     a.pos === 'learned' ? {} : { note: 'RoPE has no parameters' });
 
-  const attn = ['d · n_q · d_h', '2 · d · n_kv · d_h', 'n_q · d_h · d'];
-  const attnNote = ['Q projection', 'K and V projections', 'output projection'];
-  if (a.qkv_bias) { attn.push('n_q · d_h + 2 · n_kv · d_h'); attnNote.push('Q/K/V biases'); }
+  let attn;
+  let attnNote;
+  if (a.attn === 'mla') {
+    attn = [mlaQ(a), 'd · (kv_lora + d_rope) + kv_lora', 'kv_lora · n_q · (d_nope + d_v)', 'n_q · d_v · d'];
+    attnNote = [a.q_lora ? 'Q: down to q_lora, norm, up to the heads' : 'Q projection', 'KV latent and shared RoPE key, with its norm', 'K and V of every head from the latent', 'output projection'];
+  } else {
+    attn = ['d · n_q · d_h', '2 · d · n_kv · d_h', 'n_q · d_h · d'];
+    attnNote = ['Q projection', 'K and V projections', 'output projection'];
+    if (a.qkv_bias) { attn.push('n_q · d_h + 2 · n_kv · d_h'); attnNote.push('Q/K/V biases'); }
+    if (a.qk_norm === 'per_head') { attn.push('2 · d_h'); attnNote.push('QK-norm weights (one per head dim, shared by heads)'); }
+    if (a.qk_norm === 'full') { attn.push('n_q · d_h + n_kv · d_h'); attnNote.push('QK-norm weights over full projections'); }
+  }
   if (a.o_bias) { attn.push('d'); attnNote.push('output bias'); }
-  if (a.qk_norm === 'per_head') { attn.push('2 · d_h'); attnNote.push('QK-norm weights (one per head dim, shared by heads)'); }
-  if (a.qk_norm === 'full') { attn.push('n_q · d_h + n_kv · d_h'); attnNote.push('QK-norm weights over full projections'); }
   r.add('P_attn', 'Attention, one layer', attn.join(' + '), 'params', { note: ['terms: {list}', { list: attnNote.map((x) => t(x)).join('; ') }] });
+  r.add('P_conv', 'Short conv, one layer', a.L_conv > 0 ? '4 · d · d + d · k_conv' : '0', 'params',
+    { note: a.L_conv > 0 ? 'in_proj (d → 3d), depthwise conv (k_conv per channel), out_proj (d → d)' : 'no short-conv layers' });
 
   let mlp = `${m} · d · ff`;
   if (a.mlp_bias) mlp += a.mlp === 'gated' ? ' + 2 · ff + d' : ' + ff + d';
@@ -127,29 +155,38 @@ function parameters(a, vars, meta) {
 
   if (a.E > 0) {
     let moe = `E · ${m} · d · ff_e + d · E`;
+    if (a.router_bias) moe += ' + E';
     if (a.S > 0) moe += ` + S · ${m} · d · ff_s`;
     r.add('P_moe', 'MoE MLP, one layer', moe, 'params',
-      { note: a.S ? 'E experts + router (d · E) + shared experts' : 'E experts + router (d · E)' });
+      { note: lit([t('E experts + router (d · E)'), a.router_bias && t('router bias (E)'), a.S && t('shared experts')].filter(Boolean).join(' + ')) });
   } else {
     r.add('P_moe', 'MoE MLP, one layer', '0', 'params', { note: 'dense model' });
   }
   r.add('P_norm', 'Norms, one layer', a.norm === 'rmsnorm' ? 'N_norm · d' : 'N_norm · 2 · d', 'params',
     { note: a.norm === 'rmsnorm' ? 'RMSNorm has a weight vector' : 'LayerNorm has a weight and a bias vector' });
 
-  r.add('P_attn_all', 'Attention, all layers', 'L · P_attn', 'params');
+  r.add('P_attn_all', 'Attention, all layers', 'L_att · P_attn', 'params');
+  r.add('P_conv_all', 'Short conv, all layers', 'L_conv · P_conv', 'params');
   r.add('P_mlp_all', 'Dense MLP, all layers', 'L_dense · P_mlp', 'params');
   r.add('P_moe_all', 'MoE MLP, all layers', 'L_moe · P_moe', 'params');
   r.add('P_norm_all', 'Norms, all layers + final', a.norm === 'rmsnorm' ? 'L · P_norm + d' : 'L · P_norm + 2 · d', 'params');
   r.add('P_head', 'LM head', a.tie ? '0' : 'V · d', 'params',
     a.tie ? { note: 'tied: reuses the token embedding matrix' } : {});
-  r.add('P_total', 'Total parameters', 'P_emb + P_pos + P_attn_all + P_mlp_all + P_moe_all + P_norm_all + P_head', 'params', { strong: true });
+  if (a.n_mtp > 0) {
+    r.add('P_mtp', 'MTP modules', `n_mtp · (P_attn + ${a.L_moe > 0 ? 'P_moe' : 'P_mlp'} + P_norm + 2 · d · d + ${a.norm === 'rmsnorm' ? '3 · d' : '6 · d'} + 2 · V · d)`, 'params',
+      { note: 'each: one block, a 2d → d projection, three norms, and its own copies of the embedding and LM head' });
+  } else {
+    r.add('P_mtp', 'MTP modules', '0', 'params', { note: 'no multi-token prediction modules' });
+  }
+  r.add('P_total', 'Total parameters', 'P_emb + P_pos + P_attn_all + P_conv_all + P_mlp_all + P_moe_all + P_norm_all + P_head + P_mtp', 'params', { strong: true });
   r.add('P_nonemb', 'Non-embedding parameters', 'P_total − P_emb − P_pos − P_head', 'params');
   r.add('emb_share', 'Embedding + LM head share', '(P_emb + P_head) / P_total · 100', 'percent');
   if (a.E > 0) {
-    r.add('P_active', 'Active parameters per token', `P_total − L_moe · (E − k) · ${m} · d · ff_e`, 'params',
-      { strong: true, note: 'all experts minus the ones not routed to' });
+    r.add('P_active', 'Active parameters per token', `P_total${a.n_mtp ? ' − P_mtp' : ''} − L_moe · (E − k) · ${m} · d · ff_e`, 'params',
+      { strong: true, note: a.n_mtp ? 'all experts minus the ones not routed to, without the MTP modules' : 'all experts minus the ones not routed to' });
   } else {
-    r.add('P_active', 'Active parameters per token', 'P_total', 'params', { note: 'dense: every parameter is active' });
+    r.add('P_active', 'Active parameters per token', a.n_mtp ? 'P_total − P_mtp' : 'P_total', 'params',
+      { note: a.n_mtp ? 'dense: every parameter is active, without the MTP modules' : 'dense: every parameter is active' });
   }
   r.add('active_share', 'Active share', 'P_active / P_total · 100', 'percent');
   if (meta?.hf_params) {
@@ -167,16 +204,23 @@ function parameters(a, vars, meta) {
 function inference(a, sc, vars) {
   Object.assign(vars, { T: sc.T, B: sc.B, w_bits: sc.w_bits, kv_bits: sc.kv_bits });
   const r = new Rows(vars);
-  r.add('M_w_inf', 'Weights', 'P_total · w_bits / 8', 'bytes', { note: 'all experts resident; quantization scales not counted' });
-  r.add('kv_tok', 'KV cache per token (all layers)', '2 · L · n_kv · d_h · kv_bits / 8', 'bytes',
-    { note: 'a key and a value per KV head per layer' });
+  if (a.n_mtp > 0) {
+    r.add('M_w_inf', 'Weights', '(P_total − P_mtp) · w_bits / 8', 'bytes',
+      { note: 'all experts resident; MTP modules not loaded (llama.cpp drops them, vLLM loads them only for speculative decoding); quantization scales not counted' });
+  } else {
+    r.add('M_w_inf', 'Weights', 'P_total · w_bits / 8', 'bytes', { note: 'all experts resident; quantization scales not counted' });
+  }
+  r.add('kv_tok', 'KV cache per token (all layers)', 'L_att · kv_w · kv_bits / 8', 'bytes',
+    { note: a.L_conv ? 'attention layers only; short-conv layers keep a fixed state instead' : 'every layer is an attention layer' });
   if (a.L_swa > 0) {
-    r.add('M_kv', 'KV cache', '2 · n_kv · d_h · kv_bits / 8 · B · (L_full · T + L_swa · min(T, W))', 'bytes',
+    r.add('M_kv', 'KV cache', 'kv_w · kv_bits / 8 · B · (L_full · T + L_swa · min(T, W))', 'bytes',
       { note: 'sliding-window layers keep at most W tokens' });
   } else {
     r.add('M_kv', 'KV cache', 'kv_tok · T · B', 'bytes');
   }
-  r.add('M_inf', 'Weights + KV cache', 'M_w_inf + M_kv', 'bytes',
+  r.add('M_state', 'Short-conv state', a.L_conv > 0 ? 'L_conv · d · k_conv · kv_bits / 8 · B' : '0', 'bytes',
+    { note: a.L_conv > 0 ? 'the last k_conv inputs per channel, per sequence: does not grow with T' : 'no short-conv layers' });
+  r.add('M_inf', 'Weights + KV cache', 'M_w_inf + M_kv + M_state', 'bytes',
     { strong: true, note: 'activations, runtime buffers and framework overhead not included' });
   return r.list;
 }
@@ -205,19 +249,26 @@ function training(a, sc, vars) {
     rows.add('M_adapter', 'Adapter (weights + grads + states)', '0', 'bytes', { note: 'no adapter in full training' });
   } else {
     const terms = [];
-    if (sc.lora_attn) terms.push('L · r · (4 · d + 2 · n_q · d_h + 2 · n_kv · d_h)');
+    if (sc.lora_attn) {
+      if (a.attn === 'mla') terms.push(`L_att · r · (${a.q_lora ? '(d + q_lora) + (q_lora + n_q · (d_nope + d_rope))' : '(d + n_q · (d_nope + d_rope))'} + (d + kv_lora + d_rope) + (kv_lora + n_q · (d_nope + d_v)) + (n_q · d_v + d))`);
+      else terms.push('L_att · r · (4 · d + 2 · n_q · d_h + 2 · n_kv · d_h)');
+      if (a.L_conv > 0) terms.push('L_conv · r · 6 · d');
+    }
     if (sc.lora_mlp) {
       terms.push(`L_dense · r · ${m} · (d + ff)`);
       if (a.E > 0) terms.push(`L_moe · r · (E · ${m} · (d + ff_e)${a.S ? ` + S · ${m} · (d + ff_s)` : ''})`);
     }
     rows.add('P_train', 'Trainable parameters (LoRA)', terms.length ? terms.join(' + ') : '0', 'params', {
       note: ['rank r on {what}; each matrix d_in × d_out gets r · (d_in + d_out)', {
-        what: sc.lora_attn && sc.lora_mlp ? t('Q, K, V, O and all MLP / expert matrices') : sc.lora_attn ? 'Q, K, V, O' : sc.lora_mlp ? t('all MLP / expert matrices') : t('no matrices'),
+        what: sc.lora_attn && sc.lora_mlp ? t('attention (and short-conv) projections and all MLP / expert matrices') : sc.lora_attn ? t('attention (and short-conv) projections') : sc.lora_mlp ? t('all MLP / expert matrices') : t('no matrices'),
       }],
     });
     if (sc.method === 'qlora') {
       vars.q_c = sc.dq ? 0.127 : 0.5;
-      let lin = `L · (2 · d · n_q · d_h + 2 · d · n_kv · d_h) + L_dense · ${m} · d · ff`;
+      let lin = a.attn === 'mla'
+        ? `L_att · (${mlaQLin(a)} + d · (kv_lora + d_rope) + kv_lora · n_q · (d_nope + d_v) + n_q · d_v · d) + L_dense · ${m} · d · ff`
+        : `L_att · (2 · d · n_q · d_h + 2 · d · n_kv · d_h) + L_dense · ${m} · d · ff`;
+      if (a.L_conv > 0) lin += ' + L_conv · 4 · d · d';
       if (a.E > 0) lin += ` + L_moe · (E · ${m} · d · ff_e + d · E${a.S ? ` + S · ${m} · d · ff_s` : ''})`;
       rows.add('P_lin', 'Quantized linear weights', lin, 'params', { note: 'linear layers inside the blocks; embedding, LM head and norms stay BF16' });
       rows.add('M_w', 'Frozen base weights', 'P_lin · (4 + q_c) / 8 + (P_total − P_lin) · 2', 'bytes', {
@@ -236,12 +287,20 @@ function training(a, sc, vars) {
   // Activations kept for the backward pass, per micro-batch. After Korthikanti et al. (2022),
   // without dropout, adapted to GQA, gated MLP and MoE.
   const ap = { approx: true };
-  let attn = 'b_a · s · b · (2 · d + (2 · n_q + 2 · n_kv) · d_h)';
+  let attn = a.attn === 'mla'
+    ? `b_a · s · b · (2 · d + ${a.q_lora ? 'q_lora + ' : ''}kv_lora + d_rope + n_q · (2 · (d_nope + d_rope) + 2 · d_v))`
+    : 'b_a · s · b · (2 · d + (2 · n_q + 2 · n_kv) · d_h)';
   attn += sc.attn === 'flash' ? ' + 4 · b · n_q · s' : ' + b_a · b · n_q · s · s';
+  const kern = t(sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head');
   rows.add('A_attn', 'Activations: attention, one layer', attn, 'bytes', {
     ...ap,
-    note: ['norm input and output (2d), Q, K, V and attention output; {kern}', { kern: t(sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head') }],
+    note: a.attn === 'mla'
+      ? ['norm input and output (2d), the latents, Q and K and V of every head, attention output; {kern}', { kern }]
+      : ['norm input and output (2d), Q, K, V and attention output; {kern}', { kern }],
   });
+  rows.add('A_conv', 'Activations: short conv, one layer', a.L_conv > 0 ? 'b_a · s · b · 8 · d' : '0', 'bytes', a.L_conv > 0
+    ? { ...ap, note: 'norm input and output (2d), in_proj output (3d), gated input, conv output and gated output (3d)' }
+    : { note: 'no short-conv layers' });
   rows.add('A_mlp', 'Activations: dense MLP, one layer',
     a.mlp === 'gated' ? 'b_a · s · b · (2 · d + 4 · ff)' : 'b_a · s · b · (2 · d + 2 · ff)', 'bytes', {
       ...ap, note: a.mlp === 'gated' ? 'norm input and output, gate, up, activation and product' : 'norm input and output, up and activation',
@@ -257,11 +316,12 @@ function training(a, sc, vars) {
   }
   if (sc.ckpt) {
     const mlpMax = a.L_moe === 0 ? 'A_mlp' : a.L_moe === a.L ? 'A_moe' : 'max(A_mlp, A_moe)';
-    rows.add('A_layers', 'Activations: all layers', `L · b_a · s · b · d + A_attn + ${mlpMax}`, 'bytes', {
+    const mixMax = a.L_conv === 0 ? 'A_attn' : a.L_conv === a.L ? 'A_conv' : 'max(A_attn, A_conv)';
+    rows.add('A_layers', 'Activations: all layers', `L · b_a · s · b · d + ${mixMax} + ${mlpMax}`, 'bytes', {
       ...ap, note: 'gradient checkpointing: each layer input is kept, one layer is recomputed at a time',
     });
   } else {
-    rows.add('A_layers', 'Activations: all layers', 'L · A_attn + L_dense · A_mlp + L_moe · A_moe', 'bytes', ap);
+    rows.add('A_layers', 'Activations: all layers', 'L_att · A_attn + L_conv · A_conv + L_dense · A_mlp + L_moe · A_moe', 'bytes', ap);
   }
   if (sc.loss === 'fused') {
     rows.add('A_logits', 'Logits and loss', '0', 'bytes', { ...ap, note: 'fused / chunked cross-entropy never materializes full logits (approximation)' });
@@ -296,10 +356,10 @@ export function compute(arch, sc, meta) {
     bars: {
       params: [
         ['emb', t('Embedding'), v.P_emb], ['pos', t('Positions'), v.P_pos], ['attn', t('Attention'), v.P_attn_all],
-        ['mlp', t('Dense MLP'), v.P_mlp_all], ['moe', t('MoE experts'), v.P_moe_all], ['norm', t('Norms'), v.P_norm_all],
-        ['head', 'LM head', v.P_head],
+        ['conv', t('Short conv'), v.P_conv_all], ['mlp', t('Dense MLP'), v.P_mlp_all], ['moe', t('MoE experts'), v.P_moe_all],
+        ['norm', t('Norms'), v.P_norm_all], ['head', 'LM head', v.P_head], ['mtp', 'MTP', v.P_mtp],
       ],
-      inf: [['w', t('Weights'), v.M_w_inf], ['kv', 'KV cache', v.M_kv]],
+      inf: [['w', t('Weights'), v.M_w_inf], ['kv', 'KV cache', v.M_kv], ['state', t('Short-conv state'), v.M_state]],
       train: [
         ['w', t('Weights'), v.M_w], ['master', t('Master weights'), v.M_master], ['g', t('Gradients'), v.M_g],
         ['opt', t('Optimizer'), v.M_opt], ['adapter', t('Adapter'), v.M_adapter], ['act', t('Activations'), v.A_layers],
@@ -308,4 +368,30 @@ export function compute(arch, sc, meta) {
     },
     totals: { params: v.P_total, inf: v.M_inf, train: v.M_train },
   };
+}
+
+// Short architecture labels per field group, in standard abbreviations, from the architecture the
+// formulas use. A card shows them in each group legend and, joined, under the model name.
+export function archTags(arch) {
+  const { arch: a } = effectiveArch(arch);
+  const L_att = a.L - a.L_conv;
+  const attn = [];
+  if (L_att > 0) {
+    attn.push(a.attn === 'mla' ? 'MLA' : a.n_kv === a.n_q ? 'MHA' : a.n_kv === 1 ? 'MQA' : a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`);
+    if (a.qk_norm !== 'none') attn.push('QK-norm');
+    if (a.qkv_bias) attn.push(t('QKV bias'));
+    if (a.L_swa > 0) attn.push(`SWA ${a.W} ×${a.L_swa}`);
+  }
+  if (a.L_conv > 0) attn.push(t('conv {n}/{L}', { n: a.L_conv, L: a.L }));
+  const mlp = [mlpName(a)];
+  if (a.E > 0 && a.L_moe > 0) {
+    mlp.push(`MoE ${a.E} top-${a.k}`);
+    if (a.S > 0) mlp.push(t('+{S} shared', { S: a.S }));
+    if (a.L_moe < a.L) mlp.push(t('MoE in {n}/{L}', { n: a.L_moe, L: a.L }));
+  }
+  const block = [a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'];
+  if (a.N_norm === 4) block.push(t('sandwich norm'));
+  const emb = [a.pos === 'rope' ? 'RoPE' : t('learned positions'), t(a.tie ? 'tied' : 'untied')];
+  if (a.n_mtp > 0) emb.push(`MTP ×${a.n_mtp}`);
+  return { 'Embedding and LM head': emb, 'Block × L': block, Attention: attn, 'MLP / MoE': mlp };
 }

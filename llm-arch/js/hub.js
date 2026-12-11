@@ -14,7 +14,7 @@ const QUANTIZED = /gguf|gptq|awq|exl2|mlx|bnb|[-_.](2|3|4|5|6|8)bit|int4|int8|w4
 const LM_PIPELINES = new Set(['text-generation', 'image-text-to-text', 'text2text-generation']);
 const NOT_A_MODEL = new Set(['tokenizer', 'peft', 'lora', 'adapter', 'dataset']);
 // Repo names of families the loader rejects, for repos whose listing carries no model_type.
-const UNSUPPORTED_NAME = /lfm|mamba|rwkv|xlstm|linear-attention/i;
+const UNSUPPORTED_NAME = /lfm(?!2)|mamba|rwkv|xlstm|linear-attention/i;
 // Not standalone text LLMs even when tagged text-generation: speech, embeddings, vision-language,
 // omni, and draft models for speculative decoding.
 const NOT_LLM = /tts|asr|speech|audio|embed|rerank|[-_]vl([-_]|$)|omni|ocr|image|vision|dflash|[-_]draft|eagle/i;
@@ -60,10 +60,10 @@ export async function fetchOwnerModels(owner) {
   return { total: raw.length, capped: raw.length >= 1000, models: filterOwnerModels(raw) };
 }
 
-// What the model list shows: optionally text LLMs only, then the `top` most downloaded (0 = all),
-// displayed in natural name order.
-export function selectModels(models, { llmOnly = true, top = 30 } = {}) {
-  const pool = llmOnly ? models.filter((m) => m.llm) : models;
+// What the model list shows: text LLMs only (the calculator models nothing else), the `top` most
+// downloaded (0 = all), displayed in natural name order.
+export function selectModels(models, { top = 30 } = {}) {
+  const pool = models.filter((m) => m.llm);
   const popular = [...pool].sort((a, b) => b.downloads - a.downloads);
   const shown = (top ? popular.slice(0, top) : popular).sort((a, b) => naturalCompare(a.name, b.name));
   return { matching: pool.length, shown };

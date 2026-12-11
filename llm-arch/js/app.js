@@ -1,6 +1,6 @@
-import { FIELDS, DEFAULT_ARCH, normalizeArch, fromHFConfig, explainHFCount } from './model.js';
+import { FIELDS, DEFAULT_ARCH, normalizeArch, effectiveArch, fromHFConfig, explainHFCount } from './model.js';
 import { exportSpec, readPasted, REPO } from './spec.js';
-import { compute, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } from './engine.js';
+import { compute, archTags, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } from './engine.js';
 import { fmtNum } from './expr.js';
 import { archDiagram, stackedBars, PARAM_SLOTS } from './viz.js';
 import { OWNERS, fetchOwnerModels, selectModels, naturalCompare } from './hub.js';
@@ -46,7 +46,7 @@ const state = {
   compare: true,
   sc: { ...DEFAULT_SCENARIO },
   diffOnly: false,
-  hub: { llmOnly: true, top: 30 }, // model-list filter, shared by both cards
+  hub: { top: 30 }, // model-list size, shared by both cards
 };
 
 // A loaded model: `orig` keeps the values as loaded, so edits can be shown and undone.
@@ -102,8 +102,7 @@ function renderCard(i) {
     if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}>`;
     else if (f.type === 'select') input = `<select id="${id}" data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(t(lbl))}</option>`).join('')}</select>`;
     else input = `<input type="number" id="${id}" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
-    const moe = ['k', 'ff_e', 'S', 'ff_s', 'L_moe'].includes(f.key) ? ' data-moe' : '';
-    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}"${moe} title="${esc(f.help ? t(f.help) : '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
+    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}" title="${esc(f.help ? t(f.help) : '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
   // Listed as "owner / name size", so the list groups by owner and shows which repo a preset reads.
@@ -123,7 +122,6 @@ function renderCard(i) {
         <label><span>${esc(t('Model'))}</span><select data-act="model-sel" disabled><option value="">${esc(t('choose an owner first'))}</option></select></label>
       </div>
       <div class="hubopts">
-        <label class="chk"><span>${esc(t('Text LLMs only'))}</span><input type="checkbox" data-act="llmonly" ${state.hub.llmOnly ? 'checked' : ''}></label>
         <label class="inline"><span>${esc(t('Show'))}</span><select data-act="top">${[[10, t('top {n}', { n: 10 })], [30, t('top {n}', { n: 30 })], [100, t('top {n}', { n: 100 })], [0, t('all')]].map(([v, l]) => `<option value="${v}" ${v === state.hub.top ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span>${esc(t('by downloads (30 days)'))}</span></label>
       </div>
       <label><span>${esc(t('Or any repo'))}</span><span class="row"><input type="text" data-act="repo" placeholder="${esc(t('org/model or a huggingface.co URL'))}"><button data-act="load">${esc(t('Load'))}</button></span></label>
@@ -131,7 +129,7 @@ function renderCard(i) {
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
       <div class="status" data-act="adjust"></div>
     </div>
-    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(t(g))}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div>${g === 'MLP / MoE' ? `<p class="hint muted">${t('Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.')}</p>` : ''}</fieldset>`).join('')}`;
+    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(t(g))}<span class="tags"></span><span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div>${g === 'MLP / MoE' ? `<p class="hint muted">${t('Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.')}</p>` : ''}</fieldset>`).join('')}`;
 
   renderCardHead(i);
   // Edits update the state and the results only: the inputs are never re-rendered,
@@ -195,7 +193,6 @@ function renderCard(i) {
   ownerEl.addEventListener('blur', (e) => { if (e.relatedTarget !== goBtn && !ownerEl.value.trim()) fillOwners(i); });
   // Picking a model from the owner's list loads it at once.
   $('[data-act=model-sel]', root).addEventListener('change', (e) => { if (e.target.value) loadRepo(i, e.target.value); });
-  $('[data-act=llmonly]', root).addEventListener('change', (e) => { state.hub.llmOnly = e.target.checked; relistOwners(); });
   $('[data-act=top]', root).addEventListener('change', (e) => { state.hub.top = Number(e.target.value); relistOwners(); });
   if (m.owner) listOwner(i, m.owner, { quiet: true });
   // Ctrl+V loads at once: the text never lands in the one-line field.
@@ -234,7 +231,10 @@ function markEdits(i) {
       btn.title = t('Changed by hand. Loaded value: {was}. Click, or press Esc in the field, to restore it.', { was });
     }
   }
-  // A dense model (E = 0) hides the expert fields; typing E > 0 shows them.
+  // Fields that do not apply are hidden, their values kept: expert fields when E = 0, MLA fields for
+  // standard attention (and n_kv, d_h for MLA), the kernel size without short-conv layers.
+  const shown = effectiveArch(m.empty ? DEFAULT_ARCH : m.arch).arch;
+  for (const f of FIELDS) card.querySelector(`.fld[data-f="${f.key}"]`).classList.toggle('hid', Boolean(f.show && !f.show(shown)));
   card.querySelector('fieldset[data-g="MLP / MoE"]').classList.toggle('moe-off', !m.empty && m.arch.E === 0);
   card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
     const keys = FIELDS.filter((f) => f.group === fs.dataset.g && edited.has(f.key)).map((f) => f.key);
@@ -302,6 +302,7 @@ function renderCardHead(i) {
         <button class="plain" data-act="clear" title="${esc(t('Empty this card'))}">${esc(t('Clear'))}</button>
       </span>
     </div>
+    <p class="archsum"></p>
     <p class="muted small">${m.repo ? `<a href="https://huggingface.co/${esc(m.repo)}" target="_blank" rel="noopener">${esc(m.repo)}</a> · ` : ''}${esc(hf)}</p>`;
   $('[data-act=copy]', head).addEventListener('click', async (e) => {
     const ok = await copyText(JSON.stringify(exportSpec(state.models[i]), null, 2));
@@ -385,11 +386,9 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     }).join('');
     list.disabled = false;
     const unsupported = shown.filter((x) => x.unsupported).length;
-    const line = t(state.hub.llmOnly
-      ? '{owner}: the {shown} most downloaded of {matching} full-precision text LLMs, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).'
-      : '{owner}: the {shown} most downloaded of {matching} full-precision models, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).',
+    const line = t('{owner}: the {shown} most downloaded of {matching} full-precision text LLMs, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).',
     { owner, shown: shown.length, matching, total: `${total}${capped ? '+' : ''}` });
-    const uns = unsupported ? ` ${t('Not supported (MLA, hybrid or non-Transformer): {n}.', { n: unsupported })}` : '';
+    const uns = unsupported ? ` ${t('Not supported (hybrid or non-Transformer): {n}.', { n: unsupported })}` : '';
     if (!quiet) status.innerHTML = `<div class="muted">${esc(line + uns)} ${esc(t('Pick one in “Model”.'))}</div>`;
   } catch (err) {
     if (my !== listSeq[i]) return;
@@ -398,12 +397,11 @@ async function listOwner(i, owner, { quiet = false } = {}) {
   }
 }
 
-// Filter changed: refresh the lists of both cards and keep the checkboxes in step.
+// List size changed: refresh the lists of both cards and keep the size selects in step.
 function relistOwners() {
   for (const i of [0, 1]) {
     const card = $(`#card-${i}`);
-    if (!card.querySelector('[data-act=llmonly]')) continue;
-    card.querySelector('[data-act=llmonly]').checked = state.hub.llmOnly;
+    if (!card.querySelector('[data-act=top]')) continue;
     card.querySelector('[data-act=top]').value = String(state.hub.top);
     if (state.models[i].owner) listOwner(i, state.models[i].owner);
   }
@@ -640,6 +638,24 @@ function section(title, key, results, two) {
 
 // Mark fields where A and B differ: a violet glow on both sides, and a chip with ▲/▼ and the
 // percentage relative to the other side for numbers (arrow only against zero), ≠ otherwise.
+// Architecture labels: in each group legend and, joined, under the model name. A label the other
+// model lacks in the same group gets the comparison glow.
+function markTags() {
+  const tags = [0, 1].map((i) => (state.models[i].empty || (i === 1 && !state.compare) ? null : archTags(state.models[i].arch)));
+  for (const i of [0, 1]) {
+    const card = $(`#card-${i}`);
+    if (!tags[i] || !card.querySelector('.fld')) continue;
+    const other = tags[1 - i];
+    const chip = (g, x) => `<span class="tg${other && !other[g].includes(x) ? ' dif' : ''}"${other && !other[g].includes(x) ? ` title="${esc(t('Not in {o}', { o: i === 0 ? 'B' : 'A' }))}"` : ''}>${esc(x)}</span>`;
+    card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
+      const g = fs.dataset.g;
+      fs.querySelector('.tags').innerHTML = tags[i][g].map((x) => chip(g, x)).join('');
+    });
+    const sum = card.querySelector('.archsum');
+    if (sum) sum.innerHTML = Object.entries(tags[i]).flatMap(([g, xs]) => xs.map((x) => chip(g, x))).join('');
+  }
+}
+
 function markDiffs() {
   for (const f of FIELDS) {
     const els = [0, 1].map((i) => $(`#card-${i} .fld[data-f="${f.key}"]`));
@@ -649,7 +665,9 @@ function markDiffs() {
       const raw = els[i].querySelector('input').value;
       return raw === '' ? null : Number(raw);
     };
-    const both = state.compare && els[0] && els[1] && !state.models[0].empty && !state.models[1].empty;
+    // Compared only where the field applies to both models (a hidden MLA field is not a difference).
+    const both = state.compare && els[0] && els[1] && !state.models[0].empty && !state.models[1].empty
+      && !els[0].classList.contains('hid') && !els[1].classList.contains('hid');
     const vals = both ? [val(0), val(1)] : [null, null];
     els.forEach((el, i) => {
       if (!el) return;
@@ -697,8 +715,9 @@ function update() {
   $('#bars-params').innerHTML = bars('params', 'params', (i, k) => PARAM_SLOTS[k]);
   $('#bars-inf').innerHTML = bars('inf', 'bytes');
   $('#bars-train').innerHTML = bars('train', 'bytes');
-  markDiffs();
   idx.forEach(markEdits);
+  markDiffs();
+  markTags();
   markScenario();
   $('#train-title').textContent = t('Training memory, one GPU: {m}', { m: t(METHODS[state.sc.method]) });
 
