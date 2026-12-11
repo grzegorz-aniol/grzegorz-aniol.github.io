@@ -1,0 +1,136 @@
+// Visuals: an architecture schematic (SVG) and stacked bars on a shared scale.
+// Every fact drawn here is also listed as a number in the results table.
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+// Component colors, shared by the schematic and the parameter bars.
+export const PARAM_SLOTS = { emb: 1, pos: 2, attn: 3, mlp: 4, moe: 5, norm: 6, head: 7 };
+
+export function archDiagram(a) {
+  // Layout constants: one place to tune spacing.
+  const W = 440;
+  const pad = 16;
+  const inner = W - 2 * pad - 24; // boxes inside the block frame
+  const LINE = 16; // text line height inside a box
+  const GAP = 12; // between boxes inside the block
+  const ARROW = 22; // vertical room of an arrow between top-level boxes
+  const parts = [];
+  let y = 6;
+
+  const label = (x, yy, text, cls = 'd-t') => parts.push(`<text x="${x}" y="${yy}" class="${cls}">${esc(text)}</text>`);
+  const center = (yy, text) => parts.push(`<text x="${W / 2}" y="${yy}" text-anchor="middle" class="d-t d-muted">${esc(text)}</text>`);
+  const arrow = () => {
+    parts.push(`<path d="M${W / 2} ${y + 4} v${ARROW - 8}" class="d-arrow"/><path d="M${W / 2 - 4} ${y + ARROW - 9} l4 5 l4 -5" class="d-arrow d-head"/>`);
+    y += ARROW;
+  };
+  const boxH = (nLines, extra = 0) => 30 + nLines * LINE + extra;
+  const box = (x, w, h, slot, title, lines = [], dashed = false) => {
+    parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" class="d-box${dashed ? ' d-dashed' : ''}" style="stroke:var(--c${slot})"/>`);
+    parts.push(`<rect x="${x}" y="${y}" width="5" height="${h}" rx="2" style="fill:var(--c${slot})"/>`);
+    label(x + 15, y + 20, title, 'd-t d-strong');
+    lines.forEach((l, i) => label(x + 15, y + 38 + i * LINE, l, 'd-t d-muted'));
+    const top = y;
+    y += h;
+    return top;
+  };
+  const normBox = (x, w, text) => box(x, w, 30, PARAM_SLOTS.norm, text);
+  const normName = a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
+
+  center(y + 12, 'token ids');
+  y += 16;
+  arrow();
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.emb, 'Token embedding', [`V × d = ${n(a.V)} × ${n(a.d)}`]);
+  if (a.pos === 'learned') {
+    arrow();
+    box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.pos, 'Position embedding (learned)', [`P × d = ${n(a.P)} × ${n(a.d)}`]);
+  }
+  arrow();
+
+  // Transformer block, repeated L times.
+  const blockTop = y;
+  y += 34;
+  const bx = pad + 12;
+  if (a.N_norm >= 1) { normBox(bx, inner, `${normName} (pre-attention)`); y += GAP; }
+
+  const type = a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention';
+  const qpg = Math.max(1, Math.round(a.n_q / a.n_kv));
+  const extras = [];
+  if (a.qk_norm !== 'none') extras.push('QK-norm');
+  if (a.L_swa) extras.push(`window ${n(a.W)} in ${a.L_swa}/${a.L} layers`);
+  if (a.qkv_bias || a.o_bias) extras.push('biases');
+  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, `${qpg} query head${qpg > 1 ? 's' : ''} per KV head`];
+  if (extras.length) lines.push(extras.join(' · '));
+  // Head glyphs: circles are query heads, the bar under each group is its shared KV head.
+  const drawHeads = a.n_q <= 64 && a.n_kv <= a.n_q;
+  const groupW = qpg * 9 + 10;
+  const perRow = Math.max(1, Math.floor((inner - 30) / groupW));
+  const headRows = drawHeads ? Math.ceil(a.n_kv / perRow) : 0;
+  const attnTop = box(bx, inner, boxH(lines.length, headRows ? headRows * 26 + 6 : 0), PARAM_SLOTS.attn, type, lines);
+  if (drawHeads) {
+    const gy0 = attnTop + 30 + lines.length * LINE + 4;
+    for (let g = 0; g < a.n_kv; g++) {
+      const gx = bx + 15 + (g % perRow) * groupW;
+      const gy = gy0 + Math.floor(g / perRow) * 26;
+      for (let h = 0; h < qpg; h++) parts.push(`<circle cx="${gx + 4 + h * 9}" cy="${gy + 4}" r="3.3" style="fill:var(--c${PARAM_SLOTS.attn})"/>`);
+      parts.push(`<rect x="${gx}" y="${gy + 12}" width="${Math.max(7, qpg * 9 - 1)}" height="6" rx="2" class="d-kv"/>`);
+    }
+  }
+  y += GAP;
+  if (a.N_norm >= 4) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
+  if (a.N_norm >= 2) { normBox(bx, inner, `${normName} (pre-MLP)`); y += GAP; }
+
+  const mlpName = a.mlp === 'gated' ? 'Gated MLP (SwiGLU / GeGLU)' : 'MLP';
+  if (a.E > 0) {
+    const mLines = [`E = ${a.E} experts, k = ${a.k} active per token`, `each expert: d → ff_e → d = ${n(a.d)} → ${n(a.ff_e)} → ${n(a.d)}`];
+    if (a.S) mLines.push(`+ ${a.S} shared expert${a.S > 1 ? 's' : ''} (ff_s = ${n(a.ff_s)})`);
+    if (a.L_moe < a.L) mLines.push(`MoE in ${a.L_moe} of ${a.L} layers, dense MLP in the rest`);
+    const grid = a.E <= 256;
+    const cols = Math.floor((inner - 30) / 11);
+    const gRows = grid ? Math.ceil(a.E / cols) : 0;
+    const top = box(bx, inner, boxH(mLines.length, gRows ? gRows * 11 + 6 : 0), PARAM_SLOTS.moe, `Mixture of experts (${a.mlp === 'gated' ? 'gated MLP' : 'MLP'})`, mLines);
+    const gy0 = top + 30 + mLines.length * LINE + 2;
+    for (let e = 0; e < (grid ? a.E : 0); e++) {
+      const x = bx + 15 + (e % cols) * 11;
+      const yy = gy0 + Math.floor(e / cols) * 11;
+      parts.push(`<rect x="${x}" y="${yy}" width="8" height="8" rx="1.5" class="${e < a.k ? '' : 'd-off'}" style="${e < a.k ? `fill:var(--c${PARAM_SLOTS.moe})` : `stroke:var(--c${PARAM_SLOTS.moe})`}"/>`);
+    }
+  } else {
+    box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, `${a.mlp === 'gated' ? 3 : 2} matrices${a.mlp_bias ? ' with biases' : ''}`]);
+  }
+  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, `${normName} (post-MLP)`); }
+  y += 14;
+  parts.push(`<rect x="${pad}" y="${blockTop}" width="${W - 2 * pad}" height="${y - blockTop}" rx="9" class="d-block"/>`);
+  label(pad + 12, blockTop + 22, `Transformer block × L = ${a.L}`, 'd-t d-strong');
+  arrow();
+
+  normBox(pad, W - 2 * pad, `Final ${normName}`);
+  arrow();
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? 'LM head (tied to the embedding)' : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
+  arrow();
+  center(y + 10, 'next-token logits');
+  y += 18;
+
+  // Block frame first so boxes draw on top of it.
+  const frameIdx = parts.findIndex((p) => p.includes('d-block'));
+  const [frame] = parts.splice(frameIdx, 1);
+  return `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="Architecture schematic of ${esc(a.name)}">${frame}${parts.join('')}</svg>`;
+}
+
+// series: [{ name, total, segments: [[key, label, value], ...] }]; segment order fixes the colors.
+export function stackedBars(series, fmt, slotOf = (i) => i + 1) {
+  const max = Math.max(...series.map((s) => s.total), 1);
+  const keys = series[0].segments.map(([key, lbl], i) => ({ key, lbl, slot: slotOf(i, key) }));
+  const present = keys.filter((k) => series.some((s) => s.segments.find(([key, , v]) => key === k.key && v > 0)));
+  const legend = present.map((k) => `<span class="lg"><i style="background:var(--c${k.slot})"></i>${esc(k.lbl)}</span>`).join('');
+  const rows = series.map((s) => {
+    const segs = s.segments.map(([key, lbl, v], i) => ({ key, lbl, v, slot: keys[i].slot })).filter((x) => x.v > 0);
+    const html = segs.map((x) => {
+      const share = s.total ? (100 * x.v) / s.total : 0;
+      const tip = `${s.name}: ${x.lbl} ${fmt(x.v)} (${share.toFixed(1)} %)`;
+      return `<span class="seg" style="flex-basis:${(100 * x.v) / max}%;background:var(--c${x.slot})" data-tip="${esc(tip)}"></span>`;
+    }).join('');
+    return `<div class="bar-row"><div class="bar-name">${esc(s.name)}</div><div class="bar-track">${html}</div><div class="bar-total">${esc(fmt(s.total))}</div></div>`;
+  }).join('');
+  return `<div class="legend">${legend}</div>${rows}`;
+}

@@ -1,0 +1,192 @@
+// Read the architecture of a model from the header of a GGUF file (llama.cpp format),
+// for repos that ship GGUF files and no config.json. Only the header is downloaded:
+// metadata key/values and the tensor list with shapes, never the weights.
+// Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
+
+import { normalizeArch } from './model.js';
+
+export class NeedMoreBytes extends Error {}
+
+// Parse the header. Throws NeedMoreBytes when `buf` ends before the tensor list does.
+// Arrays are kept as { count, head } (first few values) so token lists stay cheap.
+export function parseGGUF(buf) {
+  const dv = new DataView(buf.buffer ?? buf, buf.byteOffset ?? 0, buf.byteLength);
+  let p = 0;
+  const need = (n) => { if (p + n > dv.byteLength) throw new NeedMoreBytes(`GGUF header is longer than ${dv.byteLength} bytes`); };
+  const u32 = () => { need(4); const v = dv.getUint32(p, true); p += 4; return v; };
+  const u64 = () => { need(8); const v = Number(dv.getBigUint64(p, true)); p += 8; return v; };
+  const str = () => {
+    const n = u64();
+    need(n);
+    const s = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset + p, n));
+    p += n;
+    return s;
+  };
+  const SIZES = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
+  const scalar = (t) => {
+    need(SIZES[t]);
+    let v;
+    switch (t) {
+      case 0: v = dv.getUint8(p); break;
+      case 1: v = dv.getInt8(p); break;
+      case 2: v = dv.getUint16(p, true); break;
+      case 3: v = dv.getInt16(p, true); break;
+      case 4: v = dv.getUint32(p, true); break;
+      case 5: v = dv.getInt32(p, true); break;
+      case 6: v = dv.getFloat32(p, true); break;
+      case 7: v = dv.getUint8(p) !== 0; break;
+      case 10: v = Number(dv.getBigUint64(p, true)); break;
+      case 11: v = Number(dv.getBigInt64(p, true)); break;
+      case 12: v = dv.getFloat64(p, true); break;
+      default: throw new Error(`GGUF: unknown value type ${t}`);
+    }
+    p += SIZES[t];
+    return v;
+  };
+  const value = (t) => {
+    if (t === 8) return str();
+    if (t === 9) {
+      const et = u32();
+      const count = u64();
+      const head = [];
+      if (et === 8) {
+        for (let i = 0; i < count; i++) { const s = str(); if (i < 8) head.push(s); }
+      } else if (et in SIZES) {
+        need(count * SIZES[et]);
+        for (let i = 0; i < Math.min(count, 64); i++) head.push(scalar(et));
+        p += (count - Math.min(count, 64)) * SIZES[et];
+      } else {
+        throw new Error(`GGUF: nested arrays are not supported`);
+      }
+      return { count, head };
+    }
+    return scalar(t);
+  };
+
+  need(4);
+  if (dv.getUint32(0, true) !== 0x46554747) throw new Error('Not a GGUF file (bad magic).');
+  p = 4;
+  const version = u32();
+  if (version < 2) throw new Error(`GGUF version ${version} is too old.`);
+  const nTensors = u64();
+  const nKv = u64();
+  const kv = {};
+  for (let i = 0; i < nKv; i++) {
+    const key = str();
+    kv[key] = value(u32());
+  }
+  const tensors = [];
+  for (let i = 0; i < nTensors; i++) {
+    const name = str();
+    const nd = u32();
+    const shape = [];
+    for (let j = 0; j < nd; j++) shape.push(u64());
+    u32(); // type
+    u64(); // offset
+    tensors.push({ name, shape });
+  }
+  return { version, kv, tensors, headerBytes: p };
+}
+
+// Tensor names the formulas cover (llama.cpp naming).
+const KNOWN = /^(token_embd|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
+const numel = (t) => t.shape.reduce((a, b) => a * b, 1);
+const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
+
+// Turn a parsed header into the calculator's architecture.
+// GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
+export function archFromGGUF({ kv, tensors }, name) {
+  const warnings = [];
+  const a = kv['general.architecture'];
+  const get = (k) => first(kv[`${a}.${k}`]);
+  const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
+  const has = (n) => n in T;
+
+  if (tensors.some((t) => /ssm_|attn_kv_a_mqa|time_mix|shortconv|conv1d/.test(t.name))) {
+    throw new Error(`${a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.`);
+  }
+  const emb = T['token_embd.weight'];
+  if (!emb) throw new Error('GGUF has no token_embd.weight tensor.');
+  const d = get('embedding_length') ?? emb.shape[0];
+  const V = emb.shape[1];
+  const L = get('block_count');
+  const n_q = get('attention.head_count');
+  const n_kv = get('attention.head_count_kv') ?? n_q;
+  if (!L || !n_q) throw new Error(`GGUF metadata lacks ${a}.block_count or ${a}.attention.head_count.`);
+  const q = T['blk.0.attn_q.weight'];
+  const d_h = get('attention.key_length') ?? (q ? q.shape[1] / n_q : d / n_q);
+  // A fused Q/K/V tensor hides the split; it is fine when its width equals (n_q + 2 · n_kv) · d_h.
+  const qkv = T['blk.0.attn_qkv.weight'];
+  const qkvWidth = (n_q + 2 * n_kv) * (get('attention.key_length') ?? d / n_q);
+  if (qkv && qkv.shape[1] !== qkvWidth) {
+    warnings.push(`Fused QKV tensor is ${qkv.shape[1]} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = ${qkvWidth}: check the attention fields.`);
+  }
+
+  const qn = T['blk.0.attn_q_norm.weight'];
+  const qk_norm = !qn ? 'none' : numel(qn) === d_h ? 'per_head' : 'full';
+  const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : 'rmsnorm';
+  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm\.weight$/.test(t.name) && !/attn_[qk]_norm/.test(t.name)).length;
+
+  const up = T['blk.0.ffn_up.weight'];
+  const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
+  // Dense layers keep ffn_up; MoE layers have a router (ffn_gate_inp) and stacked experts.
+  const moeLayers = tensors.filter((t) => /^blk\.\d+\.ffn_gate_inp\.weight$/.test(t.name)).length;
+  const ffDense = tensors.find((t) => /^blk\.\d+\.ffn_up\.weight$/.test(t.name));
+  const ff = ffDense ? ffDense.shape[1] : first(get('feed_forward_length')) ?? 4 * d;
+  const exps = tensors.find((t) => /^blk\.\d+\.ffn_up_exps\.weight$/.test(t.name));
+  const shexp = tensors.find((t) => /^blk\.\d+\.ffn_up_shexp\.weight$/.test(t.name));
+
+  const arch = normalizeArch({
+    name: name ?? kv['general.name'] ?? a,
+    V, d, L, P: get('context_length') ?? 4096,
+    n_q, n_kv, d_h,
+    qkv_bias: has('blk.0.attn_q.bias') || has('blk.0.attn_qkv.bias'),
+    o_bias: has('blk.0.attn_output.bias'),
+    qk_norm, W: 0, L_swa: 0,
+    mlp, ff, mlp_bias: up ? has('blk.0.ffn_up.bias') : false,
+    E: exps ? exps.shape[2] : 0,
+    k: exps ? get('expert_used_count') ?? 0 : 0,
+    ff_e: exps ? exps.shape[1] : 0,
+    S: shexp ? 1 : 0, ff_s: shexp ? shexp.shape[1] : 0,
+    L_moe: moeLayers,
+    norm, N_norm, pos: has('position_embd.weight') ? 'learned' : 'rope',
+    tie: !has('output.weight'),
+  });
+  if (kv[`${a}.attention.sliding_window`]) warnings.push('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.');
+  const params = tensors.reduce((s, t) => s + numel(t), 0);
+  // Tensors the calculator has no formula for (e.g. per-layer scalars of a custom block).
+  const groups = {};
+  for (const t of tensors.filter((x) => !KNOWN.test(x.name))) {
+    const g = t.name.replace(/^blk\.\d+\./, '').replace(/\.(weight|bias)$/, '');
+    groups[g] = groups[g] ?? { tensors: 0, params: 0 };
+    groups[g].tensors++;
+    groups[g].params += numel(t);
+  }
+  const extra = Object.entries(groups).map(([g, x]) => `${g} (${x.tensors} tensor${x.tensors > 1 ? 's' : ''}, ${x.params} values)`);
+  const extraParams = Object.values(groups).reduce((s, x) => s + x.params, 0);
+  return { arch, warnings, params, extra, extraParams };
+}
+
+// Download just enough of a GGUF file to parse its header: 2 MiB, doubling up to 64 MiB.
+export async function fetchGGUFHeader(url) {
+  for (let size = 2 ** 21; size <= 2 ** 26; size *= 2) {
+    const res = await fetch(url, { headers: { Range: `bytes=0-${size - 1}` } });
+    if (!res.ok) throw new Error(`GGUF download: HTTP ${res.status}`);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    try {
+      return { ...parseGGUF(buf), fetched: buf.byteLength };
+    } catch (err) {
+      if (!(err instanceof NeedMoreBytes) || buf.byteLength < size) throw err;
+    }
+  }
+  throw new Error('GGUF header is larger than 64 MiB.');
+}
+
+// Prefer an unquantized file, and the first shard of a split model.
+export function pickGGUF(files) {
+  const ggufs = files.filter((f) => f.endsWith('.gguf') && !/mmproj/i.test(f));
+  if (!ggufs.length) return null;
+  const firstShard = (f) => !/-\d{5}-of-\d{5}\.gguf$/.test(f) || /-00001-of-\d{5}\.gguf$/.test(f);
+  const pool = ggufs.filter(firstShard);
+  return pool.find((f) => /bf16/i.test(f)) ?? pool.find((f) => /f16/i.test(f)) ?? pool.find((f) => /f32/i.test(f)) ?? pool[0];
+}

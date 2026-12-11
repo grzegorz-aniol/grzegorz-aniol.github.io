@@ -1,0 +1,196 @@
+// Run: node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { evaluate, substitute } from '../js/expr.js';
+import { fromHFConfig, normalizeArch } from '../js/model.js';
+import { compute, DEFAULT_SCENARIO } from '../js/engine.js';
+
+const presets = JSON.parse(readFileSync(new URL('../data/presets.json', import.meta.url)));
+const preset = (name) => presets.find((p) => p.name === name).arch;
+const row = (rows, id) => rows.find((r) => r.id === id);
+const sc = (over = {}) => ({ ...DEFAULT_SCENARIO, ...over });
+
+test('evaluator: precedence, unicode operators, functions', () => {
+  assert.equal(evaluate('2 + 3 · 4', {}), 14);
+  assert.equal(evaluate('(2 + 3) × 4 − 1', {}), 19);
+  assert.equal(evaluate('min(T, W) / 2', { T: 10, W: 4 }), 2);
+  assert.throws(() => evaluate('a + 1', {}), /Unknown symbol/);
+  assert.equal(substitute('V · d + min(T, W)', { V: 151936, d: 4096, T: 1, W: 2 }), '151 936 · 4 096 + min(1, 2)');
+});
+
+test('parameter count matches the Hugging Face safetensors count for every preset', () => {
+  for (const p of presets) {
+    const ours = compute(normalizeArch(p.arch), sc()).totals.params;
+    let expected = p.hf_params;
+    if (p.hf_note?.includes('tied LM head')) expected -= p.arch.V * p.arch.d;
+    if (p.hf_note?.includes('causal-mask')) expected -= p.arch.L * p.arch.P * p.arch.P;
+    assert.equal(ours, expected, p.name);
+  }
+});
+
+test('every numeric row has a finite value and a formula', () => {
+  for (const p of presets) {
+    const r = compute(normalizeArch(p.arch), sc({ method: 'qlora' }));
+    for (const x of [...r.props, ...r.params, ...r.inf, ...r.train]) {
+      if (x.unit === 'text') continue;
+      assert.ok(Number.isFinite(x.value), `${p.name} ${x.id}`);
+      assert.ok(x.formula && x.subst, `${p.name} ${x.id}`);
+    }
+  }
+});
+
+test('Qwen3 8B KV cache: 147 456 B per token, 4.5 GiB at 32K tokens', () => {
+  const r = compute(preset('Qwen3 8B'), sc({ T: 32768 }));
+  assert.equal(row(r.inf, 'kv_tok').value, 36 * 8 * 128 * 2 * 2);
+  assert.equal(row(r.inf, 'M_kv').value, 4.5 * 2 ** 30);
+});
+
+test('sliding window caps the cache of sliding layers (Gemma 3 1B: 22 of 26 layers, W = 512)', () => {
+  const a = preset('Gemma 3 1B');
+  assert.equal(a.L_swa, 22);
+  assert.equal(a.W, 512);
+  const r = compute(a, sc({ T: 8192 }));
+  assert.equal(row(r.inf, 'M_kv').value, 2 * 1 * 256 * 2 * (4 * 8192 + 22 * 512));
+});
+
+test('MoE active parameters: Qwen3 30B-A3B is about 3.3B active', () => {
+  const r = compute(preset('Qwen3 30B-A3B'), sc());
+  const active = row(r.params, 'P_active').value;
+  assert.ok(active > 3.2e9 && active < 3.4e9, String(active));
+});
+
+test('full training with AdamW and BF16 autocast keeps 16 bytes of state per parameter', () => {
+  const a = preset('Llama 3.1 8B');
+  const r = compute(a, sc({ method: 'full', prec: 'amp', opt: 'adamw' }));
+  const P = r.totals.params;
+  const states = ['M_w', 'M_master', 'M_g', 'M_opt'].reduce((s, id) => s + row(r.train, id).value, 0);
+  assert.equal(states, 16 * P);
+});
+
+test('LoRA trainable parameters for Llama 3.1 8B, r = 16 on all linear layers', () => {
+  const r = compute(preset('Llama 3.1 8B'), sc({ method: 'lora', r: 16 }));
+  // Known PEFT figure for this setup: 41 943 040 trainable parameters.
+  assert.equal(row(r.train, 'P_train').value, 41943040);
+});
+
+test('QLoRA stores linear weights in about 4.127 bits', () => {
+  const a = preset('Llama 3.1 8B');
+  const r = compute(a, sc({ method: 'qlora', dq: true }));
+  const lin = row(r.train, 'P_lin').value;
+  assert.equal(row(r.train, 'M_w').value, lin * 4.127 / 8 + (r.totals.params - lin) * 2);
+});
+
+test('gradient checkpointing reduces activation memory', () => {
+  const a = preset('Qwen3 8B');
+  const off = row(compute(a, sc({ ckpt: false })).train, 'A_layers').value;
+  const on = row(compute(a, sc({ ckpt: true })).train, 'A_layers').value;
+  assert.ok(on < off / 5);
+});
+
+test('unsupported architectures are rejected with a reason', () => {
+  assert.throws(() => fromHFConfig({ model_type: 'deepseek_v3', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1, kv_lora_rank: 512 }), /MLA/);
+  assert.throws(() => fromHFConfig({ model_type: 'qwen3_next', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1 }), /not supported/);
+});
+
+test('llm-arch.bundle.js is up to date with js/ and data/ (run node tools/build.mjs)', async () => {
+  const { bundle } = await import('../tools/build.mjs');
+  const src = readFileSync(new URL('../llm-arch.bundle.js', import.meta.url), 'utf8');
+  assert.equal(src, bundle());
+  // Modules are checked one by one; the bundle must also compile as a whole.
+  const { Script } = await import('node:vm');
+  assert.doesNotThrow(() => new Script(src));
+});
+
+test('owner listing keeps full-precision language models only', async () => {
+  const { filterOwnerModels } = await import('../js/hub.js');
+  const raw = [
+    { id: 'Qwen/Qwen3-8B', pipeline_tag: 'text-generation', tags: ['safetensors'], safetensors: { total: 8 } },
+    { id: 'Qwen/Qwen3-8B-GGUF', pipeline_tag: 'text-generation', tags: ['gguf'] },
+    { id: 'Qwen/Qwen3-8B-FP8', pipeline_tag: 'text-generation', tags: ['safetensors'] },
+    { id: 'unsloth/Qwen3-8B-unsloth-bnb-4bit', pipeline_tag: 'text-generation', tags: ['safetensors'] },
+    { id: 'x/some-lora', pipeline_tag: 'text-generation', tags: ['safetensors', 'peft'] },
+    { id: 'x/tok', tags: ['tokenizer'] },
+    { id: 'Qwen/Qwen3-Embedding-8B', pipeline_tag: 'feature-extraction', tags: ['safetensors'] },
+    { id: 'LiquidAI/LFM2-1.2B', pipeline_tag: 'text-generation', tags: ['safetensors', 'lfm2'] },
+  ];
+  const out = filterOwnerModels(raw);
+  assert.deepEqual(out.map((m) => m.id), ['Qwen/Qwen3-8B', 'LiquidAI/LFM2-1.2B']);
+  assert.equal(out[1].unsupported, true);
+});
+
+test('model list: text LLMs only, most downloaded first, cut to top N', async () => {
+  const { filterOwnerModels, selectModels } = await import('../js/hub.js');
+  const m = (id, pipeline_tag, downloads) => ({ id, pipeline_tag, downloads, tags: ['safetensors'] });
+  const models = filterOwnerModels([
+    m('Qwen/Qwen3-8B', 'text-generation', 500), m('Qwen/Qwen3-0.6B', 'text-generation', 900),
+    m('Qwen/Qwen3-TTS-1.7B', 'text-generation', 9999), m('Qwen/Qwen2.5-VL-7B-Instruct', 'image-text-to-text', 800),
+    m('Qwen/Qwen3-32B', 'text-generation', 100),
+  ]);
+  const llm = selectModels(models, { llmOnly: true, top: 2 });
+  assert.equal(llm.matching, 3);
+  assert.deepEqual(llm.shown.map((x) => x.name), ['Qwen3-0.6B', 'Qwen3-8B']);
+  assert.equal(selectModels(models, { llmOnly: false, top: 0 }).shown.length, 5);
+  // The most downloaded are kept, then shown in natural name order.
+  assert.deepEqual(selectModels(models, { llmOnly: true, top: 0 }).shown.map((x) => x.name), ['Qwen3-0.6B', 'Qwen3-8B', 'Qwen3-32B']);
+});
+
+test('natural sort: numbers in names compare as numbers, case ignored', async () => {
+  const { naturalCompare, OWNERS } = await import('../js/hub.js');
+  const names = ['Qwen3-14B', 'qwen3-4B', 'Qwen3-0.6B', 'Llama 3.2 1B', 'Llama 3.1 8B', 'Qwen3-32B'];
+  assert.deepEqual(names.sort(naturalCompare), ['Llama 3.1 8B', 'Llama 3.2 1B', 'Qwen3-0.6B', 'qwen3-4B', 'Qwen3-14B', 'Qwen3-32B']);
+  assert.deepEqual(OWNERS, ['LiquidAI', 'Qwen', 'SlayerLab', 'speakleash', 'unsloth']);
+});
+
+// Build a minimal GGUF v3 header: metadata and tensor infos, no tensor data.
+function ggufBytes(kv, tensors) {
+  const parts = [];
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); parts.push(b); };
+  const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); parts.push(b); };
+  const str = (s) => { const b = Buffer.from(s); u64(b.length); parts.push(b); };
+  parts.push(Buffer.from('GGUF'));
+  u32(3); u64(tensors.length); u64(Object.keys(kv).length);
+  for (const [k, v] of Object.entries(kv)) {
+    str(k);
+    if (typeof v === 'string') { u32(8); str(v); }
+    else if (Array.isArray(v)) { u32(9); u32(8); u64(v.length); v.forEach(str); }
+    else { u32(4); u32(v); }
+  }
+  for (const [name, shape] of tensors) { str(name); u32(shape.length); shape.forEach(u64); u32(0); u64(0); }
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+test('GGUF header: architecture and exact parameter count from the tensor list', async () => {
+  const { parseGGUF, archFromGGUF, NeedMoreBytes, pickGGUF } = await import('../js/gguf.js');
+  const d = 64, V = 100, ff = 160, L = 2, dh = 16;
+  const tensors = [['token_embd.weight', [d, V]], ['output_norm.weight', [d]]];
+  for (let i = 0; i < L; i++) {
+    tensors.push(
+      [`blk.${i}.attn_norm.weight`, [d]], [`blk.${i}.ffn_norm.weight`, [d]],
+      [`blk.${i}.attn_q.weight`, [d, 4 * dh]], [`blk.${i}.attn_k.weight`, [d, 2 * dh]], [`blk.${i}.attn_v.weight`, [d, 2 * dh]],
+      [`blk.${i}.attn_output.weight`, [4 * dh, d]], [`blk.${i}.attn_q_norm.weight`, [dh]], [`blk.${i}.attn_k_norm.weight`, [dh]],
+      [`blk.${i}.ffn_gate.weight`, [d, ff]], [`blk.${i}.ffn_up.weight`, [d, ff]], [`blk.${i}.ffn_down.weight`, [ff, d]],
+    );
+  }
+  tensors.push(['blk.1.attn_value_residual.weight', [1]]);
+  const bytes = ggufBytes({
+    'general.architecture': 'toy', 'toy.block_count': L, 'toy.embedding_length': d, 'toy.context_length': 512,
+    'toy.attention.head_count': 4, 'toy.attention.head_count_kv': 2, 'tokenizer.ggml.tokens': ['a', 'b', 'c'],
+  }, tensors);
+  assert.throws(() => parseGGUF(bytes.slice(0, 200)), NeedMoreBytes);
+  const { arch, params, extraParams, extra } = archFromGGUF(parseGGUF(bytes), 'toy');
+  assert.equal(arch.tie, true);
+  assert.equal(arch.mlp, 'gated');
+  assert.equal(arch.qk_norm, 'per_head');
+  assert.deepEqual([arch.V, arch.d, arch.L, arch.n_q, arch.n_kv, arch.d_h, arch.ff], [V, d, L, 4, 2, dh, ff]);
+  assert.equal(extraParams, 1);
+  assert.match(extra[0], /attn_value_residual/);
+  assert.equal(compute(arch, sc()).totals.params, params - extraParams);
+
+  // A fused QKV tensor of the right width raises no warning; a wrong width does.
+  const fused = (w) => ggufBytes({ 'general.architecture': 'toy', 'toy.block_count': 1, 'toy.attention.head_count': 4, 'toy.attention.head_count_kv': 2, 'toy.attention.key_length': dh },
+    [['token_embd.weight', [d, V]], ['blk.0.attn_qkv.weight', [d, w]]]);
+  assert.deepEqual(archFromGGUF(parseGGUF(fused(8 * dh)), 'ok').warnings, []);
+  assert.match(archFromGGUF(parseGGUF(fused(7 * dh)), 'bad').warnings[0], /Fused QKV/);
+  assert.equal(pickGGUF(['m-Q4_K_M.gguf', 'm-BF16-00001-of-00002.gguf', 'm-BF16-00002-of-00002.gguf', 'mmproj-F16.gguf']), 'm-BF16-00001-of-00002.gguf');
+});

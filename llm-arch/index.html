@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM architecture calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f2; --panel: #ffffff; --fg: #1c1917; --muted: #57534e; --link: #1d4ed8;
+    --line: #e2dfdb; --soft: #f3f1ee; --err: #b91c1c; --warn: #92400e;
+    --a: #2563eb; --a-soft: #e8efff; --b: #c2410c; --b-soft: #fff0e6; --hl: #fff4c2; --up: #15803d; --down: #b91c1c; --up-bg: #e6f6ea; --down-bg: #fdeaea;
+    /* categorical slots, validated against the page surface */
+    --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
+    --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #161412; --panel: #211e1c; --fg: #f5f5f4; --muted: #b3ada8; --link: #93c5fd;
+      --line: #3a3532; --soft: #2a2623; --err: #fca5a5; --warn: #fcd34d;
+      --a: #6ea1ff; --a-soft: #1c2740; --b: #ff8a4c; --b-soft: #3a2518; --hl: #3a3416; --up: #4ade80; --down: #f87171; --up-bg: #16301f; --down-bg: #3a1d1d;
+      --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
+      --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+  header.top { background: linear-gradient(110deg, #1e3a8a 0%, #2563eb 45%, #0d9488 100%); color: #fff; padding: 1.4rem 1.25rem 1.2rem; margin-bottom: 1.5rem; }
+  header.top > div { max-width: 1400px; margin: 0 auto; }
+  header.top h1 { font-size: 1.7rem; margin: 0 0 .4rem; }
+  header.top p { margin: 0; max-width: 62rem; font-size: 15px; opacity: .92; }
+  h2 { font-size: 1.15rem; margin: 0 0 .3rem; }
+  h3 { font-size: 1rem; margin: 1.6rem 0 .5rem; padding-left: .6rem; border-left: 4px solid var(--a); }
+  section > h2 { display: inline-block; border-bottom: 3px solid var(--c3); padding-bottom: .1rem; margin-bottom: .5rem; }
+  a { color: var(--link); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; margin: 0 0 .8rem; }
+  section { margin-top: 2.2rem; }
+  .bar { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; }
+  /* Each card is 6 rows (header, loader, 4 field groups) on a shared subgrid,
+     so Dimensions, Attention, ... start at the same height in A and B. */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); column-gap: 1.25rem; }
+  .card { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: .9rem; align-content: start; }
+  .card > fieldset { margin: 0; }
+  .card > .head h2 { margin-bottom: .2rem; } .card > .head p { margin: 0; }
+  body.single .cards #card-1 { opacity: .55; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--a); border-radius: 12px; padding: 1.1rem 1.2rem; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  #card-1 { border-top-color: var(--b); }
+  .tag { display: inline-block; min-width: 1.6em; text-align: center; border-radius: 6px; color: #fff; font-size: .9em; margin-right: .35em; padding: 0 .2em; }
+  .tag-0 { background: var(--a); } .tag-1 { background: var(--b); }
+  fieldset { border: 1px solid var(--line); border-left: 5px solid var(--gc, var(--line)); border-radius: 10px; margin: .9rem 0 0; padding: .6rem .9rem .9rem; background: var(--panel); }
+  legend { font-weight: 700; font-size: 13px; padding: 0 .4rem; }
+  legend::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--gc, var(--muted)); margin-right: .45rem; vertical-align: 0; }
+  .g-dimensions { --gc: var(--c1); } .g-attention { --gc: var(--c3); } .g-mlpmoe { --gc: var(--c4); } .g-other { --gc: var(--c6); }
+  .g-inference { --gc: var(--c1); } .g-training { --gc: var(--c7); } .g-loraqlora { --gc: var(--c5); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .65rem .9rem; }
+  label { display: flex; flex-direction: column; gap: .15rem; font-size: 13px; }
+  label.chk { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: .5rem; }
+  label.chk input { width: 15px; height: 15px; accent-color: var(--a); }
+  label.off { opacity: .4; }
+  /* Differing fields: green where the value is higher, red where lower, yellow when just different. */
+  label.dif-up input[type=number] { background: var(--up-bg); border-color: var(--up); }
+  label.dif-down input[type=number] { background: var(--down-bg); border-color: var(--down); }
+  label.dif-ne select { background: var(--hl); border-color: var(--c4); }
+  label.chk.dif-ne { background: var(--hl); border-radius: 6px; padding: 0 .3rem; }
+  .cmp { font-style: normal; font-weight: 700; font-size: 11.5px; margin-left: .4rem; white-space: nowrap; cursor: help; }
+  .cmp.up { color: var(--up); } .cmp.down { color: var(--down); } .cmp.ne { color: var(--warn); }
+  input[type=number], input[type=text], select, textarea {
+    font: inherit; font-size: 13px; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--fg); width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--a); outline-offset: 0; border-color: var(--a); }
+  textarea { font-family: ui-monospace, monospace; font-size: 13px; }
+  /* Numbers: right-aligned in a narrower box; the grid cell keeps its width for the long labels. */
+  input[type=number] { width: 9rem; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+  button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 600; padding: .3rem .75rem; border-radius: 8px; border: 0; background: var(--a); color: #fff; cursor: pointer; }
+  #card-1 button { background: var(--b); }
+  .load { display: grid; gap: .6rem; padding: .75rem; background: var(--soft); border-radius: 10px; }
+  .row { display: flex; gap: .5rem; }
+  .row2 { display: grid; grid-template-columns: 1fr 1.6fr; gap: .6rem; }
+  .hubopts { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
+  label.inline { flex-direction: row; align-items: center; gap: .4rem; }
+  label.inline select { width: auto; }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  details textarea { margin: .4rem 0; }
+  .err { color: var(--err); font-size: 13px; font-weight: 600; }
+  .warn { color: var(--warn); font-size: 13px; }
+  #boot { padding: 1rem 1.2rem; border-radius: 10px; background: var(--b-soft); border: 1px solid var(--b); margin-bottom: 1rem; }
+  #scenario { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 1.1rem; }
+  #scenario fieldset { margin: 0; }
+  /* Same two columns as the model cards: A's schematic under A, B's under B. */
+  #diagrams { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25rem; align-items: start; }
+  #diagrams figure { display: flex; flex-direction: column; align-items: center; }
+  #diagrams figcaption { align-self: flex-start; }
+  #diagrams svg { max-width: 100%; height: auto; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--a); border-radius: 12px; padding: .9rem; }
+  figure:nth-child(2) { border-top-color: var(--b); }
+  .d-head { fill: none; }
+  figcaption { font-weight: 700; font-size: 15px; margin-bottom: .4rem; }
+  .d-box { fill: var(--panel); stroke-width: 1.8; }
+  .d-dashed { stroke-dasharray: 5 4; }
+  .d-block { fill: var(--soft); stroke: var(--line); stroke-dasharray: 6 4; }
+  .d-t { font: 12px system-ui, sans-serif; fill: var(--fg); }
+  .d-strong { font-weight: 700; }
+  .d-muted { fill: var(--muted); font-size: 11px; }
+  .d-arrow { stroke: var(--muted); stroke-width: 1.4; }
+  .d-kv { fill: var(--muted); }
+  .d-off { fill: none; stroke-width: 1; }
+  .charts { display: grid; gap: 1.1rem; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.2rem; }
+  .chart h3 { margin: 0 0 .6rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: 12px; color: var(--muted); margin-bottom: .6rem; }
+  .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; }
+  .bar-row { display: grid; grid-template-columns: 220px 1fr 90px; gap: .75rem; align-items: center; margin: .35rem 0; font-size: 13px; }
+  .bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .bar-track { display: flex; gap: 2px; height: 18px; }
+  .seg { display: block; min-width: 0; flex-grow: 0; flex-shrink: 1; }
+  .seg:first-child { border-radius: 4px 0 0 4px; }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .seg:only-child { border-radius: 4px; }
+  .seg:hover { outline: 2px solid var(--fg); outline-offset: 1px; }
+  .bar-total { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  #tip { position: fixed; z-index: 10; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: .35rem .6rem; border-radius: 6px; max-width: 340px; }
+  table.res { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; table-layout: fixed; overflow: hidden; }
+  table.res th, table.res td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-top: 1px solid var(--line); }
+  table.res thead th { border-top: 0; font-weight: 700; background: var(--soft); }
+  table.res thead th.col-a { color: var(--a); background: var(--a-soft); }
+  table.res thead th.col-b { color: var(--b); background: var(--b-soft); }
+  table.two th:first-child { width: 19%; } table.two td.ratio, table.two thead th:last-child { width: 8%; }
+  table.one th:first-child { width: 25%; }
+  table.res tbody th { font-weight: 600; }
+  tr.strong td, tr.strong th { background: var(--a-soft); }
+  tr.strong .val { font-weight: 800; }
+  tr.diff th { box-shadow: inset 4px 0 0 var(--c4); }
+  .val { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .val.txt { font-size: 13px; font-weight: 500; }
+  .f { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; color: var(--fg); }
+  .f.sub { color: var(--muted); }
+  .f sub { font-size: 9px; }
+  .id { font: 11px ui-monospace, monospace; color: var(--muted); font-weight: 400; }
+  .note { font-size: 12px; color: var(--muted); font-style: italic; }
+  .approx { color: var(--warn); font-weight: 800; cursor: help; }
+  .ratio { font-variant-numeric: tabular-nums; font-weight: 600; }
+  dl.sym { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; font-size: 13px; }
+  dl.sym dt { font: 12px ui-monospace, monospace; }
+  dl.sym dd { margin: 0; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .cols ul { font-size: 13px; }
+  footer.site { margin-top: 3rem; padding: 1.2rem 0 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+  footer.site a { color: var(--muted); }
+  footer.site a:hover { color: var(--link); }
+  @media (max-width: 900px) {
+    .cards, #scenario, .cols, #diagrams { grid-template-columns: 1fr; }
+    #diagrams { row-gap: 1rem; }
+    .bar-row { grid-template-columns: 130px 1fr 90px; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <h1>LLM architecture calculator</h1>
+  <p>Parameter count, inference memory and training memory of a decoder-only Transformer, computed from its architecture.
+    Every number below comes with the formula that produced it: first in symbols, then with the values filled in.
+    Start from a preset, load a config from Hugging Face, or type the dimensions yourself.</p>
+</div></header>
+<main>
+  <noscript><div id="boot">This page needs JavaScript.</div></noscript>
+  <div id="boot" hidden></div>
+
+  <div class="bar">
+    <label class="chk"><span>Compare two models</span><input type="checkbox" id="compare"></label>
+  </div>
+  <div class="cards">
+    <div class="card" id="card-0"></div>
+    <div class="card" id="card-1"></div>
+  </div>
+
+
+  <section>
+    <h2>Architecture</h2>
+    <p class="small muted">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
+    <div id="diagrams"></div>
+  </section>
+
+  <section>
+    <h2>Scenario</h2>
+    <p class="small muted">Shared by both models, so the comparison is like for like.</p>
+    <div id="scenario"></div>
+  </section>
+
+  <section class="charts">
+    <div class="chart"><h3>Parameters by component</h3><div id="bars-params"></div></div>
+    <div class="chart"><h3>Inference memory: weights + KV cache</h3><div id="bars-inf"></div></div>
+    <div class="chart"><h3 id="train-title">Training memory</h3><div id="bars-train"></div></div>
+  </section>
+
+  <section>
+    <h2>Results</h2>
+    <div class="bar">
+      <label class="chk"><span>Only rows where A and B differ</span><input type="checkbox" id="diffonly"></label>
+      <span class="small muted"><span class="approx">≈</span> marks an approximate estimate. Names such as <code>P<sub>attn</sub></code> refer to other rows of the table.</span>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Symbols</h2>
+      <dl class="sym">
+        <dt>V</dt><dd>vocabulary size</dd>
+        <dt>d</dt><dd>hidden size</dd>
+        <dt>L</dt><dd>layers; L<sub>dense</sub> with a dense MLP, L<sub>moe</sub> with experts</dd>
+        <dt>P</dt><dd>maximum positions (context length the model supports)</dd>
+        <dt>n<sub>q</sub>, n<sub>kv</sub></dt><dd>query heads, key/value heads</dd>
+        <dt>d<sub>h</sub></dt><dd>head dimension</dd>
+        <dt>ff</dt><dd>dense MLP intermediate size</dd>
+        <dt>E, k</dt><dd>routed experts, experts active per token</dd>
+        <dt>ff<sub>e</sub>, S, ff<sub>s</sub></dt><dd>expert MLP size, shared experts, shared expert MLP size</dd>
+        <dt>W, L<sub>swa</sub>, L<sub>full</sub></dt><dd>sliding window, layers using it, layers with full attention</dd>
+        <dt>N<sub>norm</sub></dt><dd>norms per layer</dd>
+        <dt>T, B</dt><dd>inference: tokens per sequence, concurrent sequences</dd>
+        <dt>w<sub>bits</sub>, kv<sub>bits</sub></dt><dd>bits per weight, bits per KV-cache element</dd>
+        <dt>b, s</dt><dd>training: micro-batch size, sequence length</dd>
+        <dt>b<sub>w</sub>, b<sub>g</sub>, b<sub>m</sub></dt><dd>bytes per weight, per gradient, per master-weight copy</dd>
+        <dt>n<sub>st</sub>, b<sub>st</sub></dt><dd>optimizer states per parameter, bytes per state</dd>
+        <dt>b<sub>a</sub></dt><dd>bytes per activation element</dd>
+        <dt>r, q<sub>c</sub></dt><dd>LoRA rank; QLoRA quantization-constant bits per weight</dd>
+        <dt>ovh</dt><dd>framework overhead, percent</dd>
+      </dl>
+    </div>
+    <div>
+      <h2>Assumptions and sources</h2>
+      <ul class="small">
+        <li>Decoder-only Transformers only. Multi-head latent attention (DeepSeek), linear-attention and state-space hybrids are rejected on import.</li>
+        <li>Parameter counts of all presets match the Hugging Face safetensors count exactly, or differ by a stored buffer that the row note explains.</li>
+        <li>Inference memory is weights plus KV cache only: no activations, runtime buffers or quantization scales.</li>
+        <li>Activation memory follows Korthikanti et al., <a href="https://arxiv.org/abs/2205.05198">Reducing Activation Recomputation in Large Transformer Models</a> (2022), without dropout and adapted to grouped-query attention, gated MLPs and experts. Real kernels and frameworks differ, so treat it as an estimate.</li>
+        <li>LoRA: Hu et al., <a href="https://arxiv.org/abs/2106.09685">LoRA</a> (2021); adapters in FP32 as in PEFT. QLoRA: Dettmers et al., <a href="https://arxiv.org/abs/2305.14314">QLoRA</a> (2023), NF4 with block size 64 and 0.127 bits of constants per weight with double quantization.</li>
+        <li>Training memory is for one GPU with no sharding (ZeRO, FSDP), no tensor or pipeline parallelism and no offloading.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="site">
+    <span>Grzegorz Anioł</span>
+    <a href="https://appga.pl" target="_blank" rel="noopener">appga.pl</a>
+    <a href="https://huggingface.co/gangel" target="_blank" rel="noopener">huggingface.co/gangel</a>
+    <a href="https://consonata.com" target="_blank" rel="noopener">consonata.com</a>
+    <a href="https://ffleet.app" target="_blank" rel="noopener">ffleet.app</a>
+  </footer>
+</main>
+<div id="tip" hidden></div>
+<script src="llm-arch.bundle.js"></script>
+<script>
+  // If the module never starts (opened as a file, blocked or stale script), say so instead of showing empty forms.
+  setTimeout(function () {
+    if (window.__llmArchStarted) return;
+    var el = document.getElementById('boot');
+    el.hidden = false;
+    el.innerHTML = 'The calculator script did not start. Check that llm-arch.bundle.js sits next to index.html, reload (Ctrl+Shift+R), and look at the browser console.';
+  }, 2500);
+</script>
+</body>
+</html>
