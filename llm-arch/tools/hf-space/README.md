@@ -3,6 +3,7 @@ title: LLM architecture calculator
 colorFrom: blue
 colorTo: green
 sdk: static
+license: apache-2.0
 app_file: index.html
 pinned: false
 short_description: Parameters and memory of decoder-only Transformer LLMs

@@ -46,3 +46,8 @@ llm-arch/tools/publish-hf.sh                 # mirror to the Hugging Face Space 
 
 Published at https://grzegorz-aniol.github.io/llm-arch/ (a push to `main`) and mirrored to
 https://huggingface.co/spaces/gangel/llm-arch.
+
+## Licence
+
+Copyright 2026 Grzegorz Anioł. Licensed under the [Apache License 2.0](LICENSE). The licence covers
+this `llm-arch/` folder only, not the rest of the repository.

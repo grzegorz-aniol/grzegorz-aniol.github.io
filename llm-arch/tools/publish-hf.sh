@@ -10,7 +10,7 @@ node --test tests/ >/dev/null
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-cp index.html llm-arch.bundle.js "$out"/
+cp index.html llm-arch.bundle.js LICENSE "$out"/
 cp tools/hf-space/README.md "$out"/README.md
 
 hf repos create "$SPACE" --type space --sdk static --exist-ok

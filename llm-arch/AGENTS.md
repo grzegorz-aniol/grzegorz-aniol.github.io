@@ -18,9 +18,12 @@ This file is the contract: a change that breaks a requirement below is a regress
   `data/`; a test fails when the bundle is stale or does not compile. `tools/serve.py` (no-cache) is optional.
 - R2. Hosting: GitHub Pages of `grzegorz-aniol.github.io`, branch `main`, at `/llm-arch/`; a push to `main`
   publishes. Mirror: the free static Hugging Face Space `gangel/llm-arch`, updated only by
-  `tools/publish-hf.sh` (rebuilds, runs the tests, uploads `index.html`, the bundle and
+  `tools/publish-hf.sh` (rebuilds, runs the tests, uploads `index.html`, the bundle, `LICENSE` and
   `tools/hf-space/README.md` as the Space card, and removes anything else). Work happens on a branch;
-  publish only when the user asks.
+  publish only when the user asks. Licence: Apache 2.0 (`LICENSE`), for the `llm-arch/` folder only;
+  the Space card declares `license: apache-2.0`. Pages also serves the source files (tests, tools,
+  this spec), which is fine: the repository is public anyway and the page loads only `index.html` and
+  the bundle.
 - R3. The URL carries only the interface language (`?lang=en` / `?lang=pl`); there is no shareable model
   state, and a reload starts from the default models. Models move between cards, sessions and people as
   specs (R22). The only stored state is the interface language (`localStorage` key `llm-arch:lang`).
