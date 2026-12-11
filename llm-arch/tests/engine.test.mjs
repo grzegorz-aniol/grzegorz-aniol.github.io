@@ -457,10 +457,13 @@ test('GGUF: LFM2 short-conv and DeepSeek MLA tensors map to the same fields as c
 test('architecture labels and older specs without the new fields', async () => {
   const { archTags } = await import('../js/engine.js');
   const { exportSpec, importSpec } = await import('../js/spec.js');
-  assert.deepEqual(archTags(normalizeArch(preset('Gemma 3 1B'))).Attention, ['MQA', 'QK-norm', 'SWA 512 ×22']);
-  assert.deepEqual(archTags(normalizeArch(preset('Gemma 3 1B')))['MLP / MoE'], ['GeGLU']);
-  assert.deepEqual(archTags(normalizeArch(preset('LFM2 8B-A1B')))['MLP / MoE'], ['SwiGLU', 'MoE 32 top-4', 'MoE in 22/24']);
-  assert.deepEqual(archTags(normalizeArch(preset('DeepSeek-V3 671B')))['Embedding and LM head'], ['RoPE', 'untied', 'MTP ×1']);
+  const tags = (name, g) => archTags(normalizeArch(preset(name)))[g].map((x) => x.text);
+  assert.deepEqual(tags('Gemma 3 1B', 'Attention'), ['MQA', 'QK-norm', 'SWA 512 ×22']);
+  assert.deepEqual(tags('Gemma 3 1B', 'MLP / MoE'), ['GeGLU']);
+  assert.deepEqual(tags('LFM2 8B-A1B', 'MLP / MoE'), ['SwiGLU', 'MoE 32 top-4', 'MoE 22/24']);
+  assert.deepEqual(tags('DeepSeek-V3 671B', 'Embedding and LM head'), ['RoPE', 'untied embeddings', 'MTP ×1']);
+  // Every label says what it means.
+  for (const p of presets) for (const xs of Object.values(archTags(normalizeArch(p.arch)))) for (const x of xs) assert.ok(x.help.length > 10, `${p.name} ${x.text}`);
   // A spec written before MLA, short conv and MTP existed: no "lacks" warning, neutral defaults.
   const spec = exportSpec({ arch: normalizeArch(preset('Qwen3 8B')), orig: normalizeArch(preset('Qwen3 8B')), kind: 'preset', repo: 'Qwen/Qwen3-8B' });
   for (const k of ['attn', 'q_lora', 'kv_lora', 'd_nope', 'd_rope', 'd_v', 'L_conv', 'k_conv', 'act', 'router_bias', 'n_mtp']) { delete spec.loaded[k]; delete spec.edited?.[k]; }

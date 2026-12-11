@@ -371,27 +371,34 @@ export function compute(arch, sc, meta) {
 }
 
 // Short architecture labels per field group, in standard abbreviations, from the architecture the
-// formulas use. A card shows them in each group legend and, joined, under the model name.
+// formulas use: { text, help }, the help saying what the abbreviation means. A card shows them in each
+// group legend and, joined, under the model name.
+const GLU_HELP = { silu: 'gated MLP with SiLU, 3 matrices', gelu: 'gated MLP with GELU, 3 matrices', relu: 'gated MLP with ReLU, 3 matrices' };
 export function archTags(arch) {
   const { arch: a } = effectiveArch(arch);
+  const tag = (text, help, params) => ({ text, help: t(help, params) });
   const L_att = a.L - a.L_conv;
   const attn = [];
   if (L_att > 0) {
-    attn.push(a.attn === 'mla' ? 'MLA' : a.n_kv === a.n_q ? 'MHA' : a.n_kv === 1 ? 'MQA' : a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`);
-    if (a.qk_norm !== 'none') attn.push('QK-norm');
-    if (a.qkv_bias) attn.push(t('QKV bias'));
-    if (a.L_swa > 0) attn.push(`SWA ${a.W} ×${a.L_swa}`);
+    if (a.attn === 'mla') attn.push(tag('MLA', 'multi-head latent attention: K and V of every head come from one compressed latent, which is cached instead of K and V'));
+    else if (a.n_kv === a.n_q) attn.push(tag('MHA', 'multi-head attention: every query head has its own K and V head'));
+    else if (a.n_kv === 1) attn.push(tag('MQA', 'multi-query attention: all query heads share one K and V head'));
+    else attn.push(tag(a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`, 'grouped-query attention: {n} query heads share one K and V head', { n: a.n_q % a.n_kv ? `${a.n_q}/${a.n_kv}` : a.n_q / a.n_kv }));
+    if (a.qk_norm !== 'none') attn.push(tag('QK-norm', 'a norm on queries and keys before their dot product'));
+    if (a.qkv_bias) attn.push(tag('QKV bias', 'biases on the Q, K and V projections'));
+    if (a.L_swa > 0) attn.push(tag(`SWA ${a.W} ×${a.L_swa}`, 'sliding-window attention: {n} layers attend only to the last {W} tokens', { n: a.L_swa, W: a.W }));
   }
-  if (a.L_conv > 0) attn.push(t('conv {n}/{L}', { n: a.L_conv, L: a.L }));
-  const mlp = [mlpName(a)];
+  if (a.L_conv > 0) attn.push(tag(`conv ${a.L_conv}/${a.L}`, 'short convolutions instead of attention in {n} of {L} layers', { n: a.L_conv, L: a.L }));
+  const mlp = [a.mlp === 'gated' ? tag(mlpName(a), GLU_HELP[a.act] ?? 'gated MLP, 3 matrices') : tag(mlpName(a), 'standard MLP with {act}, 2 matrices', { act: mlpName(a) })];
   if (a.E > 0 && a.L_moe > 0) {
-    mlp.push(`MoE ${a.E} top-${a.k}`);
-    if (a.S > 0) mlp.push(t('+{S} shared', { S: a.S }));
-    if (a.L_moe < a.L) mlp.push(t('MoE in {n}/{L}', { n: a.L_moe, L: a.L }));
+    mlp.push(tag(`MoE ${a.E} top-${a.k}`, 'mixture of experts: {E} experts, {k} active per token', a));
+    if (a.S > 0) mlp.push(tag(`+${a.S} shared`, 'shared experts, active for every token: {S}', a));
+    if (a.L_moe < a.L) mlp.push(tag(`MoE ${a.L_moe}/${a.L}`, 'MoE in {n} of {L} layers, a dense MLP in the rest', { n: a.L_moe, L: a.L }));
   }
-  const block = [a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'];
-  if (a.N_norm === 4) block.push(t('sandwich norm'));
-  const emb = [a.pos === 'rope' ? 'RoPE' : t('learned positions'), t(a.tie ? 'tied' : 'untied')];
-  if (a.n_mtp > 0) emb.push(`MTP ×${a.n_mtp}`);
+  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : tag('LayerNorm', 'LayerNorm: a weight and a bias per channel')];
+  if (a.N_norm === 4) block.push(tag('sandwich norm', 'norms before and after both attention and the MLP, 4 per layer'));
+  const emb = [a.pos === 'rope' ? tag('RoPE', 'rotary position embedding: positions rotate Q and K, no parameters') : tag('learned pos.', 'learned position embedding: a P × d table')];
+  emb.push(a.tie ? tag('tied embeddings', 'the LM head reuses the token embedding matrix') : tag('untied embeddings', 'the LM head has its own V × d matrix, separate from the token embedding'));
+  if (a.n_mtp > 0) emb.push(tag(`MTP ×${a.n_mtp}`, 'multi-token prediction modules: predict tokens further ahead, for training and speculative decoding'));
   return { 'Embedding and LM head': emb, 'Block × L': block, Attention: attn, 'MLP / MoE': mlp };
 }

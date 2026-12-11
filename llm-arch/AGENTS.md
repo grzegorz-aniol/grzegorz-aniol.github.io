@@ -154,9 +154,11 @@ This file is the contract: a change that breaks a requirement below is a regress
   on either side is not compared (R16).
 - R31. Architecture labels in standard abbreviations, computed live from the effective architecture
   (`archTags` in `engine.js`): in each group legend and, joined, as a line under the model name. E.g.
-  `RoPE`, `tied` / `untied`, `MTP ×1`; `RMSNorm`, `sandwich norm`; `MHA` / `MQA` / `GQA 4:1` / `MLA`,
-  `QK-norm`, `QKV bias`, `SWA 512 ×22`, `conv 10/16`; `SwiGLU` / `GeGLU` / `GELU`, `MoE 128 top-8`,
-  `+1 shared`, `MoE in 58/61`. A label the other model lacks in the same group gets the R16 glow.
+  `RoPE`, `tied embeddings` / `untied embeddings`, `MTP ×1`; `RMSNorm`, `sandwich norm`; `MHA` / `MQA` /
+  `GQA 4:1` / `MLA`, `QK-norm`, `QKV bias`, `SWA 512 ×22`, `conv 10/16`; `SwiGLU` / `GeGLU` / `GELU`,
+  `MoE 128 top-8`, `+1 shared`, `MoE 58/61`. Labels are technical terms and stay English in Polish; each
+  explains itself on hover (translated). A label the other model lacks in the same group gets the R16
+  glow, and its hover adds what the other model has there ("B has here: MLA").
   Activation (`hidden_act`) only names the MLP; it changes no count.
 - R16. Fields where A and B differ get one neutral violet glow (`box-shadow`, palette c7) on both sides,
   whatever the type or direction; fill and border stay normal. The direction and size sit in a semibold

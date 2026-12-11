@@ -1304,6 +1304,31 @@ const PL = {
   "{name}: gated, 3 matrices (gate, up, down)": "{name}: bramkowany, 3 macierze (gate, up, down)",
   "{name}: standard, 2 matrices (up, down)": "{name}: standardowy, 2 macierze (up, down)",
   "{norm} (before attention or conv)": "{norm} (przed atencją albo konwolucją)",
+  "LayerNorm: a weight and a bias per channel": "LayerNorm: waga i bias na kanał",
+  "MoE in {n} of {L} layers, a dense MLP in the rest": "MoE w {n} z {L} warstw, w pozostałych gęsty MLP",
+  "RMSNorm: a weight per channel, no bias": "RMSNorm: waga na kanał, bez biasu",
+  "a norm on queries and keys before their dot product": "norma na zapytaniach i kluczach przed ich iloczynem skalarnym",
+  "biases on the Q, K and V projections": "biasy w projekcjach Q, K i V",
+  "gated MLP with GELU, 3 matrices": "bramkowany MLP z GELU, 3 macierze",
+  "gated MLP with SiLU, 3 matrices": "bramkowany MLP z SiLU, 3 macierze",
+  "gated MLP with ReLU, 3 matrices": "bramkowany MLP z ReLU, 3 macierze",
+  "gated MLP, 3 matrices": "bramkowany MLP, 3 macierze",
+  "grouped-query attention: {n} query heads share one K and V head": "grouped-query attention: głowice zapytań na jedną wspólną głowicę K i V: {n}",
+  "learned position embedding: a P × d table": "uczony embedding pozycji: tablica P × d",
+  "mixture of experts: {E} experts, {k} active per token": "mixture of experts: eksperci: {E}, aktywni na token: {k}",
+  "multi-head attention: every query head has its own K and V head": "multi-head attention: każda głowica zapytań ma własną głowicę K i V",
+  "multi-head latent attention: K and V of every head come from one compressed latent, which is cached instead of K and V": "multi-head latent attention: K i V każdej głowicy powstają z jednego skompresowanego latentu, który trafia do cache zamiast K i V",
+  "multi-query attention: all query heads share one K and V head": "multi-query attention: wszystkie głowice zapytań dzielą jedną głowicę K i V",
+  "multi-token prediction modules: predict tokens further ahead, for training and speculative decoding": "moduły multi-token prediction: przewidują dalsze tokeny, do treningu i speculative decoding",
+  "norms before and after both attention and the MLP, 4 per layer": "normy przed i po atencji oraz przed i po MLP, 4 na warstwę",
+  "rotary position embedding: positions rotate Q and K, no parameters": "rotary position embedding: pozycja obraca Q i K, bez parametrów",
+  "shared experts, active for every token: {S}": "wspólni eksperci, aktywni dla każdego tokenu: {S}",
+  "short convolutions instead of attention in {n} of {L} layers": "krótkie konwolucje zamiast atencji w {n} z {L} warstw",
+  "sliding-window attention: {n} layers attend only to the last {W} tokens": "sliding-window attention: warstwy, które widzą tylko ostatnie tokeny (W = {W}): {n}",
+  "standard MLP with {act}, 2 matrices": "standardowy MLP z {act}, 2 macierze",
+  "the LM head has its own V × d matrix, separate from the token embedding": "LM head ma własną macierz V × d, osobną od embeddingu tokenów",
+  "the LM head reuses the token embedding matrix": "LM head używa tej samej macierzy co embedding tokenów",
+  "{o} has here: {list}": "{o} ma tu: {list}",
   "html:title": "Kalkulator architektury LLM",
   "html:intro": "Liczba parametrów, pamięć inferencji i pamięć treningu Transformera typu decoder-only, obliczone z jego architektury.\n    Każda liczba poniżej ma obok wzór, z którego wynika: najpierw w symbolach, potem z podstawionymi wartościami.\n    Zacznij od presetu, wczytaj config z Hugging Face albo wpisz wymiary samodzielnie.",
   "html:compare": "Porównaj dwa modele",
@@ -2338,28 +2363,35 @@ function compute(arch, sc, meta) {
 }
 
 // Short architecture labels per field group, in standard abbreviations, from the architecture the
-// formulas use. A card shows them in each group legend and, joined, under the model name.
+// formulas use: { text, help }, the help saying what the abbreviation means. A card shows them in each
+// group legend and, joined, under the model name.
+const GLU_HELP = { silu: 'gated MLP with SiLU, 3 matrices', gelu: 'gated MLP with GELU, 3 matrices', relu: 'gated MLP with ReLU, 3 matrices' };
 function archTags(arch) {
   const { arch: a } = effectiveArch(arch);
+  const tag = (text, help, params) => ({ text, help: t(help, params) });
   const L_att = a.L - a.L_conv;
   const attn = [];
   if (L_att > 0) {
-    attn.push(a.attn === 'mla' ? 'MLA' : a.n_kv === a.n_q ? 'MHA' : a.n_kv === 1 ? 'MQA' : a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`);
-    if (a.qk_norm !== 'none') attn.push('QK-norm');
-    if (a.qkv_bias) attn.push(t('QKV bias'));
-    if (a.L_swa > 0) attn.push(`SWA ${a.W} ×${a.L_swa}`);
+    if (a.attn === 'mla') attn.push(tag('MLA', 'multi-head latent attention: K and V of every head come from one compressed latent, which is cached instead of K and V'));
+    else if (a.n_kv === a.n_q) attn.push(tag('MHA', 'multi-head attention: every query head has its own K and V head'));
+    else if (a.n_kv === 1) attn.push(tag('MQA', 'multi-query attention: all query heads share one K and V head'));
+    else attn.push(tag(a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`, 'grouped-query attention: {n} query heads share one K and V head', { n: a.n_q % a.n_kv ? `${a.n_q}/${a.n_kv}` : a.n_q / a.n_kv }));
+    if (a.qk_norm !== 'none') attn.push(tag('QK-norm', 'a norm on queries and keys before their dot product'));
+    if (a.qkv_bias) attn.push(tag('QKV bias', 'biases on the Q, K and V projections'));
+    if (a.L_swa > 0) attn.push(tag(`SWA ${a.W} ×${a.L_swa}`, 'sliding-window attention: {n} layers attend only to the last {W} tokens', { n: a.L_swa, W: a.W }));
   }
-  if (a.L_conv > 0) attn.push(t('conv {n}/{L}', { n: a.L_conv, L: a.L }));
-  const mlp = [mlpName(a)];
+  if (a.L_conv > 0) attn.push(tag(`conv ${a.L_conv}/${a.L}`, 'short convolutions instead of attention in {n} of {L} layers', { n: a.L_conv, L: a.L }));
+  const mlp = [a.mlp === 'gated' ? tag(mlpName(a), GLU_HELP[a.act] ?? 'gated MLP, 3 matrices') : tag(mlpName(a), 'standard MLP with {act}, 2 matrices', { act: mlpName(a) })];
   if (a.E > 0 && a.L_moe > 0) {
-    mlp.push(`MoE ${a.E} top-${a.k}`);
-    if (a.S > 0) mlp.push(t('+{S} shared', { S: a.S }));
-    if (a.L_moe < a.L) mlp.push(t('MoE in {n}/{L}', { n: a.L_moe, L: a.L }));
+    mlp.push(tag(`MoE ${a.E} top-${a.k}`, 'mixture of experts: {E} experts, {k} active per token', a));
+    if (a.S > 0) mlp.push(tag(`+${a.S} shared`, 'shared experts, active for every token: {S}', a));
+    if (a.L_moe < a.L) mlp.push(tag(`MoE ${a.L_moe}/${a.L}`, 'MoE in {n} of {L} layers, a dense MLP in the rest', { n: a.L_moe, L: a.L }));
   }
-  const block = [a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'];
-  if (a.N_norm === 4) block.push(t('sandwich norm'));
-  const emb = [a.pos === 'rope' ? 'RoPE' : t('learned positions'), t(a.tie ? 'tied' : 'untied')];
-  if (a.n_mtp > 0) emb.push(`MTP ×${a.n_mtp}`);
+  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : tag('LayerNorm', 'LayerNorm: a weight and a bias per channel')];
+  if (a.N_norm === 4) block.push(tag('sandwich norm', 'norms before and after both attention and the MLP, 4 per layer'));
+  const emb = [a.pos === 'rope' ? tag('RoPE', 'rotary position embedding: positions rotate Q and K, no parameters') : tag('learned pos.', 'learned position embedding: a P × d table')];
+  emb.push(a.tie ? tag('tied embeddings', 'the LM head reuses the token embedding matrix') : tag('untied embeddings', 'the LM head has its own V × d matrix, separate from the token embedding'));
+  if (a.n_mtp > 0) emb.push(tag(`MTP ×${a.n_mtp}`, 'multi-token prediction modules: predict tokens further ahead, for training and speculative decoding'));
   return { 'Embedding and LM head': emb, 'Block × L': block, Attention: attn, 'MLP / MoE': mlp };
 }
 
@@ -3498,15 +3530,20 @@ function section(title, key, results, two) {
 
 // Mark fields where A and B differ: a violet glow on both sides, and a chip with ▲/▼ and the
 // percentage relative to the other side for numbers (arrow only against zero), ≠ otherwise.
-// Architecture labels: in each group legend and, joined, under the model name. A label the other
-// model lacks in the same group gets the comparison glow.
+// Architecture labels: in each group legend and, joined, under the model name. Each says what it means
+// on hover; a label the other model lacks in the same group gets the comparison glow, and its hover
+// names what the other model has there instead.
 function markTags() {
   const tags = [0, 1].map((i) => (state.models[i].empty || (i === 1 && !state.compare) ? null : archTags(state.models[i].arch)));
   for (const i of [0, 1]) {
     const card = $(`#card-${i}`);
     if (!tags[i] || !card.querySelector('.fld')) continue;
     const other = tags[1 - i];
-    const chip = (g, x) => `<span class="tg${other && !other[g].includes(x) ? ' dif' : ''}"${other && !other[g].includes(x) ? ` title="${esc(t('Not in {o}', { o: i === 0 ? 'B' : 'A' }))}"` : ''}>${esc(x)}</span>`;
+    const chip = (g, x) => {
+      const dif = other && !other[g].some((y) => y.text === x.text);
+      const tip = dif ? `${x.help}\n${t('{o} has here: {list}', { o: i === 0 ? 'B' : 'A', list: other[g].map((y) => y.text).join(', ') || t('none') })}` : x.help;
+      return `<span class="tg${dif ? ' dif' : ''}" title="${esc(tip)}">${esc(x.text)}</span>`;
+    };
     card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
       const g = fs.dataset.g;
       fs.querySelector('.tags').innerHTML = tags[i][g].map((x) => chip(g, x)).join('');

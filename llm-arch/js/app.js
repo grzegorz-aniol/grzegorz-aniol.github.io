@@ -638,15 +638,20 @@ function section(title, key, results, two) {
 
 // Mark fields where A and B differ: a violet glow on both sides, and a chip with ▲/▼ and the
 // percentage relative to the other side for numbers (arrow only against zero), ≠ otherwise.
-// Architecture labels: in each group legend and, joined, under the model name. A label the other
-// model lacks in the same group gets the comparison glow.
+// Architecture labels: in each group legend and, joined, under the model name. Each says what it means
+// on hover; a label the other model lacks in the same group gets the comparison glow, and its hover
+// names what the other model has there instead.
 function markTags() {
   const tags = [0, 1].map((i) => (state.models[i].empty || (i === 1 && !state.compare) ? null : archTags(state.models[i].arch)));
   for (const i of [0, 1]) {
     const card = $(`#card-${i}`);
     if (!tags[i] || !card.querySelector('.fld')) continue;
     const other = tags[1 - i];
-    const chip = (g, x) => `<span class="tg${other && !other[g].includes(x) ? ' dif' : ''}"${other && !other[g].includes(x) ? ` title="${esc(t('Not in {o}', { o: i === 0 ? 'B' : 'A' }))}"` : ''}>${esc(x)}</span>`;
+    const chip = (g, x) => {
+      const dif = other && !other[g].some((y) => y.text === x.text);
+      const tip = dif ? `${x.help}\n${t('{o} has here: {list}', { o: i === 0 ? 'B' : 'A', list: other[g].map((y) => y.text).join(', ') || t('none') })}` : x.help;
+      return `<span class="tg${dif ? ' dif' : ''}" title="${esc(tip)}">${esc(x.text)}</span>`;
+    };
     card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
       const g = fs.dataset.g;
       fs.querySelector('.tags').innerHTML = tags[i][g].map((x) => chip(g, x)).join('');
