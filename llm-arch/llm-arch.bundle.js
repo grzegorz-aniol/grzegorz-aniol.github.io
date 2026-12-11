@@ -2297,6 +2297,12 @@ const nameOf = (m) => (OWN_NAMES.has(m.arch.name) ? t(m.arch.name) : m.arch.name
 const editedKeys = (m) => (m.empty ? [] : FIELDS.filter((f) => m.arch[f.key] !== m.orig[f.key]).map((f) => f.key));
 const displayName = (m) => (m.empty ? t('no model loaded') : editedKeys(m).length ? t('{name} (modified)', { name: nameOf(m) }) : nameOf(m));
 
+// The owner part of a repo id, spelled as in OWNERS when it is one of them (the Hub ignores case).
+function ownerOf(repo) {
+  const o = repo.split('/')[0];
+  return OWNERS.find((x) => x.toLowerCase() === o.toLowerCase()) ?? o;
+}
+
 // A card whose last load failed: no architecture, empty fields, no results.
 function emptyModel(owner, error, attempted) {
   return { empty: true, arch: null, repo: null, owner: owner ?? null, error, attempted, warnings: [] };
@@ -2455,7 +2461,8 @@ function applyPasted(i, text) {
   try {
     const got = readPasted(text);
     if (got.kind === 'spec') {
-      state.models[i] = { ...got.model, owner, info: [msg('Loaded from a pasted llm-arch model spec.')] };
+      // A spec with a repo shows that repo in the owner and model lists.
+      state.models[i] = { ...got.model, owner: got.model.repo ? ownerOf(got.model.repo) : owner, info: [msg('Loaded from a pasted llm-arch model spec.')] };
     } else {
       const { arch, warnings } = fromHFConfig(got.config, 'Pasted config');
       state.models[i] = makeModel(arch, 'paste', { warnings, owner, info: [msg('Loaded from a pasted config.json.')] });
@@ -2554,10 +2561,13 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
     const current = state.models[i].repo;
-    list.innerHTML = `<option value="">${esc(t('choose a model ({n})…', { n: shown.length }))}</option>` + shown.map((x) => {
+    // The loaded model is always in its owner's list, even outside the top N or the filter.
+    const extra = current && ownerOf(current).toLowerCase() === owner.toLowerCase() && !shown.some((x) => x.id.toLowerCase() === current.toLowerCase())
+      ? `<option value="${esc(current)}" selected>${esc(current.split('/')[1])}</option>` : '';
+    list.innerHTML = `<option value="">${esc(t('choose a model ({n})…', { n: shown.length }))}</option>${extra}` + shown.map((x) => {
       const text = [x.name, x.params ? human(x.params, 'params') : '', x.gated ? `· ${t('gated')}` : '', x.unsupported ? `· ${t('not supported')}` : ''].filter(Boolean).join(' ');
       // Unsupported architectures stay visible but cannot be picked.
-      return `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''} ${x.unsupported ? 'disabled' : ''}>${esc(text)}</option>`;
+      return `<option value="${esc(x.id)}" ${current && x.id.toLowerCase() === current.toLowerCase() ? 'selected' : ''} ${x.unsupported ? 'disabled' : ''}>${esc(text)}</option>`;
     }).join('');
     list.disabled = false;
     const unsupported = shown.filter((x) => x.unsupported).length;
@@ -2616,7 +2626,7 @@ async function loadRepo(i, input) {
     const ours = compute(arch, state.sc).totals.params;
     const { note, unexplained } = explainHFCount(arch, hf, ours, { multimodal });
     if (unexplained) warnings.push(msg('Our count differs from Hugging Face by {n} parameters: check the fields.', { n: fmtNum(unexplained) }));
-    state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner });
+    state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: ownerOf(repo) });
     renderCard(i);
     update();
   } catch (err) {
@@ -2656,7 +2666,7 @@ async function loadGGUF(i, repo, alive) {
     ? msg('sum of all tensor sizes in the header; includes {n} values in tensors the calculator does not model: {list}', { n: fmtNum(extraParams), list: { toString: () => extra.map(String).join(', ') } })
     : msg('sum of all tensor sizes in the header');
   if (params - ours !== extraParams) warnings.push(msg('Our count differs from the GGUF tensors by {n} parameters beyond the unmodelled tensors: check the fields.', { n: fmtNum(params - ours - extraParams) }));
-  state.models[i] = makeModel(arch, 'gguf', { repo, hf_params: params, hf_note: note, count_src: 'gguf', warnings, info: notes, owner: state.models[i].owner });
+  state.models[i] = makeModel(arch, 'gguf', { repo, hf_params: params, hf_note: note, count_src: 'gguf', warnings, info: notes, owner: ownerOf(repo) });
   renderCard(i);
   update();
 }

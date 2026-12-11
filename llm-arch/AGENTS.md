@@ -85,6 +85,11 @@ This file is the contract: a change that breaks a requirement below is a regress
   by 30-day downloads, default 30. Option text is `name size`, plus `· gated` / `· not supported`; no
   download counts; models the loader would reject (R7) are disabled. The Hub listing stops at 1000
   repos, shown as "1000+".
+- R28. The owner and model lists show where the card's model comes from. After a load from a repo (model
+  list, `org/model` or URL, GGUF included) or a pasted spec with a repo, the owner field holds the repo's
+  owner (a listed owner matched case-insensitively, any other under "other owner…") and the model list
+  selects the repo, adding it when it is outside the top N or the filter. A preset, a pasted config and a
+  spec without a repo keep the owner list as it was.
 - R13. Preset, owner and model lists are in natural alphanumeric order (Qwen3-4B before Qwen3-14B,
   case ignored); the model list picks the top N by downloads, then sorts by name.
 - R14. A failed load empties the card: "No model loaded", fields blank and disabled, no model selected,
