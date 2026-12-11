@@ -41,4 +41,8 @@ node llm-arch/tools/build.mjs                # rebuild llm-arch.bundle.js
 python3 llm-arch/tools/serve.py             # no-cache server, then open http://127.0.0.1:8765/
 node --test llm-arch/tests/                  # engine tests
 node llm-arch/tools/fetch-presets.mjs        # refresh presets from Hugging Face
+llm-arch/tools/publish-hf.sh                 # mirror to the Hugging Face Space gangel/llm-arch
 ```
+
+Published at https://grzegorz-aniol.github.io/llm-arch/ (a push to `main`) and mirrored to
+https://huggingface.co/spaces/gangel/llm-arch.

@@ -16,8 +16,11 @@ This file is the contract: a change that breaks a requirement below is a regress
   including Hugging Face fetches. Hence the page loads one classic script, `llm-arch.bundle.js`,
   built by `tools/build.mjs` from `js/*.js` + `data/presets.json`. Rebuild after every change to `js/` or
   `data/`; a test fails when the bundle is stale or does not compile. `tools/serve.py` (no-cache) is optional.
-- R2. Hosting target: GitHub Pages folder of `grzegorz-aniol.github.io` (`/llm-arch/`). A Hugging Face
-  static Space may mirror it later. Local draft only until the user asks to commit or publish.
+- R2. Hosting: GitHub Pages of `grzegorz-aniol.github.io`, branch `main`, at `/llm-arch/`; a push to `main`
+  publishes. Mirror: the free static Hugging Face Space `gangel/llm-arch`, updated only by
+  `tools/publish-hf.sh` (rebuilds, runs the tests, uploads `index.html`, the bundle and
+  `tools/hf-space/README.md` as the Space card, and removes anything else). Work happens on a branch;
+  publish only when the user asks.
 - R3. Nothing is kept in the URL and there is no shareable link; a reload starts from the default models.
   Models move between cards, sessions and people as specs (R22). The only stored state is the interface
   language (`localStorage` key `llm-arch:lang`).
