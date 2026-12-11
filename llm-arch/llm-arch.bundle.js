@@ -2395,6 +2395,7 @@ function renderCard(i) {
   const ownerEl = $('[data-act=owner]', root);
   const goBtn = $('[data-act=owner-go]', root);
   fillOwners(i);
+  refreshOtherOwners(i);
   // "other owner…" turns the field into a text input in place; Enter or the button lists that owner,
   // Esc (or leaving it empty) goes back to the list.
   ownerSel.addEventListener('change', () => {
@@ -2410,8 +2411,8 @@ function renderCard(i) {
     const owner = ownerOf(`${v}/x`);
     if (!OWNERS.includes(owner)) extraOwners.add(owner);
     state.models[i].owner = owner;
-    fillOwners(0);
-    fillOwners(1);
+    fillOwners(i);
+    refreshOtherOwners(i);
     listOwner(i, owner);
   };
   goBtn.addEventListener('click', typed);
@@ -2568,6 +2569,12 @@ function fillOwners(i) {
     + `<option value="__other">${esc(t('other owner…'))}</option>`;
   sel.hidden = false;
   card.querySelector('[data-act=owner-edit]').hidden = true;
+}
+
+// The other card offers the same owners; its selection stays, and an owner being typed there is not interrupted.
+function refreshOtherOwners(i) {
+  const other = $(`#card-${1 - i} [data-act=owner-edit]`);
+  if (other && other.hidden) fillOwners(1 - i);
 }
 
 // Per card: the latest owner-list request and the latest model load. A slower, earlier request
