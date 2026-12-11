@@ -26,7 +26,9 @@ This file is the contract: a change that breaks a requirement below is a regress
   bounded plain text); a pasted spec is validated strictly by `importSpec` (bad value = rejected with the
   field named, unknown keys dropped, repo must match `org/name` with each part starting with a letter or
   digit, reference count must be an integer);
-  every value inserted into HTML, attributes included, is escaped. Tests feed hostile payloads.
+  every value inserted into HTML, attributes included, is escaped. No work grows with an input value before
+  it is bounded (e.g. MoE layers are counted with arithmetic, not a loop over `num_hidden_layers`), so a
+  huge number cannot freeze the tab. Tests feed hostile payloads.
 
 ## Transparency
 
@@ -113,7 +115,8 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R17. Editing a field never re-renders the inputs (focus and typing must survive); results update while typing.
   A typed value is stored exactly as typed (only its own type and range are enforced), never changed because
   of another field. Minimums and limits between fields (k ≤ E, L_moe ≤ L, L_swa ≤ L, n_kv ≤ n_q, W = 0 ignores
-  L_swa) apply only inside compute and are listed live in the card. A field left blank shows its value again on blur.
+  L_swa) apply only inside compute and are listed live in the card; each note quotes the typed values
+  (k = 200 is more than E = 128), never the clamped ones. A field left blank shows its value again on blur.
 - R23. Manual edits. Every model keeps its values as loaded (`orig`). A field that differs from it gets a
   dashed outline in the card colour (`outline`, so it combines with the R16 glow) and a ↺ button after its
   label, whose tooltip names the loaded value; ↺ or Esc in the field restores it in place (focus stays);
