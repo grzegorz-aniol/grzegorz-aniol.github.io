@@ -119,6 +119,7 @@ function renderCard(i) {
       <label><span>Or any repo</span><span class="row"><input type="text" data-act="repo" placeholder="org/model or a huggingface.co URL"><button data-act="load">Load</button></span></label>
       <details><summary>Paste config.json</summary><textarea data-act="json" rows="6" placeholder='{"model_type": "llama", ...}'></textarea><button data-act="apply">Apply</button></details>
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
+      <div class="status" data-act="adjust"></div>
     </div>
     ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}</legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('')}`;
 
@@ -138,9 +139,12 @@ function renderCard(i) {
       renderCardHead(i);
       update();
     });
+    // A field left blank shows the value the results use again.
+    if (f.type === 'int') el.addEventListener('blur', () => { if (el.value === '') { el.value = state.models[i].arch[f.key]; markDiffs(); } });
   });
   const owner0 = m.owner; // switching presets keeps the chosen owner list
   $('[data-act=preset]', root).addEventListener('change', (e) => {
+    newLoad(i);
     if (e.target.value === '') state.models[i] = { arch: normalizeArch({ ...DEFAULT_ARCH }), repo: null, hf_params: null, hf_note: null, warnings: [] };
     else state.models[i] = fromPreset(presets[Number(e.target.value)]);
     state.models[i].owner = owner0;
@@ -165,6 +169,7 @@ function renderCard(i) {
   $('[data-act=top]', root).addEventListener('change', (e) => { state.hub.top = Number(e.target.value); relistOwners(); });
   if (m.owner) listOwner(i, m.owner, { quiet: true });
   $('[data-act=apply]', root).addEventListener('click', () => {
+    newLoad(i);
     const status = $('[data-act=status]', root);
     try {
       const { arch, warnings } = fromHFConfig(JSON.parse($('[data-act=json]', root).value), 'Pasted config');
@@ -197,7 +202,14 @@ function renderCardHead(i) {
 // Owner -> { total, models }, fetched once per page view.
 const ownerLists = new Map();
 
+// Per card: the latest owner-list request and the latest model load. A slower, earlier request
+// that finishes after a newer one is dropped, so the user's last choice always wins.
+const listSeq = [0, 0];
+const loadSeq = [0, 0];
+const newLoad = (i) => ++loadSeq[i];
+
 async function listOwner(i, owner, { quiet = false } = {}) {
+  const my = ++listSeq[i];
   owner = owner.trim();
   state.models[i].owner = owner || null;
   const status = $(`#card-${i} [data-act=status]`);
@@ -207,7 +219,11 @@ async function listOwner(i, owner, { quiet = false } = {}) {
   if (!owner) return;
   if (!quiet) status.innerHTML = '<div class="muted">Loading the model list…</div>';
   try {
-    if (!ownerLists.has(owner)) ownerLists.set(owner, await fetchOwnerModels(owner));
+    if (!ownerLists.has(owner)) {
+      const fetched = await fetchOwnerModels(owner);
+      ownerLists.set(owner, fetched);
+      if (my !== listSeq[i]) return;
+    }
     const { total, models } = ownerLists.get(owner);
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
@@ -222,6 +238,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     const kind = state.hub.llmOnly ? 'full-precision text LLMs' : 'full-precision models';
     if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
   } catch (err) {
+    if (my !== listSeq[i]) return;
     list.innerHTML = '<option value="">could not load the list</option>';
     status.innerHTML = `<div class="err">${esc(err.message)}</div>`;
   }
@@ -245,19 +262,27 @@ async function loadRepo(i, input) {
     status.innerHTML = '<div class="err">Give a repo as org/model.</div>';
     return;
   }
-  status.innerHTML = '<div class="muted">Loading…</div>';
+  const my = newLoad(i);
+  const alive = () => my === loadSeq[i];
+  status.innerHTML = '<div class="muted"><span class="spin"></span>Loading…</div>';
+  const btn = $(`#card-${i} [data-act=load]`);
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
   try {
     const res = await fetch(`https://huggingface.co/${repo}/resolve/main/config.json`);
+    if (!alive()) return;
     // The Hub answers 401 alike for missing, private and gated repos.
     if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json below or load a public mirror.`);
-    if (res.status === 404) { await loadGGUF(i, repo); return; }
+    if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
     if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
     const { arch, warnings } = fromHFConfig(await res.json(), repo.split('/')[1]);
+    if (!alive()) return;
     let hf = null;
     try {
       const info = await (await fetch(`https://huggingface.co/api/models/${repo}`)).json();
       hf = info.safetensors?.total ?? null;
     } catch { /* the count is optional */ }
+    if (!alive()) return;
     const ours = compute(arch, state.sc).totals.params;
     const { note, unexplained } = explainHFCount(arch, hf, ours);
     if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
@@ -265,6 +290,7 @@ async function loadRepo(i, input) {
     renderCard(i);
     update();
   } catch (err) {
+    if (!alive()) return;
     // A failed load never leaves the previous model's fields on screen.
     state.models[i] = emptyModel(state.models[i].owner, err.message, repo);
     renderCard(i);
@@ -273,9 +299,10 @@ async function loadRepo(i, input) {
 }
 
 // A repo without config.json: read the architecture from the header of one of its GGUF files.
-async function loadGGUF(i, repo) {
+async function loadGGUF(i, repo, alive) {
   const status = $(`#card-${i} [data-act=status]`);
   const infoRes = await fetch(`https://huggingface.co/api/models/${repo}`);
+  if (!alive()) return;
   if (!infoRes.ok) throw new Error(`No config.json, and the repo info failed: HTTP ${infoRes.status}`);
   const info = await infoRes.json();
   const file = pickGGUF((info.siblings ?? []).map((s) => s.rfilename));
@@ -283,9 +310,10 @@ async function loadGGUF(i, repo) {
     const base = [].concat(info.cardData?.base_model ?? [])[0];
     throw new Error(`This repo has no config.json and no .gguf file${base ? `. Its base model is ${base}: try loading that.` : '.'}`);
   }
-  status.innerHTML = `<div class="muted">No config.json: reading the header of ${esc(file)}…</div>`;
+  status.innerHTML = `<div class="muted"><span class="spin"></span>No config.json: reading the header of ${esc(file)}…</div>`;
   const url = `https://huggingface.co/${repo}/resolve/main/${file.split('/').map(encodeURIComponent).join('/')}`;
   const header = await fetchGGUFHeader(url);
+  if (!alive()) return;
   const { arch, warnings, params, extra, extraParams } = archFromGGUF(header, repo.split('/')[1].replace(/-GGUF$/i, ''));
   const notes = [`No config.json in this repo: the architecture was read from the header of ${file} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
   const ours = compute(arch, state.sc).totals.params;
@@ -376,6 +404,8 @@ function cell(row) {
 
 function ratioCell(a, b) {
   if (!a || !b) return '<td class="ratio"></td>';
+  // A number on one side and a text on the other (e.g. MoE vs dense): no ratio, just "differs".
+  if ((a.unit === 'text') !== (b.unit === 'text')) return '<td class="ratio">differs</td>';
   if (a.unit === 'text') return `<td class="ratio">${a.text === b.text ? '' : 'differs'}</td>`;
   if (a.value === b.value) return '<td class="ratio">=</td>';
   if (a.unit === 'percent' || a.unit === 'ratio') return `<td class="ratio">${(b.value - a.value >= 0 ? '+' : '') + human(b.value - a.value, a.unit)}</td>`;
@@ -384,7 +414,8 @@ function ratioCell(a, b) {
   return `<td class="ratio">×${Math.abs(q - 1) < 0.005 ? q.toFixed(4) : q.toFixed(2)}</td>`;
 }
 
-const differs = (a, b) => a && b && (a.unit === 'text' ? a.text !== b.text : a.value !== b.value);
+const differs = (a, b) => a && b && ((a.unit === 'text') !== (b.unit === 'text')
+  || (a.unit === 'text' ? a.text !== b.text : a.value !== b.value));
 
 // results: [A, B] where a side is null when its card has no model; two: show the B column.
 function section(title, key, results, two) {
@@ -459,7 +490,12 @@ function update() {
   const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${m.empty ? 'no model loaded' : m.arch.name}`);
 
   $('#diagrams').innerHTML = models.map((m, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${
-    m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(m.arch)}</figure>`).join('');
+    m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(results[k].arch)}</figure>`).join('');
+  // Limits applied by the formulas (e.g. L_moe > L), shown live in the card.
+  idx.forEach((i, k) => {
+    const el = $(`#card-${i} [data-act=adjust]`);
+    if (el) el.innerHTML = (results[k]?.notes ?? []).map((n) => `<div class="warn">${esc(n)}</div>`).join('');
+  });
 
   const bars = (key, fmtUnit, slotOf) => {
     const series = results.map((r, k) => r && { name: names[k], total: r.totals[key], segments: r.bars[key] }).filter(Boolean);

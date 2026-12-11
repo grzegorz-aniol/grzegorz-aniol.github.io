@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluate, substitute } from '../js/expr.js';
-import { fromHFConfig, normalizeArch } from '../js/model.js';
+import { fromHFConfig, normalizeArch, effectiveArch } from '../js/model.js';
 import { compute, DEFAULT_SCENARIO } from '../js/engine.js';
 
 const presets = JSON.parse(readFileSync(new URL('../data/presets.json', import.meta.url)));
@@ -91,6 +91,30 @@ test('gradient checkpointing reduces activation memory', () => {
 test('unsupported architectures are rejected with a reason', () => {
   assert.throws(() => fromHFConfig({ model_type: 'deepseek_v3', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1, kv_lora_rank: 512 }), /MLA/);
   assert.throws(() => fromHFConfig({ model_type: 'qwen3_next', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1 }), /not supported/);
+});
+
+test('typed values are stored as typed; limits between fields apply only in compute (R17)', () => {
+  // Typing L = 48 one key at a time passes through L = 4: L_moe must survive that.
+  const a = preset('Qwen3 30B-A3B');
+  const mid = normalizeArch({ ...a, L: 4 });
+  assert.equal(mid.L_moe, a.L_moe);
+  assert.equal(compute(normalizeArch({ ...mid, L: 48 }), sc()).totals.params, compute(a, sc()).totals.params);
+  // W = 0 then back to 512 keeps L_swa.
+  const g = preset('Gemma 3 1B');
+  assert.equal(normalizeArch({ ...normalizeArch({ ...g, W: 0 }), W: 512 }).L_swa, 22);
+  // The effective architecture applies the limits and says so.
+  const { arch, notes } = effectiveArch(normalizeArch({ ...a, k: 200, L_moe: 99, n_kv: 0 }));
+  assert.deepEqual([arch.k, arch.L_moe, arch.n_kv], [a.E, a.L, 1]);
+  assert.equal(notes.length, 3);
+  const r = compute(normalizeArch({ ...a, k: 200 }), sc());
+  assert.equal(row(r.props, 'active_experts').value, 100);
+});
+
+test('select and boolean fields accept only their own values', () => {
+  const a = normalizeArch({ norm: '<img src=x onerror=alert(1)>', tie: 'yes', V: '1e3', d: -5, L: 'abc', name: 42 });
+  assert.equal(a.norm, 'rmsnorm');
+  assert.equal(a.tie, true);
+  assert.deepEqual([a.V, a.d, a.L, a.name], [1000, 0, 32, 'Custom']);
 });
 
 test('llm-arch.bundle.js is up to date with js/ and data/ (run node tools/build.mjs)', async () => {

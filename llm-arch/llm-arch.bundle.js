@@ -664,17 +664,72 @@ const DEFAULT_ARCH = {
   norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false,
 };
 
-// Fill missing keys and coerce types, so a URL or a preset with fewer keys still works.
+const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
+const MAX_INT = 1e12;
+
+// Untrusted text (names from configs, pasted specs): a plain string, no control characters, bounded length.
+function cleanText(s, fallback, max = 120) {
+  if (typeof s !== 'string') return fallback;
+  const t = s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  return t || fallback;
+}
+
+// Fill missing keys and coerce every field to its own type and range. It never looks at other
+// fields, so a value is stored exactly as typed; limits between fields apply in effectiveArch.
 function normalizeArch(a) {
-  const out = { ...DEFAULT_ARCH, ...a };
+  const src = a && typeof a === 'object' ? a : {};
+  const out = { name: cleanText(src.name, DEFAULT_ARCH.name) };
   for (const f of FIELDS) {
-    if (f.type === 'int') out[f.key] = Math.max(f.min ?? 0, Math.round(Number(out[f.key]) || 0));
-    if (f.type === 'bool') out[f.key] = Boolean(out[f.key]);
+    const v = src[f.key] ?? DEFAULT_ARCH[f.key];
+    if (f.type === 'int') {
+      const n = Math.round(Number(v));
+      out[f.key] = Number.isFinite(n) ? Math.min(MAX_INT, Math.max(0, n)) : DEFAULT_ARCH[f.key];
+    } else if (f.type === 'bool') {
+      out[f.key] = typeof v === 'boolean' ? v : Boolean(v);
+    } else {
+      out[f.key] = SELECT_VALUES[f.key].includes(v) ? v : DEFAULT_ARCH[f.key];
+    }
   }
-  if (out.E === 0) { out.k = 0; out.L_moe = 0; }
-  out.L_moe = Math.min(out.L_moe, out.L);
-  out.L_swa = out.W > 0 ? Math.min(out.L_swa, out.L) : 0;
   return out;
+}
+
+// The architecture the formulas use: field minimums and limits between fields applied,
+// each change explained in `notes`. The stored (typed) values are left untouched.
+function effectiveArch(a) {
+  const e = { ...a };
+  const notes = [];
+  for (const f of FIELDS) {
+    if (f.type === 'int' && f.min && e[f.key] < f.min) {
+      notes.push(`${f.sym} = ${e[f.key]} is below its minimum: ${f.min} is used.`);
+      e[f.key] = f.min;
+    }
+  }
+  if (e.n_kv > e.n_q) {
+    notes.push(`n_kv = ${e.n_kv} is more than n_q = ${e.n_q}: n_kv = n_q is used.`);
+    e.n_kv = e.n_q;
+  } else if (e.n_q % e.n_kv) {
+    notes.push(`n_q = ${e.n_q} is not a multiple of n_kv = ${e.n_kv}: query heads do not split evenly into groups.`);
+  }
+  if (e.E === 0) {
+    e.k = 0;
+    e.L_moe = 0;
+  } else {
+    if (e.k > e.E) { notes.push(`k = ${e.k} is more than E = ${e.E}: k = E is used.`); e.k = e.E; }
+    if (e.L_moe > e.L) { notes.push(`L_moe = ${e.L_moe} is more than L = ${e.L}: L_moe = L is used.`); e.L_moe = e.L; }
+    if (e.L_moe === 0) notes.push('E > 0 but L_moe = 0: every layer uses the dense MLP.');
+    else {
+      if (e.k === 0) notes.push('k = 0: no expert is active for a token.');
+      if (e.ff_e === 0) notes.push('ff_e = 0: the experts have no parameters.');
+    }
+  }
+  if (e.W === 0) {
+    if (e.L_swa > 0) notes.push(`W = 0: no sliding window, so L_swa = ${e.L_swa} is ignored.`);
+    e.L_swa = 0;
+  } else if (e.L_swa > e.L) {
+    notes.push(`L_swa = ${e.L_swa} is more than L = ${e.L}: L_swa = L is used.`);
+    e.L_swa = e.L;
+  }
+  return { arch: e, notes };
 }
 
 // Families whose HF config class defaults tie_word_embeddings to false.
@@ -790,7 +845,7 @@ function fromHFConfig(raw, name) {
   }
 
   const arch = normalizeArch({
-    name: name ?? c._name_or_path ?? mt ?? 'Imported',
+    name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa,
     mlp, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, norm, N_norm, pos, tie,
   });
@@ -810,7 +865,7 @@ function explainHFCount(arch, hf, ours) {
   return { note: null, unexplained: hf - ours };
 }
 
-return { FIELDS, DEFAULT_ARCH, normalizeArch, fromHFConfig, explainHFCount };
+return { FIELDS, DEFAULT_ARCH, MAX_INT, cleanText, normalizeArch, effectiveArch, fromHFConfig, explainHFCount };
 })();
 __m.engine = (() => {
 // Calculations. Every quantity is a formula string evaluated with `evaluate`,
@@ -819,6 +874,7 @@ __m.engine = (() => {
 // Row ids depend only on the scenario, never on the model, so two models line up.
 
 const { evaluate, substitute } = __m.expr;
+const { effectiveArch } = __m.model;
 
 const DEFAULT_SCENARIO = {
   // Inference
@@ -891,12 +947,11 @@ function properties(a, vars) {
   r.add('L_dense', 'Dense MLP layers', 'L − L_moe', 'count');
   r.add('mlp_ratio', 'Dense MLP expansion', 'ff / d', 'ratio',
     vars.L_dense === 0 ? { note: 'no dense MLP layers in this model' } : {});
+  r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
   if (a.E > 0) {
-    r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
     r.add('expert_ratio', 'Expert MLP expansion', 'ff_e / d', 'ratio');
     r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: `${a.k} of ${a.E} routed experts` });
   } else {
-    r.text('L_moe_p', 'MoE layers', '0 (dense model)', 'E = 0');
     r.text('expert_ratio', 'Expert MLP expansion', '—', 'E = 0');
     r.text('active_experts', 'Active experts per token', '—', 'E = 0');
   }
@@ -1084,7 +1139,11 @@ function training(a, sc, vars) {
 
 const byId = (rows) => Object.fromEntries(rows.filter((x) => x.unit !== 'text').map((x) => [x.id, x.value]));
 
+// `arch` holds the values as typed; the formulas use the effective architecture,
+// and `notes` say which limits changed what.
 function compute(arch, sc, meta) {
+  const { arch: a, notes } = effectiveArch(arch);
+  arch = a;
   const vars = archVars(arch);
   const props = properties(arch, vars);
   const params = parameters(arch, vars, meta);
@@ -1092,7 +1151,7 @@ function compute(arch, sc, meta) {
   const train = training(arch, sc, vars);
   const v = { ...byId(params), ...byId(inf), ...byId(train) };
   return {
-    props, params, inf, train,
+    arch, notes, props, params, inf, train,
     bars: {
       params: [
         ['emb', 'Embedding', v.P_emb], ['pos', 'Positions', v.P_pos], ['attn', 'Attention', v.P_attn_all],
@@ -1639,6 +1698,7 @@ function renderCard(i) {
       <label><span>Or any repo</span><span class="row"><input type="text" data-act="repo" placeholder="org/model or a huggingface.co URL"><button data-act="load">Load</button></span></label>
       <details><summary>Paste config.json</summary><textarea data-act="json" rows="6" placeholder='{"model_type": "llama", ...}'></textarea><button data-act="apply">Apply</button></details>
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
+      <div class="status" data-act="adjust"></div>
     </div>
     ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}</legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('')}`;
 
@@ -1658,9 +1718,12 @@ function renderCard(i) {
       renderCardHead(i);
       update();
     });
+    // A field left blank shows the value the results use again.
+    if (f.type === 'int') el.addEventListener('blur', () => { if (el.value === '') { el.value = state.models[i].arch[f.key]; markDiffs(); } });
   });
   const owner0 = m.owner; // switching presets keeps the chosen owner list
   $('[data-act=preset]', root).addEventListener('change', (e) => {
+    newLoad(i);
     if (e.target.value === '') state.models[i] = { arch: normalizeArch({ ...DEFAULT_ARCH }), repo: null, hf_params: null, hf_note: null, warnings: [] };
     else state.models[i] = fromPreset(presets[Number(e.target.value)]);
     state.models[i].owner = owner0;
@@ -1685,6 +1748,7 @@ function renderCard(i) {
   $('[data-act=top]', root).addEventListener('change', (e) => { state.hub.top = Number(e.target.value); relistOwners(); });
   if (m.owner) listOwner(i, m.owner, { quiet: true });
   $('[data-act=apply]', root).addEventListener('click', () => {
+    newLoad(i);
     const status = $('[data-act=status]', root);
     try {
       const { arch, warnings } = fromHFConfig(JSON.parse($('[data-act=json]', root).value), 'Pasted config');
@@ -1717,7 +1781,14 @@ function renderCardHead(i) {
 // Owner -> { total, models }, fetched once per page view.
 const ownerLists = new Map();
 
+// Per card: the latest owner-list request and the latest model load. A slower, earlier request
+// that finishes after a newer one is dropped, so the user's last choice always wins.
+const listSeq = [0, 0];
+const loadSeq = [0, 0];
+const newLoad = (i) => ++loadSeq[i];
+
 async function listOwner(i, owner, { quiet = false } = {}) {
+  const my = ++listSeq[i];
   owner = owner.trim();
   state.models[i].owner = owner || null;
   const status = $(`#card-${i} [data-act=status]`);
@@ -1727,7 +1798,11 @@ async function listOwner(i, owner, { quiet = false } = {}) {
   if (!owner) return;
   if (!quiet) status.innerHTML = '<div class="muted">Loading the model list…</div>';
   try {
-    if (!ownerLists.has(owner)) ownerLists.set(owner, await fetchOwnerModels(owner));
+    if (!ownerLists.has(owner)) {
+      const fetched = await fetchOwnerModels(owner);
+      ownerLists.set(owner, fetched);
+      if (my !== listSeq[i]) return;
+    }
     const { total, models } = ownerLists.get(owner);
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
@@ -1742,6 +1817,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     const kind = state.hub.llmOnly ? 'full-precision text LLMs' : 'full-precision models';
     if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
   } catch (err) {
+    if (my !== listSeq[i]) return;
     list.innerHTML = '<option value="">could not load the list</option>';
     status.innerHTML = `<div class="err">${esc(err.message)}</div>`;
   }
@@ -1765,19 +1841,27 @@ async function loadRepo(i, input) {
     status.innerHTML = '<div class="err">Give a repo as org/model.</div>';
     return;
   }
-  status.innerHTML = '<div class="muted">Loading…</div>';
+  const my = newLoad(i);
+  const alive = () => my === loadSeq[i];
+  status.innerHTML = '<div class="muted"><span class="spin"></span>Loading…</div>';
+  const btn = $(`#card-${i} [data-act=load]`);
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
   try {
     const res = await fetch(`https://huggingface.co/${repo}/resolve/main/config.json`);
+    if (!alive()) return;
     // The Hub answers 401 alike for missing, private and gated repos.
     if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json below or load a public mirror.`);
-    if (res.status === 404) { await loadGGUF(i, repo); return; }
+    if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
     if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
     const { arch, warnings } = fromHFConfig(await res.json(), repo.split('/')[1]);
+    if (!alive()) return;
     let hf = null;
     try {
       const info = await (await fetch(`https://huggingface.co/api/models/${repo}`)).json();
       hf = info.safetensors?.total ?? null;
     } catch { /* the count is optional */ }
+    if (!alive()) return;
     const ours = compute(arch, state.sc).totals.params;
     const { note, unexplained } = explainHFCount(arch, hf, ours);
     if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
@@ -1785,6 +1869,7 @@ async function loadRepo(i, input) {
     renderCard(i);
     update();
   } catch (err) {
+    if (!alive()) return;
     // A failed load never leaves the previous model's fields on screen.
     state.models[i] = emptyModel(state.models[i].owner, err.message, repo);
     renderCard(i);
@@ -1793,9 +1878,10 @@ async function loadRepo(i, input) {
 }
 
 // A repo without config.json: read the architecture from the header of one of its GGUF files.
-async function loadGGUF(i, repo) {
+async function loadGGUF(i, repo, alive) {
   const status = $(`#card-${i} [data-act=status]`);
   const infoRes = await fetch(`https://huggingface.co/api/models/${repo}`);
+  if (!alive()) return;
   if (!infoRes.ok) throw new Error(`No config.json, and the repo info failed: HTTP ${infoRes.status}`);
   const info = await infoRes.json();
   const file = pickGGUF((info.siblings ?? []).map((s) => s.rfilename));
@@ -1803,9 +1889,10 @@ async function loadGGUF(i, repo) {
     const base = [].concat(info.cardData?.base_model ?? [])[0];
     throw new Error(`This repo has no config.json and no .gguf file${base ? `. Its base model is ${base}: try loading that.` : '.'}`);
   }
-  status.innerHTML = `<div class="muted">No config.json: reading the header of ${esc(file)}…</div>`;
+  status.innerHTML = `<div class="muted"><span class="spin"></span>No config.json: reading the header of ${esc(file)}…</div>`;
   const url = `https://huggingface.co/${repo}/resolve/main/${file.split('/').map(encodeURIComponent).join('/')}`;
   const header = await fetchGGUFHeader(url);
+  if (!alive()) return;
   const { arch, warnings, params, extra, extraParams } = archFromGGUF(header, repo.split('/')[1].replace(/-GGUF$/i, ''));
   const notes = [`No config.json in this repo: the architecture was read from the header of ${file} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
   const ours = compute(arch, state.sc).totals.params;
@@ -1896,6 +1983,8 @@ function cell(row) {
 
 function ratioCell(a, b) {
   if (!a || !b) return '<td class="ratio"></td>';
+  // A number on one side and a text on the other (e.g. MoE vs dense): no ratio, just "differs".
+  if ((a.unit === 'text') !== (b.unit === 'text')) return '<td class="ratio">differs</td>';
   if (a.unit === 'text') return `<td class="ratio">${a.text === b.text ? '' : 'differs'}</td>`;
   if (a.value === b.value) return '<td class="ratio">=</td>';
   if (a.unit === 'percent' || a.unit === 'ratio') return `<td class="ratio">${(b.value - a.value >= 0 ? '+' : '') + human(b.value - a.value, a.unit)}</td>`;
@@ -1904,7 +1993,8 @@ function ratioCell(a, b) {
   return `<td class="ratio">×${Math.abs(q - 1) < 0.005 ? q.toFixed(4) : q.toFixed(2)}</td>`;
 }
 
-const differs = (a, b) => a && b && (a.unit === 'text' ? a.text !== b.text : a.value !== b.value);
+const differs = (a, b) => a && b && ((a.unit === 'text') !== (b.unit === 'text')
+  || (a.unit === 'text' ? a.text !== b.text : a.value !== b.value));
 
 // results: [A, B] where a side is null when its card has no model; two: show the B column.
 function section(title, key, results, two) {
@@ -1979,7 +2069,12 @@ function update() {
   const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${m.empty ? 'no model loaded' : m.arch.name}`);
 
   $('#diagrams').innerHTML = models.map((m, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${
-    m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(m.arch)}</figure>`).join('');
+    m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(results[k].arch)}</figure>`).join('');
+  // Limits applied by the formulas (e.g. L_moe > L), shown live in the card.
+  idx.forEach((i, k) => {
+    const el = $(`#card-${i} [data-act=adjust]`);
+    if (el) el.innerHTML = (results[k]?.notes ?? []).map((n) => `<div class="warn">${esc(n)}</div>`).join('');
+  });
 
   const bars = (key, fmtUnit, slotOf) => {
     const series = results.map((r, k) => r && { name: names[k], total: r.totals[key], segments: r.bars[key] }).filter(Boolean);

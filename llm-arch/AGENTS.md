@@ -63,7 +63,9 @@ This file is the contract: a change that breaks a requirement below is a regress
   case ignored); the model list picks the top N by downloads, then sorts by name.
 - R14. A failed load empties the card: "No model loaded", fields blank and disabled, no model selected,
   results "—", nothing compared. Never keep the previous model's values. A Hub 401 means
-  "not found, private, or gated", never just "gated".
+  "not found, private, or gated", never just "gated". Loads never race: the user's latest action on a
+  card (preset, load, pick, paste) wins over a slower earlier request, which is dropped; Load shows a
+  spinner and is disabled while busy.
 
 ## Comparison and UI
 
@@ -71,8 +73,12 @@ This file is the contract: a change that breaks a requirement below is a regress
   Other) start at the same height in both cards (CSS subgrid), whatever the loader panel height.
 - R16. Differing fields are highlighted on both sides: ▲ / ▼ with the percentage relative to the other
   side for numbers, on a light green (higher) or light red (lower) field; ≠ on yellow otherwise. No percentage against zero (arrow only); blank fields and empty cards
-  are never compared. The table has a "B vs A" column and an "only differing rows" filter.
+  are never compared. The table has a "B vs A" column and an "only differing rows" filter; a row that is a number on one side
+  and a text on the other shows "differs", never NaN.
 - R17. Editing a field never re-renders the inputs (focus and typing must survive); results update while typing.
+  A typed value is stored exactly as typed (only its own type and range are enforced), never changed because
+  of another field. Minimums and limits between fields (k ≤ E, L_moe ≤ L, L_swa ≤ L, n_kv ≤ n_q, W = 0 ignores
+  L_swa) apply only inside compute and are listed live in the card. A field left blank shows its value again on blur.
 - R18. Page order: model cards, Architecture, Scenario, charts, Results, Symbols and Assumptions, footer.
   Schematics sit in the same two columns as the cards and are not cramped vertically.
 - R19. Base font 15px (larger was rejected). Number inputs are right-aligned and narrower than their
@@ -104,9 +110,7 @@ This file is the contract: a change that breaks a requirement below is a regress
   neutral violet glow (`box-shadow`, palette c7) on both sides, normal fill and border; the direction and
   size live in a larger, semibold pill in text ink: ▲ / ▼ with signed percent relative to the other side
   (both sides, as now), ≠ for non-numbers, arrow only against zero. No red or green.
-- R26 (not done). Review fixes: typed values are never altered while typing, limits apply inside compute with
-  a note; mixed number/text rows give no NaN; a later user choice always wins over a slower earlier load;
-  k ≤ E enforced; one deny-list shared by the model list and the loader; split GGUF and ignored Range handled;
+- R26 (not done). Review fixes: one deny-list shared by the model list and the loader; split GGUF and ignored Range handled;
   OPT, gpt_bigcode, Qwen2 window, multimodal tie fixed; E>0 with L_moe=0 drawn and warned; narrow layout
   keeps A and B side by side down to ~760 px; MoE fields collapse when E=0; a loading indicator.
 

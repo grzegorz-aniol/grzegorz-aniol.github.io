@@ -45,17 +45,72 @@ export const DEFAULT_ARCH = {
   norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false,
 };
 
-// Fill missing keys and coerce types, so a URL or a preset with fewer keys still works.
+const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
+export const MAX_INT = 1e12;
+
+// Untrusted text (names from configs, pasted specs): a plain string, no control characters, bounded length.
+export function cleanText(s, fallback, max = 120) {
+  if (typeof s !== 'string') return fallback;
+  const t = s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  return t || fallback;
+}
+
+// Fill missing keys and coerce every field to its own type and range. It never looks at other
+// fields, so a value is stored exactly as typed; limits between fields apply in effectiveArch.
 export function normalizeArch(a) {
-  const out = { ...DEFAULT_ARCH, ...a };
+  const src = a && typeof a === 'object' ? a : {};
+  const out = { name: cleanText(src.name, DEFAULT_ARCH.name) };
   for (const f of FIELDS) {
-    if (f.type === 'int') out[f.key] = Math.max(f.min ?? 0, Math.round(Number(out[f.key]) || 0));
-    if (f.type === 'bool') out[f.key] = Boolean(out[f.key]);
+    const v = src[f.key] ?? DEFAULT_ARCH[f.key];
+    if (f.type === 'int') {
+      const n = Math.round(Number(v));
+      out[f.key] = Number.isFinite(n) ? Math.min(MAX_INT, Math.max(0, n)) : DEFAULT_ARCH[f.key];
+    } else if (f.type === 'bool') {
+      out[f.key] = typeof v === 'boolean' ? v : Boolean(v);
+    } else {
+      out[f.key] = SELECT_VALUES[f.key].includes(v) ? v : DEFAULT_ARCH[f.key];
+    }
   }
-  if (out.E === 0) { out.k = 0; out.L_moe = 0; }
-  out.L_moe = Math.min(out.L_moe, out.L);
-  out.L_swa = out.W > 0 ? Math.min(out.L_swa, out.L) : 0;
   return out;
+}
+
+// The architecture the formulas use: field minimums and limits between fields applied,
+// each change explained in `notes`. The stored (typed) values are left untouched.
+export function effectiveArch(a) {
+  const e = { ...a };
+  const notes = [];
+  for (const f of FIELDS) {
+    if (f.type === 'int' && f.min && e[f.key] < f.min) {
+      notes.push(`${f.sym} = ${e[f.key]} is below its minimum: ${f.min} is used.`);
+      e[f.key] = f.min;
+    }
+  }
+  if (e.n_kv > e.n_q) {
+    notes.push(`n_kv = ${e.n_kv} is more than n_q = ${e.n_q}: n_kv = n_q is used.`);
+    e.n_kv = e.n_q;
+  } else if (e.n_q % e.n_kv) {
+    notes.push(`n_q = ${e.n_q} is not a multiple of n_kv = ${e.n_kv}: query heads do not split evenly into groups.`);
+  }
+  if (e.E === 0) {
+    e.k = 0;
+    e.L_moe = 0;
+  } else {
+    if (e.k > e.E) { notes.push(`k = ${e.k} is more than E = ${e.E}: k = E is used.`); e.k = e.E; }
+    if (e.L_moe > e.L) { notes.push(`L_moe = ${e.L_moe} is more than L = ${e.L}: L_moe = L is used.`); e.L_moe = e.L; }
+    if (e.L_moe === 0) notes.push('E > 0 but L_moe = 0: every layer uses the dense MLP.');
+    else {
+      if (e.k === 0) notes.push('k = 0: no expert is active for a token.');
+      if (e.ff_e === 0) notes.push('ff_e = 0: the experts have no parameters.');
+    }
+  }
+  if (e.W === 0) {
+    if (e.L_swa > 0) notes.push(`W = 0: no sliding window, so L_swa = ${e.L_swa} is ignored.`);
+    e.L_swa = 0;
+  } else if (e.L_swa > e.L) {
+    notes.push(`L_swa = ${e.L_swa} is more than L = ${e.L}: L_swa = L is used.`);
+    e.L_swa = e.L;
+  }
+  return { arch: e, notes };
 }
 
 // Families whose HF config class defaults tie_word_embeddings to false.
@@ -171,7 +226,7 @@ export function fromHFConfig(raw, name) {
   }
 
   const arch = normalizeArch({
-    name: name ?? c._name_or_path ?? mt ?? 'Imported',
+    name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa,
     mlp, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, norm, N_norm, pos, tie,
   });

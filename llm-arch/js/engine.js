@@ -4,6 +4,7 @@
 // Row ids depend only on the scenario, never on the model, so two models line up.
 
 import { evaluate, substitute } from './expr.js';
+import { effectiveArch } from './model.js';
 
 export const DEFAULT_SCENARIO = {
   // Inference
@@ -76,12 +77,11 @@ function properties(a, vars) {
   r.add('L_dense', 'Dense MLP layers', 'L − L_moe', 'count');
   r.add('mlp_ratio', 'Dense MLP expansion', 'ff / d', 'ratio',
     vars.L_dense === 0 ? { note: 'no dense MLP layers in this model' } : {});
+  r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
   if (a.E > 0) {
-    r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
     r.add('expert_ratio', 'Expert MLP expansion', 'ff_e / d', 'ratio');
     r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: `${a.k} of ${a.E} routed experts` });
   } else {
-    r.text('L_moe_p', 'MoE layers', '0 (dense model)', 'E = 0');
     r.text('expert_ratio', 'Expert MLP expansion', '—', 'E = 0');
     r.text('active_experts', 'Active experts per token', '—', 'E = 0');
   }
@@ -269,7 +269,11 @@ function training(a, sc, vars) {
 
 const byId = (rows) => Object.fromEntries(rows.filter((x) => x.unit !== 'text').map((x) => [x.id, x.value]));
 
+// `arch` holds the values as typed; the formulas use the effective architecture,
+// and `notes` say which limits changed what.
 export function compute(arch, sc, meta) {
+  const { arch: a, notes } = effectiveArch(arch);
+  arch = a;
   const vars = archVars(arch);
   const props = properties(arch, vars);
   const params = parameters(arch, vars, meta);
@@ -277,7 +281,7 @@ export function compute(arch, sc, meta) {
   const train = training(arch, sc, vars);
   const v = { ...byId(params), ...byId(inf), ...byId(train) };
   return {
-    props, params, inf, train,
+    arch, notes, props, params, inf, train,
     bars: {
       params: [
         ['emb', 'Embedding', v.P_emb], ['pos', 'Positions', v.P_pos], ['attn', 'Attention', v.P_attn_all],
