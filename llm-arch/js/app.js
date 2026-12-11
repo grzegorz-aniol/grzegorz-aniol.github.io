@@ -88,7 +88,8 @@ function renderCard(i) {
     if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}>`;
     else if (f.type === 'select') input = `<select id="${id}" data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
     else input = `<input type="number" id="${id}" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
-    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}" title="${esc(f.help ?? '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
+    const moe = ['k', 'ff_e', 'S', 'ff_s', 'L_moe'].includes(f.key) ? ' data-moe' : '';
+    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}"${moe} title="${esc(f.help ?? '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
   const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(a.name, b.name))
@@ -118,7 +119,7 @@ function renderCard(i) {
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
       <div class="status" data-act="adjust"></div>
     </div>
-    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('')}`;
+    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div>${g === 'MLP / MoE' ? '<p class="hint muted">Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.</p>' : ''}</fieldset>`).join('')}`;
 
   renderCardHead(i);
   // Edits update the state and the results only: the inputs are never re-rendered,
@@ -202,6 +203,8 @@ function markEdits(i) {
       btn.title = `Changed by hand. Loaded value: ${was}. Click, or press Esc in the field, to restore it.`;
     }
   }
+  // A dense model (E = 0) hides the expert fields; typing E > 0 shows them.
+  card.querySelector('fieldset[data-g="MLP / MoE"]').classList.toggle('moe-off', !m.empty && m.arch.E === 0);
   card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
     const keys = FIELDS.filter((f) => f.group === fs.dataset.g && edited.has(f.key)).map((f) => f.key);
     const span = fs.querySelector('.gmod');
@@ -647,6 +650,17 @@ function tooltip() {
     tip.textContent = t.dataset.tip;
     tip.hidden = false;
   });
+  // Keyboard: bar segments are focusable and show the same tip next to themselves.
+  document.addEventListener('focusin', (e) => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) return;
+    tip.textContent = t.dataset.tip;
+    tip.hidden = false;
+    const r = t.getBoundingClientRect();
+    tip.style.left = `${Math.min(r.left, window.innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${r.bottom + 6}px`;
+  });
+  document.addEventListener('focusout', (e) => { if (e.target.closest('[data-tip]')) tip.hidden = true; });
   document.addEventListener('mousemove', (e) => {
     if (tip.hidden) return;
     tip.style.left = `${Math.min(e.clientX + 12, window.innerWidth - tip.offsetWidth - 8)}px`;

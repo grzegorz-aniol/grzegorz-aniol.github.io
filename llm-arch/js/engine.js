@@ -87,13 +87,13 @@ function properties(a, vars) {
   }
   r.add('L_full_p', 'Full-attention layers', 'L − L_swa', 'count');
   r.text('swa', 'Sliding window', a.L_swa ? `${a.W} tokens in ${a.L_swa} of ${a.L} layers` : 'none', 'W, L_swa');
-  r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? 'gated, 3 matrices (gate, up, down)' : 'standard, 2 matrices (up, down)', '');
+  r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? 'gated, 3 matrices (gate, up, down)' : 'standard, 2 matrices (up, down)', 'mlp');
   r.text('norms', 'Norms', `${a.N_norm} per layer + 1 final, ${a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'}`, 'N_norm');
-  r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], '');
+  r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
   const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && 'output', a.mlp_bias && 'MLP'].filter(Boolean);
-  r.text('biases', 'Linear biases', biases.length ? biases.join(', ') : 'none', '');
-  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : `learned, ${a.P} positions`, '');
-  r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', '');
+  r.text('biases', 'Linear biases', biases.length ? biases.join(', ') : 'none', 'qkv_bias, o_bias, mlp_bias');
+  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : `learned, ${a.P} positions`, 'pos');
+  r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
   return r.list;
 }
 

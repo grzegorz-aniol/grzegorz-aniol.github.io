@@ -130,7 +130,7 @@ export function stackedBars(series, fmt, slotOf = (i) => i + 1) {
     const html = segs.map((x) => {
       const share = s.total ? (100 * x.v) / s.total : 0;
       const tip = `${s.name}: ${x.lbl} ${fmt(x.v)} (${share.toFixed(1)} %)`;
-      return `<span class="seg" style="flex-basis:${(100 * x.v) / max}%;background:var(--c${x.slot})" data-tip="${esc(tip)}"></span>`;
+      return `<span class="seg" style="flex-basis:${(100 * x.v) / max}%;background:var(--c${x.slot})" data-tip="${esc(tip)}" tabindex="0" role="img" aria-label="${esc(tip)}"></span>`;
     }).join('');
     return `<div class="bar-row"><div class="bar-name">${esc(s.name)}</div><div class="bar-track">${html}</div><div class="bar-total">${esc(fmt(s.total))}</div></div>`;
   }).join('');

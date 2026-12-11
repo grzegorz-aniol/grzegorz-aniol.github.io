@@ -178,10 +178,21 @@
   footer.site { margin-top: 3rem; padding: 1.2rem 0 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
   footer.site a { color: var(--muted); }
   footer.site a:hover { color: var(--link); }
+  .moe-off .fld[data-moe] { display: none; }
+  .hint { display: none; font-size: 12px; margin: .6rem 0 0; }
+  .moe-off .hint { display: block; }
+  .seg:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+  /* Below 900 px the scenario and notes stack; A and B stay side by side down to 760 px. */
   @media (max-width: 900px) {
-    .cards, #scenario, .cols, #diagrams { grid-template-columns: 1fr; }
-    #diagrams { row-gap: 1rem; }
+    #scenario, .cols { grid-template-columns: 1fr; }
     .bar-row { grid-template-columns: 130px 1fr 90px; }
+    .card { padding: .9rem .8rem; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .row2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    .cards, #diagrams { grid-template-columns: 1fr; }
+    #diagrams { row-gap: 1rem; }
   }
 </style>
 </head>

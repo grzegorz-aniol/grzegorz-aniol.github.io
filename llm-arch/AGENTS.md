@@ -98,6 +98,9 @@ This file is the contract: a change that breaks a requirement below is a regress
 
 - R15. Two cards (A blue, B orange) share one scenario. Field groups (Dimensions, Attention, MLP / MoE,
   Other) start at the same height in both cards (CSS subgrid), whatever the loader panel height.
+  Below 900 px the field grids tighten and the scenario stacks; A and B stay side by side down to
+  760 px, then stack, with no horizontal scrolling. A dense model (E = 0) hides its expert fields
+  (k, ff_e, S, ff_s, L_moe) behind a one-line hint; typing E > 0 shows them.
 - R16. Fields where A and B differ get one neutral violet glow (`box-shadow`, palette c7) on both sides,
   whatever the type or direction; fill and border stay normal. The direction and size sit in a semibold
   pill next to the label, in text ink: ▲ / ▼ with the signed percentage relative to the other side (both
@@ -119,8 +122,10 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R18. Page order: model cards, Architecture, Scenario, charts, Results, Symbols and Assumptions, footer.
   Schematics sit in the same two columns as the cards and are not cramped vertically.
 - R19. Base font 15px (larger was rejected). Number inputs are right-aligned and narrower than their
-  grid cell (about 9rem), which keeps its width for the long labels. Field-group colors match component colors in schematics
-  and bars; the categorical palette is validated for light and dark (dataviz validator).
+  grid cell (about 9rem), which keeps its width for the long labels. Field-group colors match component
+  colors in schematics and bars (the MLP / MoE group takes c4, the dense MLP colour; experts are c5); the
+  categorical palette is validated for light and dark (dataviz validator). Bar segments are focusable and
+  show the same tooltip on keyboard focus as on hover.
 - R20. Footer, small and muted: Grzegorz Anioł, appga.pl, huggingface.co/gangel, consonata.com, ffleet.app.
 
 ## Pending
@@ -128,8 +133,6 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R21 (not done). Language switch: English (default) and Polish. Polish translates UI text only, never
   symbols (`n_kv`, `d_h`), formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles,
   or established technical names (FlashAttention, AdamW, RMSNorm, safetensors).
-- R26 (not done). Narrow layout keeps A and B side by side down to ~760 px; MoE fields collapse when E = 0;
-  text rows show their rule (R4); keyboard access to bar tooltips.
 
 ## Verify a change
 
