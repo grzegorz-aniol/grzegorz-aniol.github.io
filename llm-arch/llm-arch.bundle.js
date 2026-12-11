@@ -1746,14 +1746,18 @@ function renderCard(i) {
     return;
   }
   const groups = [...new Set(FIELDS.map((f) => f.group))];
+  // A field: label row (label, diff chip, restore button), then the input. The restore button sits
+  // outside the <label>, so clicking the label text never presses it.
   const field = (f) => {
     const v = m.empty ? '' : m.arch[f.key];
+    const id = `f${i}-${f.key}`;
     const sym = f.sym ? ` <code>${formulaHTML(f.sym)}</code>` : '';
+    const lab = `<span class="lab"><label for="${id}">${esc(f.label)}${sym}</label><em class="cmp"></em><button type="button" class="reset" data-reset="${f.key}" hidden>↺</button></span>`;
     let input;
-    if (f.type === 'bool') input = `<input type="checkbox" data-k="${f.key}" ${v ? 'checked' : ''}>`;
-    else if (f.type === 'select') input = `<select data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
-    else input = `<input type="number" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
-    return `<label class="${f.type === 'bool' ? 'chk' : ''}" data-f="${f.key}" title="${esc(f.help ?? '')}"><span>${esc(f.label)}${sym}<em class="cmp"></em></span>${input}</label>`;
+    if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}>`;
+    else if (f.type === 'select') input = `<select id="${id}" data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
+    else input = `<input type="number" id="${id}" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
+    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}" title="${esc(f.help ?? '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
   const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(a.name, b.name))
@@ -1783,7 +1787,7 @@ function renderCard(i) {
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
       <div class="status" data-act="adjust"></div>
     </div>
-    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}</legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('')}`;
+    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('')}`;
 
   renderCardHead(i);
   // Edits update the state and the results only: the inputs are never re-rendered,
@@ -1801,7 +1805,10 @@ function renderCard(i) {
     });
     // A field left blank shows the value the results use again.
     if (f.type === 'int') el.addEventListener('blur', () => { if (el.value === '') { el.value = state.models[i].arch[f.key]; markDiffs(); } });
+    // Esc puts back the value as loaded.
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.models[i].arch[f.key] !== state.models[i].orig?.[f.key]) { e.preventDefault(); restoreFields(i, [f.key]); } });
   });
+  root.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => restoreFields(i, [b.dataset.reset])));
   const owner0 = m.owner; // switching presets keeps the chosen owner list
   $('[data-act=preset]', root).addEventListener('change', (e) => {
     newLoad(i);
@@ -1832,6 +1839,44 @@ function renderCard(i) {
   const pasteEl = $('[data-act=paste]', root);
   pasteEl.addEventListener('paste', (e) => { e.preventDefault(); applyPasted(i, e.clipboardData.getData('text')); });
   pasteEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && pasteEl.value.trim()) applyPasted(i, pasteEl.value); });
+}
+
+// Put fields back to their loaded values, in place (no re-render, so focus stays).
+function restoreFields(i, keys) {
+  const m = state.models[i];
+  for (const key of keys) {
+    m.arch[key] = m.orig[key];
+    const el = $(`#card-${i} [data-k="${key}"]`);
+    if (el.type === 'checkbox') el.checked = m.arch[key];
+    else el.value = m.arch[key];
+  }
+  renderCardHead(i);
+  update();
+}
+
+// Edit marks: dashed outline and ↺ on changed fields, a count with ↺ per group.
+function markEdits(i) {
+  const card = $(`#card-${i}`);
+  const m = state.models[i];
+  if (!card.querySelector('.fld')) return;
+  const edited = new Set(editedKeys(m));
+  for (const f of FIELDS) {
+    const el = card.querySelector(`.fld[data-f="${f.key}"]`);
+    const on = edited.has(f.key);
+    el.classList.toggle('mod', on);
+    const btn = el.querySelector('.reset');
+    btn.hidden = !on;
+    if (on) {
+      const was = f.type === 'int' ? fmtNum(m.orig[f.key]) : f.type === 'bool' ? (m.orig[f.key] ? 'on' : 'off') : f.options.find(([v]) => v === m.orig[f.key])[1];
+      btn.title = `Changed by hand. Loaded value: ${was}. Click, or press Esc in the field, to restore it.`;
+    }
+  }
+  card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
+    const keys = FIELDS.filter((f) => f.group === fs.dataset.g && edited.has(f.key)).map((f) => f.key);
+    const span = fs.querySelector('.gmod');
+    span.innerHTML = keys.length ? ` · ${keys.length} changed <button type="button" class="reset" title="Restore this group">↺</button>` : '';
+    span.querySelector('button')?.addEventListener('click', () => restoreFields(i, keys));
+  });
 }
 
 function applyPasted(i, text) {
@@ -1886,6 +1931,7 @@ function renderCardHead(i) {
     <div class="head-row">
       <h2>${tag} ${esc(m.arch.name)}${n ? ` <span class="modified">modified (${n})</span>` : ''}</h2>
       <span class="acts">
+        ${n ? '<button class="plain" data-act="restore-all" title="Put every field back to its loaded value">Restore all</button>' : ''}
         <button class="plain" data-act="copy" title="Copy this model as JSON, to paste into a card here or elsewhere">Copy spec</button>
         <button class="plain" data-act="clear" title="Empty this card">Clear</button>
       </span>
@@ -1895,6 +1941,11 @@ function renderCardHead(i) {
     const ok = await copyText(JSON.stringify(exportSpec(state.models[i]), null, 2));
     e.target.textContent = ok ? 'Copied' : 'Copy failed';
     setTimeout(() => { e.target.textContent = 'Copy spec'; }, 2000);
+  });
+  $('[data-act=restore-all]', head)?.addEventListener('click', () => {
+    state.models[i].arch = { ...state.models[i].orig };
+    renderCard(i);
+    update();
   });
   $('[data-act=clear]', head).addEventListener('click', () => {
     newLoad(i);
@@ -2062,24 +2113,60 @@ function renderScenario() {
   const groups = [...new Set(SC_FIELDS.map((f) => f.group))];
   const field = (f) => {
     const v = state.sc[f.key];
+    const id = `s-${f.key}`;
     const dis = f.only && !f.only(state.sc) ? 'disabled' : '';
     const sym = f.sym ? ` <code>${formulaHTML(f.sym)}</code>` : '';
+    const lab = `<span class="lab"><label for="${id}">${esc(f.label)}${sym}</label><button type="button" class="reset" data-sreset="${f.key}" hidden>↺</button></span>`;
     let input;
-    if (f.type === 'bool') input = `<input type="checkbox" data-s="${f.key}" ${v ? 'checked' : ''} ${dis}>`;
-    else if (f.type === 'select') input = `<select data-s="${f.key}" ${dis}>${f.options.map(([val, lbl]) => `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
-    else input = `<input type="number" min="0" step="1" data-s="${f.key}" value="${esc(v)}" ${dis}>`;
-    return `<label class="${f.type === 'bool' ? 'chk' : ''} ${dis ? 'off' : ''}"><span>${esc(f.label)}${sym}</span>${input}</label>`;
+    if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-s="${f.key}" ${v ? 'checked' : ''} ${dis}>`;
+    else if (f.type === 'select') input = `<select id="${id}" data-s="${f.key}" ${dis}>${f.options.map(([val, lbl]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
+    else input = `<input type="number" id="${id}" min="0" step="1" data-s="${f.key}" value="${esc(v)}" ${dis}>`;
+    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}${dis ? ' off' : ''}" data-sf="${f.key}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   root.innerHTML = groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}"><legend>${esc(g)}</legend><div class="grid">${SC_FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('');
   root.querySelectorAll('[data-s]').forEach((el) => {
     const f = SC_FIELDS.find((x) => x.key === el.dataset.s);
     el.addEventListener(f.type === 'int' ? 'input' : 'change', () => {
       if (f.type === 'int' && el.value === '') return;
-      state.sc[f.key] = f.type === 'bool' ? el.checked : f.type === 'int' || f.num ? Math.max(0, Number(el.value) || 0) : el.value;
+      state.sc[f.key] = f.type === 'bool' ? el.checked : f.type === 'int' || f.num ? Math.max(0, Math.round(Number(el.value)) || 0) : el.value;
       syncScenario();
       update();
     });
+    if (f.type === 'int') el.addEventListener('blur', () => { if (el.value === '') el.value = state.sc[f.key]; });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.sc[f.key] !== DEFAULT_SCENARIO[f.key]) { e.preventDefault(); resetScenario([f.key]); } });
   });
+  root.querySelectorAll('[data-sreset]').forEach((b) => b.addEventListener('click', () => resetScenario([b.dataset.sreset])));
+}
+
+function resetScenario(keys) {
+  for (const key of keys) {
+    state.sc[key] = DEFAULT_SCENARIO[key];
+    const el = $(`#scenario [data-s="${key}"]`);
+    if (el.type === 'checkbox') el.checked = state.sc[key];
+    else el.value = state.sc[key];
+  }
+  syncScenario();
+  update();
+}
+
+// Scenario fields changed from the defaults get the same dashed outline and ↺.
+function markScenario() {
+  let n = 0;
+  for (const f of SC_FIELDS) {
+    const el = $(`#scenario .fld[data-sf="${f.key}"]`);
+    const on = state.sc[f.key] !== DEFAULT_SCENARIO[f.key];
+    n += on;
+    el.classList.toggle('mod', on);
+    const btn = el.querySelector('.reset');
+    btn.hidden = !on;
+    if (on) {
+      const d = DEFAULT_SCENARIO[f.key];
+      btn.title = `Default: ${f.type === 'bool' ? (d ? 'on' : 'off') : f.options ? f.options.find(([v]) => String(v) === String(d))[1] : fmtNum(d)}. Click, or press Esc in the field, to restore it.`;
+    }
+  }
+  const btn = $('#sc-reset');
+  btn.hidden = n === 0;
+  btn.textContent = `Reset scenario (${n})`;
 }
 
 // Enable or disable fields that only apply to some training methods.
@@ -2087,7 +2174,7 @@ function syncScenario() {
   for (const f of SC_FIELDS.filter((x) => x.only)) {
     const el = $(`#scenario [data-s=${f.key}]`);
     el.disabled = !f.only(state.sc);
-    el.closest('label').classList.toggle('off', el.disabled);
+    el.closest('.fld').classList.toggle('off', el.disabled);
   }
 }
 
@@ -2145,44 +2232,39 @@ function section(title, key, results, two) {
   return `<h3>${esc(title)}</h3><table class="res ${two ? 'two' : 'one'}"><thead><tr><th>Quantity</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-// Mark fields where A and B differ: ▲/▼ with the relative difference for numbers, ≠ otherwise.
+// Mark fields where A and B differ: a violet glow on both sides, and a chip with ▲/▼ and the
+// percentage relative to the other side for numbers (arrow only against zero), ≠ otherwise.
 function markDiffs() {
   for (const f of FIELDS) {
-    const labels = [0, 1].map((i) => $(`#card-${i} label[data-f="${f.key}"]`));
+    const els = [0, 1].map((i) => $(`#card-${i} .fld[data-f="${f.key}"]`));
     // Numbers are read from the inputs, so a field being retyped (blank) is never compared.
     const val = (i) => {
       if (f.type !== 'int') return state.models[i].arch[f.key];
-      const raw = labels[i].querySelector('input').value;
+      const raw = els[i].querySelector('input').value;
       return raw === '' ? null : Number(raw);
     };
-    const both = state.compare && labels[0] && labels[1] && !state.models[0].empty && !state.models[1].empty;
+    const both = state.compare && els[0] && els[1] && !state.models[0].empty && !state.models[1].empty;
     const vals = both ? [val(0), val(1)] : [null, null];
-    labels.forEach((el, i) => {
+    els.forEach((el, i) => {
       if (!el) return;
       const em = el.querySelector('.cmp');
       const mine = vals[i];
       const other = vals[1 - i];
       const differ = both && mine !== null && other !== null && mine !== other;
-      for (const c of ['dif', 'dif-up', 'dif-down', 'dif-ne']) el.classList.remove(c);
-      em.className = 'cmp';
+      el.classList.toggle('dif', differ);
       em.textContent = '';
       em.title = '';
       if (!differ) return;
       const otherTag = i === 0 ? 'B' : 'A';
       if (f.type === 'int') {
         const up = mine > other;
-        // No percentage against zero: only the arrow.
         const pct = other !== 0 ? (100 * (mine - other)) / other : null;
-        const p = pct === null ? '' : Math.abs(pct) >= 10 ? ` ${pct > 0 ? '+' : ''}${Math.round(pct)}%` : ` ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+        const p = pct === null ? '' : Math.abs(pct) >= 10 ? ` ${pct > 0 ? '+' : '−'}${Math.round(Math.abs(pct))} %` : ` ${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)} %`;
         em.textContent = `${up ? '▲' : '▼'}${p}`;
-        em.className = `cmp ${up ? 'up' : 'down'}`;
-        el.classList.add('dif', up ? 'dif-up' : 'dif-down');
-        em.title = `${up ? 'higher' : 'lower'} than ${otherTag} (${fmtNum(mine)} vs ${fmtNum(other)})`;
+        em.title = `${up ? 'Higher' : 'Lower'} than ${otherTag}: ${fmtNum(mine)} vs ${fmtNum(other)}`;
       } else {
         em.textContent = '≠';
-        em.className = 'cmp ne';
-        el.classList.add('dif', 'dif-ne');
-        em.title = `differs from ${otherTag}`;
+        em.title = `Differs from ${otherTag}`;
       }
     });
   }
@@ -2210,6 +2292,8 @@ function update() {
   $('#bars-inf').innerHTML = bars('inf', 'bytes');
   $('#bars-train').innerHTML = bars('train', 'bytes');
   markDiffs();
+  idx.forEach(markEdits);
+  markScenario();
   $('#train-title').textContent = `Training memory, one GPU: ${METHODS[state.sc.method]}`;
 
   const pair = state.compare ? results : [results[0], null];
@@ -2250,6 +2334,7 @@ async function main() {
     update();
   });
   $('#diffonly').addEventListener('change', (e) => { state.diffOnly = e.target.checked; update(); });
+  $('#sc-reset').addEventListener('click', () => resetScenario(SC_FIELDS.map((f) => f.key)));
   document.body.classList.toggle('single', !state.compare);
   renderCard(0);
   renderCard(1);

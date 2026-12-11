@@ -9,7 +9,7 @@
     color-scheme: light;
     --bg: #f6f5f2; --panel: #ffffff; --fg: #1c1917; --muted: #57534e; --link: #1d4ed8;
     --line: #e2dfdb; --soft: #f3f1ee; --err: #b91c1c; --warn: #92400e;
-    --a: #2563eb; --a-soft: #e8efff; --b: #c2410c; --b-soft: #fff0e6; --hl: #fff4c2; --up: #15803d; --down: #b91c1c; --up-bg: #e6f6ea; --down-bg: #fdeaea;
+    --a: #2563eb; --a-soft: #e8efff; --b: #c2410c; --b-soft: #fff0e6; --glow: rgba(106, 76, 226, .38); --glow-soft: rgba(106, 76, 226, .12);
     /* categorical slots, validated against the page surface */
     --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
     --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
@@ -19,7 +19,7 @@
       color-scheme: dark;
       --bg: #161412; --panel: #211e1c; --fg: #f5f5f4; --muted: #b3ada8; --link: #93c5fd;
       --line: #3a3532; --soft: #2a2623; --err: #fca5a5; --warn: #fcd34d;
-      --a: #6ea1ff; --a-soft: #1c2740; --b: #ff8a4c; --b-soft: #3a2518; --hl: #3a3416; --up: #4ade80; --down: #f87171; --up-bg: #16301f; --down-bg: #3a1d1d;
+      --a: #6ea1ff; --a-soft: #1c2740; --b: #ff8a4c; --b-soft: #3a2518; --glow: rgba(152, 135, 239, .5); --glow-soft: rgba(152, 135, 239, .18);
       --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
       --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
     }
@@ -57,28 +57,43 @@
   legend::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--gc, var(--muted)); margin-right: .45rem; vertical-align: 0; }
   .g-dimensions { --gc: var(--c1); } .g-attention { --gc: var(--c3); } .g-mlpmoe { --gc: var(--c4); } .g-other { --gc: var(--c6); }
   .g-inference { --gc: var(--c1); } .g-training { --gc: var(--c7); } .g-loraqlora { --gc: var(--c5); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .65rem .9rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem .9rem; align-items: end; }
   label { display: flex; flex-direction: column; gap: .15rem; font-size: 13px; }
   label.chk { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: .5rem; }
   label.chk input { width: 15px; height: 15px; accent-color: var(--a); }
-  label.off { opacity: .4; }
-  /* Differing fields: green where the value is higher, red where lower, yellow when just different. */
-  label.dif-up input[type=number] { background: var(--up-bg); border-color: var(--up); }
-  label.dif-down input[type=number] { background: var(--down-bg); border-color: var(--down); }
-  label.dif-ne select { background: var(--hl); border-color: var(--c4); }
-  label.chk.dif-ne { background: var(--hl); border-radius: 6px; padding: 0 .3rem; }
-  .cmp { font-style: normal; font-weight: 700; font-size: 11.5px; margin-left: .4rem; white-space: nowrap; cursor: help; }
-  .cmp.up { color: var(--up); } .cmp.down { color: var(--down); } .cmp.ne { color: var(--warn); }
+  /* One form field: label row (label, diff chip, restore button), then the input. */
+  .fld { display: flex; flex-direction: column; gap: .2rem; font-size: 13px; min-width: 0; }
+  .fld .lab { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .35rem; }
+  .fld label { display: inline; font-size: 13px; }
+  .fld.chk { flex-direction: row; align-items: center; gap: .5rem; min-height: 30px; padding: 0 .3rem; margin: 0 -.3rem; }
+  .fld.chk input { width: 15px; height: 15px; accent-color: var(--a); flex: none; }
+  .fld.off { opacity: .4; }
+  /* Differs from the other model: one neutral violet glow, whatever the direction. */
+  .fld.dif input[type=number], .fld.dif select { box-shadow: 0 0 0 3px var(--glow); }
+  .fld.chk.dif { background: var(--glow-soft); box-shadow: 0 0 0 3px var(--glow-soft); border-radius: 6px; }
+  /* Direction and size of the difference: a pill in text ink, no red or green. */
+  .cmp { font-style: normal; font-weight: 600; font-size: 12.5px; line-height: 1.4; padding: 0 .5em; border-radius: 999px; background: var(--glow-soft); color: var(--fg); white-space: nowrap; cursor: help; font-variant-numeric: tabular-nums; }
+  .cmp:empty { display: none; }
+  /* Changed by hand: a dashed outline in the card colour, apart from the glow. */
+  .fld.mod input[type=number], .fld.mod select { outline: 1.5px dashed var(--card); outline-offset: 4px; }
+  .fld.chk.mod { outline: 1.5px dashed var(--card); outline-offset: 2px; border-radius: 6px; }
+  button.reset { background: none; border: 0; color: var(--card); padding: 0 .25rem; font-size: 15px; line-height: 1; font-weight: 700; cursor: pointer; }
+  button.reset:hover { background: var(--soft); border-radius: 4px; }
+  .gmod { font-weight: 600; color: var(--card); }
+  #scenario { --card: var(--fg); }
+  .sec-head { display: flex; align-items: baseline; gap: 1rem; }
+  .sec-head button.plain { --card: var(--fg); }
   input[type=number], input[type=text], select, textarea {
     font: inherit; font-size: 13px; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: 8px;
     background: var(--bg); color: var(--fg); width: 100%;
   }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--a); outline-offset: 0; border-color: var(--a); }
+  .fld.mod input:focus, .fld.mod select:focus { outline: 2px solid var(--card); outline-offset: 0; }
   textarea { font-family: ui-monospace, monospace; font-size: 13px; }
   /* Numbers: right-aligned in a narrower box; the grid cell keeps its width for the long labels. */
   input[type=number] { width: 9rem; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
   button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 600; padding: .3rem .75rem; border-radius: 8px; border: 0; background: var(--a); color: #fff; cursor: pointer; }
-  #card-1 button:not(.plain) { background: var(--b); }
+  #card-1 button:not(.plain):not(.reset) { background: var(--b); }
   .card { --card: var(--a); } #card-1 { --card: var(--b); }
   /* Quiet buttons: outlined in the card colour. */
   button.plain { background: none; color: var(--card); border: 1px solid currentColor; padding: .15rem .55rem; font-weight: 600; }
@@ -145,7 +160,7 @@
   table.res tbody th { font-weight: 600; }
   tr.strong td, tr.strong th { background: var(--a-soft); }
   tr.strong .val { font-weight: 800; }
-  tr.diff th { box-shadow: inset 4px 0 0 var(--c4); }
+  tr.diff th { box-shadow: inset 4px 0 0 var(--c7); }
   .val { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; }
   .val.txt { font-size: 13px; font-weight: 500; }
   .f { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; color: var(--fg); }
@@ -197,8 +212,8 @@
   </section>
 
   <section>
-    <h2>Scenario</h2>
-    <p class="small muted">Shared by both models, so the comparison is like for like.</p>
+    <div class="sec-head"><h2>Scenario</h2><button class="plain" id="sc-reset" hidden title="Put every scenario field back to its default">Reset scenario</button></div>
+    <p class="small muted">Shared by both models, so the comparison is like for like. Changed fields have a dashed outline; ↺ or Esc restores the default.</p>
     <div id="scenario"></div>
   </section>
 
