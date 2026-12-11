@@ -150,7 +150,8 @@ function parameters(a, vars, meta) {
     // Neutral labels: A and B can take their reference from different sources; the note names it.
     const src = gguf ? 'GGUF tensor list' : 'Hugging Face safetensors metadata';
     r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: `${src}${meta.hf_note ? `; ${meta.hf_note}` : ''}` });
-    r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
+    if (meta.modified) r.text('hf_diff', 'Difference vs reference', '—', 'P_hf counts the model as loaded; fields were changed since');
+    else r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
   }
   return r.list;
 }

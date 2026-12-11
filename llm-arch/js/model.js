@@ -45,7 +45,7 @@ export const DEFAULT_ARCH = {
   norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false,
 };
 
-const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
+export const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
 export const MAX_INT = 1e12;
 
 // Untrusted text (names from configs, pasted specs): a plain string, no control characters, bounded length.
@@ -130,7 +130,8 @@ export function fromHFConfig(raw, name) {
   const warnings = [];
   const c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
   if (raw.text_config) warnings.push('Multimodal config: only the text model (text_config) is counted.');
-  const mt = c.model_type ?? '';
+  // model_type is untrusted text (pasted configs): bounded before it appears in any message.
+  const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
   if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
   if (Array.isArray(c.layer_types) && c.layer_types.some((t) => t !== 'full_attention' && t !== 'sliding_attention')) {

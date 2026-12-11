@@ -78,22 +78,28 @@
   /* Numbers: right-aligned in a narrower box; the grid cell keeps its width for the long labels. */
   input[type=number] { width: 9rem; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
   button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 600; padding: .3rem .75rem; border-radius: 8px; border: 0; background: var(--a); color: #fff; cursor: pointer; }
-  #card-1 button { background: var(--b); }
+  #card-1 button:not(.plain) { background: var(--b); }
+  .card { --card: var(--a); } #card-1 { --card: var(--b); }
+  /* Quiet buttons: outlined in the card colour. */
+  button.plain { background: none; color: var(--card); border: 1px solid currentColor; padding: .15rem .55rem; font-weight: 600; }
+  button.plain:hover { background: var(--soft); }
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+  .head-row .acts { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+  .modified { font-size: 12px; font-weight: 600; color: var(--card); border: 1px dashed var(--card); border-radius: 999px; padding: 0 .5rem; vertical-align: 2px; white-space: nowrap; }
+  fieldset:disabled { opacity: .5; }
   .load { display: grid; gap: .6rem; padding: .75rem; background: var(--soft); border-radius: 10px; }
   .row { display: flex; gap: .5rem; }
   .row2 { display: grid; grid-template-columns: 1fr 1.6fr; gap: .6rem; }
   .hubopts { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
   label.inline { flex-direction: row; align-items: center; gap: .4rem; }
   label.inline select { width: auto; }
-  details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-  details textarea { margin: .4rem 0; }
   .err { color: var(--err); font-size: 13px; font-weight: 600; }
   .warn { color: var(--warn); font-size: 13px; }
   .status:empty { display: none; }
   .spin { display: inline-block; width: .8em; height: .8em; margin-right: .45em; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   button:disabled { opacity: .6; cursor: progress; }
-  #boot { padding: 1rem 1.2rem; border-radius: 10px; background: var(--b-soft); border: 1px solid var(--b); margin-bottom: 1rem; }
+  #boot, .boot { padding: 1rem 1.2rem; border-radius: 10px; background: var(--b-soft); border: 1px solid var(--b); margin-bottom: 1rem; }
   #scenario { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 1.1rem; }
   #scenario fieldset { margin: 0; }
   /* Same two columns as the model cards: A's schematic under A, B's under B. */
@@ -172,7 +178,7 @@
     Start from a preset, load a config from Hugging Face, or type the dimensions yourself.</p>
 </div></header>
 <main>
-  <noscript><div id="boot">This page needs JavaScript.</div></noscript>
+  <noscript><div class="boot">This page needs JavaScript.</div></noscript>
   <div id="boot" hidden></div>
 
   <div class="bar">

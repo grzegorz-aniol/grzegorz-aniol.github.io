@@ -749,7 +749,8 @@ function fromHFConfig(raw, name) {
   const warnings = [];
   const c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
   if (raw.text_config) warnings.push('Multimodal config: only the text model (text_config) is counted.');
-  const mt = c.model_type ?? '';
+  // model_type is untrusted text (pasted configs): bounded before it appears in any message.
+  const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
   if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
   if (Array.isArray(c.layer_types) && c.layer_types.some((t) => t !== 'full_attention' && t !== 'sliding_attention')) {
@@ -865,7 +866,95 @@ function explainHFCount(arch, hf, ours) {
   return { note: null, unexplained: hf - ours };
 }
 
-return { FIELDS, DEFAULT_ARCH, MAX_INT, cleanText, normalizeArch, effectiveArch, fromHFConfig, explainHFCount };
+return { FIELDS, DEFAULT_ARCH, SELECT_VALUES, MAX_INT, cleanText, normalizeArch, effectiveArch, fromHFConfig, explainHFCount };
+})();
+__m.spec = (() => {
+// One model as portable JSON ("spec"): copy it from a card, paste it into a card.
+// Everything pasted is untrusted: it is validated here field by field before it reaches the page.
+
+const { FIELDS, SELECT_VALUES, MAX_INT, normalizeArch, cleanText } = __m.model;
+
+const SPEC_FORMAT = 'llm-arch-model';
+const KINDS = ['preset', 'hf', 'gguf', 'paste', 'spec', 'custom'];
+const REPO = /^[\w.-]{1,96}\/[\w.-]{1,96}$/;
+const MAX_PASTE = 1 << 20;
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const validValue = (f, v) => (f.type === 'int' ? Number.isInteger(v) && v >= 0 && v <= MAX_INT
+  : f.type === 'bool' ? typeof v === 'boolean' : SELECT_VALUES[f.key].includes(v));
+
+// Model state -> spec. `loaded` is the full architecture as loaded, `edited` only the changed fields.
+function exportSpec(m) {
+  const loaded = {};
+  const edited = {};
+  for (const f of FIELDS) {
+    loaded[f.key] = m.orig[f.key];
+    if (m.arch[f.key] !== m.orig[f.key]) edited[f.key] = m.arch[f.key];
+  }
+  const spec = { format: SPEC_FORMAT, version: 1, name: m.orig.name, source: { kind: m.kind ?? 'custom', ...(m.repo ? { repo: m.repo } : {}) }, loaded };
+  if (Object.keys(edited).length) spec.edited = edited;
+  if (m.hf_params) {
+    spec.reference = { params: m.hf_params, source: m.count_src === 'gguf' ? 'gguf' : 'safetensors', ...(m.hf_note ? { note: m.hf_note } : {}) };
+  }
+  return spec;
+}
+
+// Spec -> model state. Throws with a short reason on anything malformed.
+function importSpec(o) {
+  if (!isObj(o) || o.format !== SPEC_FORMAT) throw new Error('not an llm-arch model spec');
+  if (o.version !== 1) throw new Error(`spec version ${cleanText(String(o.version), '?', 12)} is not supported (expected 1)`);
+  const bad = [];
+  let unknown = 0;
+  const fields = (obj, where) => {
+    const out = {};
+    if (obj === undefined) return out;
+    if (!isObj(obj)) { bad.push(where); return out; }
+    for (const [k, v] of Object.entries(obj)) {
+      const f = FIELDS.find((x) => x.key === k);
+      if (!f) { unknown++; continue; }
+      if (validValue(f, v)) out[k] = v;
+      else bad.push(`${where}.${k}`);
+    }
+    return out;
+  };
+  if (!isObj(o.loaded)) throw new Error('the spec has no "loaded" architecture');
+  const loaded = fields(o.loaded, 'loaded');
+  const edited = fields(o.edited, 'edited');
+  if (bad.length) throw new Error(`invalid values in ${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}`);
+
+  const warnings = [];
+  const missing = FIELDS.filter((f) => !(f.key in loaded)).map((f) => f.key);
+  if (missing.length) warnings.push(`The spec lacks ${missing.join(', ')}: defaults are used.`);
+  if (unknown) warnings.push(`${unknown} unknown field${unknown > 1 ? 's' : ''} ignored.`);
+
+  const name = cleanText(o.name, 'Imported');
+  const src = isObj(o.source) ? o.source : {};
+  const ref = isObj(o.reference) ? o.reference : null;
+  const refOk = ref && Number.isInteger(ref.params) && ref.params > 0 && ref.params <= 1e14;
+  return {
+    orig: normalizeArch({ ...loaded, name }),
+    arch: normalizeArch({ ...loaded, ...edited, name }),
+    kind: KINDS.includes(src.kind) ? src.kind : 'spec',
+    repo: typeof src.repo === 'string' && REPO.test(src.repo) ? src.repo : null,
+    hf_params: refOk ? ref.params : null,
+    count_src: refOk && ref.source === 'gguf' ? 'gguf' : null,
+    hf_note: refOk ? cleanText(ref.note, null, 400) : null,
+    warnings,
+  };
+}
+
+// Pasted text -> { kind: 'spec', model } or { kind: 'config', config }.
+function readPasted(text) {
+  if (typeof text !== 'string' || !text.trim()) throw new Error('the clipboard is empty');
+  if (text.length > MAX_PASTE) throw new Error('the text is larger than 1 MiB');
+  let o;
+  try { o = JSON.parse(text); } catch { throw new Error('the text is not valid JSON'); }
+  if (isObj(o) && o.format === SPEC_FORMAT) return { kind: 'spec', model: importSpec(o) };
+  if (isObj(o) && (o.model_type || o.hidden_size || o.n_embd || o.d_model || isObj(o.text_config))) return { kind: 'config', config: o };
+  throw new Error('this is neither an llm-arch model spec nor a Hugging Face config.json');
+}
+
+return { SPEC_FORMAT, exportSpec, importSpec, readPasted };
 })();
 __m.engine = (() => {
 // Calculations. Every quantity is a formula string evaluated with `evaluate`,
@@ -1020,7 +1109,8 @@ function parameters(a, vars, meta) {
     // Neutral labels: A and B can take their reference from different sources; the note names it.
     const src = gguf ? 'GGUF tensor list' : 'Hugging Face safetensors metadata';
     r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: `${src}${meta.hf_note ? `; ${meta.hf_note}` : ''}` });
-    r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
+    if (meta.modified) r.text('hf_diff', 'Difference vs reference', '—', 'P_hf counts the model as loaded; fields were changed since');
+    else r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
   }
   return r.list;
 }
@@ -1578,6 +1668,7 @@ return { NeedMoreBytes, parseGGUF, archFromGGUF, fetchGGUFHeader, pickGGUF };
 })();
 __m.app = (() => {
 const { FIELDS, DEFAULT_ARCH, normalizeArch, fromHFConfig, explainHFCount } = __m.model;
+const { exportSpec, readPasted } = __m.spec;
 const { compute, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } = __m.engine;
 const { fmtNum } = __m.expr;
 const { archDiagram, stackedBars, PARAM_SLOTS } = __m.viz;
@@ -1617,43 +1708,31 @@ function formulaHTML(f) {
 
 let presets = [];
 const state = {
-  models: [null, null], // { arch, repo, hf_params, hf_note, warnings }
+  // Each card: { arch (as typed), orig (as loaded), kind, repo, hf_params, hf_note, count_src, warnings, info, owner },
+  // or { empty: true, ... } after a failed load or Clear.
+  models: [null, null],
   compare: true,
   sc: { ...DEFAULT_SCENARIO },
   diffOnly: false,
   hub: { llmOnly: true, top: 30 }, // model-list filter, shared by both cards
 };
 
-function fromPreset(p) {
-  return { arch: normalizeArch(p.arch), repo: p.repo, hf_params: p.hf_params, hf_note: p.hf_note, warnings: p.warnings ?? [] };
+// A loaded model: `orig` keeps the values as loaded, so edits can be shown and undone.
+function makeModel(arch, kind, extra = {}) {
+  return { arch, orig: { ...arch }, kind, repo: null, hf_params: null, hf_note: null, count_src: null, warnings: [], ...extra };
 }
+
+function fromPreset(p) {
+  return makeModel(normalizeArch(p.arch), 'preset', { repo: p.repo, hf_params: p.hf_params, hf_note: p.hf_note, warnings: p.warnings ?? [] });
+}
+
+// Fields whose value differs from the loaded one.
+const editedKeys = (m) => (m.empty ? [] : FIELDS.filter((f) => m.arch[f.key] !== m.orig[f.key]).map((f) => f.key));
+const displayName = (m) => (m.empty ? 'no model loaded' : `${m.arch.name}${editedKeys(m).length ? ' (modified)' : ''}`);
 
 // A card whose last load failed: no architecture, empty fields, no results.
 function emptyModel(owner, error, attempted) {
   return { empty: true, arch: null, repo: null, owner: owner ?? null, error, attempted, warnings: [] };
-}
-
-function saveHash() {
-  const data = {
-    m: state.models.map((m) => m && (m.empty ? { e: 1, o: m.owner } : { a: m.arch, r: m.repo, h: m.hf_params, n: m.hf_note, s: m.count_src })),
-    c: state.compare, s: state.sc,
-  };
-  const enc = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  history.replaceState(null, '', `#${enc}`);
-}
-
-function loadHash() {
-  const h = location.hash.slice(1);
-  if (!h) return false;
-  try {
-    const data = JSON.parse(decodeURIComponent(escape(atob(h.replace(/-/g, '+').replace(/_/g, '/')))));
-    state.models = data.m.map((m) => m && (m.e ? emptyModel(m.o) : { arch: normalizeArch(m.a), repo: m.r, hf_params: m.h, hf_note: m.n, count_src: m.s, warnings: [] }));
-    state.compare = Boolean(data.c) && Boolean(state.models[1]);
-    state.sc = { ...DEFAULT_SCENARIO, ...data.s };
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // ---------- model cards ----------
@@ -1673,15 +1752,19 @@ function renderCard(i) {
     let input;
     if (f.type === 'bool') input = `<input type="checkbox" data-k="${f.key}" ${v ? 'checked' : ''}>`;
     else if (f.type === 'select') input = `<select data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
-    else input = `<input type="number" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${v}">`;
+    else input = `<input type="number" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
     return `<label class="${f.type === 'bool' ? 'chk' : ''}" data-f="${f.key}" title="${esc(f.help ?? '')}"><span>${esc(f.label)}${sym}<em class="cmp"></em></span>${input}</label>`;
   };
+  const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
   const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(a.name, b.name))
-    .map(([p, j]) => `<option value="${j}" ${!m.empty && p.repo === m.repo && p.name === m.arch.name ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    .map(([p, j]) => `<option value="${j}" ${isPreset(p) ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const custom = !m.empty && m.kind === 'custom';
+  // The placeholder is not selectable, so picking "Custom" or any preset always fires a change.
+  const presetHead = `<option value="" disabled hidden ${!custom && !presets.some(isPreset) ? 'selected' : ''}>choose a preset…</option><option value="custom" ${custom ? 'selected' : ''}>Custom (default values)</option>`;
   root.innerHTML = `
     <div class="head"></div>
     <div class="load">
-      <label><span>Preset</span><select data-act="preset"><option value="">Custom…</option>${presetOpts}</select></label>
+      <label><span>Preset</span><select data-act="preset">${presetHead}${presetOpts}</select></label>
       <div class="row2">
         <label><span>Hugging Face owner</span><select data-act="owner-sel">
           <option value="">choose an owner…</option>
@@ -1696,7 +1779,7 @@ function renderCard(i) {
         <label class="inline"><span>Show</span><select data-act="top">${[[10, 'top 10'], [30, 'top 30'], [100, 'top 100'], [0, 'all']].map(([v, l]) => `<option value="${v}" ${v === state.hub.top ? 'selected' : ''}>${l}</option>`).join('')}</select><span>by downloads (30 days)</span></label>
       </div>
       <label><span>Or any repo</span><span class="row"><input type="text" data-act="repo" placeholder="org/model or a huggingface.co URL"><button data-act="load">Load</button></span></label>
-      <details><summary>Paste config.json</summary><textarea data-act="json" rows="6" placeholder='{"model_type": "llama", ...}'></textarea><button data-act="apply">Apply</button></details>
+      <label><span>Paste</span><input type="text" data-act="paste" autocomplete="off" spellcheck="false" placeholder="Ctrl+V: an llm-arch model spec or a config.json"></label>
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
       <div class="status" data-act="adjust"></div>
     </div>
@@ -1712,9 +1795,7 @@ function renderCard(i) {
       if (f.type === 'int' && el.value === '') { markDiffs(); return; }
       const val = f.type === 'bool' ? el.checked : f.type === 'select' ? el.value : Number(el.value);
       const mm = state.models[i];
-      mm.arch = normalizeArch({ ...mm.arch, [f.key]: val, name: mm.arch.name.endsWith(' (edited)') ? mm.arch.name : `${mm.arch.name} (edited)` });
-      mm.hf_params = null;
-      mm.hf_note = null;
+      mm.arch = normalizeArch({ ...mm.arch, [f.key]: val });
       renderCardHead(i);
       update();
     });
@@ -1724,7 +1805,7 @@ function renderCard(i) {
   const owner0 = m.owner; // switching presets keeps the chosen owner list
   $('[data-act=preset]', root).addEventListener('change', (e) => {
     newLoad(i);
-    if (e.target.value === '') state.models[i] = { arch: normalizeArch({ ...DEFAULT_ARCH }), repo: null, hf_params: null, hf_note: null, warnings: [] };
+    if (e.target.value === 'custom') state.models[i] = makeModel(normalizeArch({ ...DEFAULT_ARCH }), 'custom');
     else state.models[i] = fromPreset(presets[Number(e.target.value)]);
     state.models[i].owner = owner0;
     renderCard(i);
@@ -1747,35 +1828,80 @@ function renderCard(i) {
   $('[data-act=llmonly]', root).addEventListener('change', (e) => { state.hub.llmOnly = e.target.checked; relistOwners(); });
   $('[data-act=top]', root).addEventListener('change', (e) => { state.hub.top = Number(e.target.value); relistOwners(); });
   if (m.owner) listOwner(i, m.owner, { quiet: true });
-  $('[data-act=apply]', root).addEventListener('click', () => {
-    newLoad(i);
-    const status = $('[data-act=status]', root);
-    try {
-      const { arch, warnings } = fromHFConfig(JSON.parse($('[data-act=json]', root).value), 'Pasted config');
-      state.models[i] = { arch, repo: null, hf_params: null, hf_note: null, warnings, owner: owner0 };
-      renderCard(i);
-      update();
-    } catch (err) {
-      // A failed load never leaves the previous model's fields on screen.
-      state.models[i] = emptyModel(owner0, `Could not read the pasted config: ${err.message}`);
-      renderCard(i);
-      update();
+  // Ctrl+V loads at once: the text never lands in the one-line field.
+  const pasteEl = $('[data-act=paste]', root);
+  pasteEl.addEventListener('paste', (e) => { e.preventDefault(); applyPasted(i, e.clipboardData.getData('text')); });
+  pasteEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && pasteEl.value.trim()) applyPasted(i, pasteEl.value); });
+}
+
+function applyPasted(i, text) {
+  newLoad(i);
+  const owner = state.models[i].owner;
+  try {
+    const got = readPasted(text);
+    if (got.kind === 'spec') {
+      state.models[i] = { ...got.model, owner, info: ['Loaded from a pasted llm-arch model spec.'] };
+    } else {
+      const { arch, warnings } = fromHFConfig(got.config, 'Pasted config');
+      state.models[i] = makeModel(arch, 'paste', { warnings, owner, info: ['Loaded from a pasted config.json.'] });
     }
-  });
+  } catch (err) {
+    // A failed load never leaves the previous model's fields on screen.
+    state.models[i] = emptyModel(owner, `Pasted text: ${err.message}.`);
+  }
+  renderCard(i);
+  update();
+}
+
+// Copy to the clipboard; the textarea fallback covers browsers that refuse the API on file://.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
 }
 
 function renderCardHead(i) {
   const m = state.models[i];
+  const head = $(`#card-${i} .head`);
+  const tag = `<span class="tag tag-${i}">${i === 0 ? 'A' : 'B'}</span>`;
   if (m.empty) {
-    $(`#card-${i} .head`).innerHTML = `
-      <h2><span class="tag tag-${i}">${i === 0 ? 'A' : 'B'}</span> No model loaded</h2>
+    head.innerHTML = `
+      <h2>${tag} No model loaded</h2>
       <p class="muted small">${m.attempted ? `Loading ${esc(m.attempted)} failed. ` : ''}Choose a preset, or a model from the lists below.</p>`;
     return;
   }
-  const hf = m.hf_params ? `${m.count_src === 'gguf' ? 'GGUF tensor count' : 'Hugging Face count'}: ${human(m.hf_params, 'params')}` : 'no Hugging Face count (edited or custom)';
-  $(`#card-${i} .head`).innerHTML = `
-    <h2><span class="tag tag-${i}">${i === 0 ? 'A' : 'B'}</span> ${esc(m.arch.name)}</h2>
+  const n = editedKeys(m).length;
+  const hf = m.hf_params ? `${m.count_src === 'gguf' ? 'GGUF tensor count' : 'Hugging Face count'}: ${human(m.hf_params, 'params')}` : 'no reference count';
+  head.innerHTML = `
+    <div class="head-row">
+      <h2>${tag} ${esc(m.arch.name)}${n ? ` <span class="modified">modified (${n})</span>` : ''}</h2>
+      <span class="acts">
+        <button class="plain" data-act="copy" title="Copy this model as JSON, to paste into a card here or elsewhere">Copy spec</button>
+        <button class="plain" data-act="clear" title="Empty this card">Clear</button>
+      </span>
+    </div>
     <p class="muted small">${m.repo ? `<a href="https://huggingface.co/${esc(m.repo)}" target="_blank" rel="noopener">${esc(m.repo)}</a> · ` : ''}${hf}</p>`;
+  $('[data-act=copy]', head).addEventListener('click', async (e) => {
+    const ok = await copyText(JSON.stringify(exportSpec(state.models[i]), null, 2));
+    e.target.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => { e.target.textContent = 'Copy spec'; }, 2000);
+  });
+  $('[data-act=clear]', head).addEventListener('click', () => {
+    newLoad(i);
+    state.models[i] = emptyModel(state.models[i].owner);
+    renderCard(i);
+    update();
+  });
 }
 
 // Owner -> { total, models }, fetched once per page view.
@@ -1851,7 +1977,7 @@ async function loadRepo(i, input) {
     const res = await fetch(`https://huggingface.co/${repo}/resolve/main/config.json`);
     if (!alive()) return;
     // The Hub answers 401 alike for missing, private and gated repos.
-    if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json below or load a public mirror.`);
+    if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.`);
     if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
     if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
     const { arch, warnings } = fromHFConfig(await res.json(), repo.split('/')[1]);
@@ -1865,7 +1991,7 @@ async function loadRepo(i, input) {
     const ours = compute(arch, state.sc).totals.params;
     const { note, unexplained } = explainHFCount(arch, hf, ours);
     if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
-    state.models[i] = { arch, repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner };
+    state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner });
     renderCard(i);
     update();
   } catch (err) {
@@ -1899,7 +2025,7 @@ async function loadGGUF(i, repo, alive) {
   let note = 'sum of all tensor sizes in the header';
   if (extra.length) note += `; includes ${fmtNum(extraParams)} values in tensors the calculator does not model: ${extra.join(', ')}`;
   if (params - ours !== extraParams) warnings.push(`Our count differs from the GGUF tensors by ${fmtNum(params - ours - extraParams)} parameters beyond the unmodelled tensors: check the fields.`);
-  state.models[i] = { arch, repo, hf_params: params, hf_note: note, count_src: 'gguf', warnings, info: notes, owner: state.models[i].owner };
+  state.models[i] = makeModel(arch, 'gguf', { repo, hf_params: params, hf_note: note, count_src: 'gguf', warnings, info: notes, owner: state.models[i].owner });
   renderCard(i);
   update();
 }
@@ -1941,7 +2067,7 @@ function renderScenario() {
     let input;
     if (f.type === 'bool') input = `<input type="checkbox" data-s="${f.key}" ${v ? 'checked' : ''} ${dis}>`;
     else if (f.type === 'select') input = `<select data-s="${f.key}" ${dis}>${f.options.map(([val, lbl]) => `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
-    else input = `<input type="number" min="0" step="1" data-s="${f.key}" value="${v}" ${dis}>`;
+    else input = `<input type="number" min="0" step="1" data-s="${f.key}" value="${esc(v)}" ${dis}>`;
     return `<label class="${f.type === 'bool' ? 'chk' : ''} ${dis ? 'off' : ''}"><span>${esc(f.label)}${sym}</span>${input}</label>`;
   };
   root.innerHTML = groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}"><legend>${esc(g)}</legend><div class="grid">${SC_FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('');
@@ -2014,7 +2140,7 @@ function section(title, key, results, two) {
       <th>${esc(h.label)}${h.approx ? ' <span class="approx" title="approximate estimate">≈</span>' : ''}${idLine}</th>
       ${cell(a)}${two ? cell(b) + ratioCell(a, b) : ''}</tr>`;
   }).join('');
-  const nm = (i) => esc(state.models[i].empty ? 'no model loaded' : state.models[i].arch.name);
+  const nm = (i) => esc(displayName(state.models[i]));
   const head = two ? `<th class="col-a">A: ${nm(0)}</th><th class="col-b">B: ${nm(1)}</th><th>B vs A</th>` : `<th class="col-a">A: ${nm(0)}</th>`;
   return `<h3>${esc(title)}</h3><table class="res ${two ? 'two' : 'one'}"><thead><tr><th>Quantity</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -2065,8 +2191,8 @@ function markDiffs() {
 function update() {
   const idx = state.compare ? [0, 1] : [0];
   const models = idx.map((i) => state.models[i]);
-  const results = models.map((m) => (m.empty ? null : compute(m.arch, state.sc, m)));
-  const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${m.empty ? 'no model loaded' : m.arch.name}`);
+  const results = models.map((m) => (m.empty ? null : compute(m.arch, state.sc, { ...m, modified: editedKeys(m).length > 0 })));
+  const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${displayName(m)}`);
 
   $('#diagrams').innerHTML = models.map((m, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${
     m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(results[k].arch)}</figure>`).join('');
@@ -2093,7 +2219,6 @@ function update() {
     section('Inference memory', 'inf', pair, state.compare),
     section('Training memory', 'train', pair, state.compare),
   ].join('');
-  saveHash();
 }
 
 // Shared tooltip for bar segments.
@@ -2116,10 +2241,7 @@ async function main() {
   window.__llmArchStarted = true;
   // The bundle embeds the presets, so the page also works when opened as a file.
   presets = window.__LLM_ARCH_PRESETS ?? await (await fetch('data/presets.json')).json();
-  if (!loadHash()) {
-    state.models = [fromPreset(presets.find((p) => p.name === 'Qwen3 8B')), fromPreset(presets.find((p) => p.name === 'Llama 3.1 8B'))];
-  }
-  if (!state.models[1]) state.models[1] = fromPreset(presets.find((p) => p.name === 'Llama 3.1 8B'));
+  state.models = [fromPreset(presets.find((p) => p.name === 'Qwen3 8B')), fromPreset(presets.find((p) => p.name === 'Llama 3.1 8B'))];
   $('#compare').checked = state.compare;
   $('#compare').addEventListener('change', (e) => {
     state.compare = e.target.checked;

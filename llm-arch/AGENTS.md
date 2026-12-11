@@ -18,7 +18,13 @@ This file is the contract: a change that breaks a requirement below is a regress
   `data/`; a test fails when the bundle is stale or does not compile. `tools/serve.py` (no-cache) is optional.
 - R2. Hosting target: GitHub Pages folder of `grzegorz-aniol.github.io` (`/llm-arch/`). A Hugging Face
   static Space may mirror it later. Local draft only until the user asks to commit or publish.
-- R3. State lives in the URL hash (models, compare flag, scenario), so a comparison is shareable.
+- R3. Nothing is kept in the URL and there is no shareable link; a reload starts from the default models.
+  Models move between cards, sessions and people as specs (R22).
+- R24. Untrusted input: pasted specs and configs, Hub listings and GGUF headers. Every architecture goes
+  through `normalizeArch` (each field coerced to its type and range, select values whitelisted, names
+  bounded plain text); a pasted spec is validated strictly by `importSpec` (bad value = rejected with the
+  field named, unknown keys dropped, repo must match `org/name`, reference count must be an integer);
+  every value inserted into HTML, attributes included, is escaped. Tests feed hostile payloads.
 
 ## Transparency
 
@@ -51,7 +57,7 @@ This file is the contract: a change that breaks a requirement below is a regress
 
 ## Loading models
 
-- R11. Sources: presets; Hugging Face owner + model lists; any `org/model` or URL; pasted `config.json`;
+- R11. Sources: presets; Hugging Face owner + model lists; any `org/model` or URL; a pasted spec or `config.json`;
   for repos without `config.json`, the GGUF header via HTTP range requests (2 MiB doubling to 64 MiB,
   never the weights), with the tensor-list sum as the reference count and unmodelled tensors named.
 - R12. Owner list: LiquidAI, Qwen, SlayerLab, speakleash, unsloth, plus "other owner…" with a text field.
@@ -66,6 +72,14 @@ This file is the contract: a change that breaks a requirement below is a regress
   "not found, private, or gated", never just "gated". Loads never race: the user's latest action on a
   card (preset, load, pick, paste) wins over a slower earlier request, which is dropped; Load shows a
   spinner and is disabled while busy.
+
+- R22. Model spec exchange, per card. "Copy spec" in the card header puts one model's JSON on the clipboard
+  (`"format": "llm-arch-model"`, `version` 1, `name`, `source` {kind, repo}, full `loaded` architecture,
+  `edited` with the changed fields only, `reference` {params, source, note}; no scenario). A one-line
+  "Paste" field per card loads on Ctrl+V at once (the text never fills the field) and detects an llm-arch
+  spec or a Hugging Face `config.json`; anything else empties the card with the reason (R14). No textarea,
+  no clipboard-read permission. "Clear" in the header empties the card. The preset list opens on a
+  non-selectable "choose a preset…" placeholder, plus "Custom (default values)".
 
 ## Comparison and UI
 
@@ -91,21 +105,12 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R21 (not done). Language switch: English (default) and Polish. Polish translates UI text only, never
   symbols (`n_kv`, `d_h`), formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles,
   or established technical names (FlashAttention, AdamW, RMSNorm, safetensors).
-- R22 (not done). Model spec exchange, per card: "Copy spec" puts one model's JSON on the clipboard
-  (`"format": "llm-arch-model"`, `version`, `name`, `source`, full `loaded` arch, `edited` keys only,
-  `reference`; no scenario). One compact single-line paste field per card takes Ctrl+V and loads at once:
-  it auto-detects an llm-arch spec or a Hugging Face `config.json`; anything else gives an error and an
-  empty card (R14). No textarea, no clipboard-read permission. Replaces the URL hash: no shareable link (R3 goes).
 - R23 (not done). Manual edits: a field differing from the loaded value gets a dashed outline in the card
   colour (outline, so it combines with the R16 diff fill) and a ↺ restore button by its label; Esc restores;
   typing the original value back clears the mark. Group legend and card header show the count of changed
   fields with restore-group / "Restore all"; "Clear" empties the card (R14). An edited model is labelled
   "(modified)" everywhere, and its reference-count difference shows "—" with a note. Scenario fields work
   the same against the defaults, with "Reset scenario".
-- R24 (not done). Untrusted input: pasted specs, pasted configs and Hub/GGUF data pass one schema
-  validator (types, ranges, allowed select values, string length, repo/owner pattern, unknown keys dropped)
-  before reaching state; every value inserted into HTML is escaped; a test feeds hostile payloads and
-  asserts no injected elements or `on*` attributes.
 - R25 (not done). Diff marking replaces the R16 green/red fills: a differing field (any type) gets one
   neutral violet glow (`box-shadow`, palette c7) on both sides, normal fill and border; the direction and
   size live in a larger, semibold pill in text ink: ▲ / ▼ with signed percent relative to the other side

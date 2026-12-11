@@ -117,6 +117,44 @@ test('select and boolean fields accept only their own values', () => {
   assert.deepEqual([a.V, a.d, a.L, a.name], [1000, 0, 32, 'Custom']);
 });
 
+test('model spec: export then import gives the same model, edits included (R22)', async () => {
+  const { exportSpec, importSpec } = await import('../js/spec.js');
+  const orig = normalizeArch({ ...preset('Qwen3 8B'), name: 'Qwen3 8B' });
+  const m = { orig, arch: { ...orig, L: 40, qk_norm: 'none' }, kind: 'hf', repo: 'Qwen/Qwen3-8B', hf_params: 8190735360, count_src: null, hf_note: null };
+  const spec = JSON.parse(JSON.stringify(exportSpec(m)));
+  assert.deepEqual(spec.edited, { L: 40, qk_norm: 'none' });
+  const back = importSpec(spec);
+  assert.deepEqual(back.orig, orig);
+  assert.deepEqual(back.arch, m.arch);
+  assert.deepEqual([back.kind, back.repo, back.hf_params, back.warnings], ['hf', 'Qwen/Qwen3-8B', 8190735360, []]);
+});
+
+test('pasted text is untrusted: hostile or malformed specs are rejected or neutralised (R24)', async () => {
+  const { importSpec, readPasted, SPEC_FORMAT } = await import('../js/spec.js');
+  const base = { format: SPEC_FORMAT, version: 1, loaded: { ...preset('Qwen3 8B') } };
+  delete base.loaded.name;
+  const evil = '"><img src=x onerror=alert(1)>';
+  // Wrong types or values anywhere in the architecture: rejected with the field named.
+  for (const [k, v] of [['L', evil], ['L', -1], ['L', 1.5], ['L', 1e13], ['norm', evil], ['tie', 'true']]) {
+    assert.throws(() => importSpec({ ...base, loaded: { ...base.loaded, [k]: v } }), new RegExp(`loaded\\.${k}`), `${k}=${v}`);
+  }
+  assert.throws(() => importSpec({ ...base, edited: { d: evil } }), /edited\.d/);
+  assert.throws(() => importSpec({ ...base, version: 2 }), /version 2/);
+  // Free text is bounded and kept as plain text (the page escapes it); bad repos and references are dropped.
+  const m = importSpec({ ...base, name: evil + 'x'.repeat(500), source: { kind: evil, repo: 'a/b"><script>' },
+    reference: { params: evil, note: evil }, loaded: { ...base.loaded, ...JSON.parse('{"__proto__": {"polluted": 1}, "extra": 1}') } });
+  assert.equal(m.arch.name.length, 120);
+  assert.deepEqual([m.kind, m.repo, m.hf_params, m.hf_note], ['spec', null, null, null]);
+  assert.equal({}.polluted, undefined);
+  assert.match(m.warnings.join(' '), /unknown field/);
+  // Detection of what was pasted.
+  assert.equal(readPasted(JSON.stringify(base)).kind, 'spec');
+  assert.equal(readPasted('{"model_type":"llama","hidden_size":8}').kind, 'config');
+  assert.throws(() => readPasted('not json'), /not valid JSON/);
+  assert.throws(() => readPasted('[1,2]'), /neither/);
+  assert.throws(() => readPasted('x'.repeat(2 ** 20 + 1)), /1 MiB/);
+});
+
 test('llm-arch.bundle.js is up to date with js/ and data/ (run node tools/build.mjs)', async () => {
   const { bundle } = await import('../tools/build.mjs');
   const src = readFileSync(new URL('../llm-arch.bundle.js', import.meta.url), 'utf8');
