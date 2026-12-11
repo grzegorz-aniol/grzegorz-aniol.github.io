@@ -21,9 +21,12 @@ This file is the contract: a change that breaks a requirement below is a regress
   `tools/publish-hf.sh` (rebuilds, runs the tests, uploads `index.html`, the bundle and
   `tools/hf-space/README.md` as the Space card, and removes anything else). Work happens on a branch;
   publish only when the user asks.
-- R3. Nothing is kept in the URL and there is no shareable link; a reload starts from the default models.
-  Models move between cards, sessions and people as specs (R22). The only stored state is the interface
-  language (`localStorage` key `llm-arch:lang`).
+- R3. The URL carries only the interface language (`?lang=en` / `?lang=pl`); there is no shareable model
+  state, and a reload starts from the default models. Models move between cards, sessions and people as
+  specs (R22). The only stored state is the interface language (`localStorage` key `llm-arch:lang`).
+  Language order at start: `?lang=` in the link, then the stored choice, then English. Switching sets
+  `?lang=` with `history.replaceState` (no reload, no extra history entry), so a saved link keeps it;
+  an unknown value is ignored.
 - R24. Untrusted input: pasted specs and configs, Hub listings and GGUF headers. Every architecture goes
   through `normalizeArch` (each field coerced to its type and range, select values whitelisted, names
   bounded plain text); a pasted spec is validated strictly by `importSpec` (bad value = rejected with the
@@ -187,7 +190,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   categorical palette is validated for light and dark (dataviz validator). Bar segments are focusable and
   show the same tooltip on keyboard focus as on hover.
 - R20. Footer, small and muted: Grzegorz Anioł, appga.pl, huggingface.co/gangel, consonata.com, ffleet.app.
-- R21. Language switch EN | PL in the header; English is the default and the choice survives a reload (R3).
+- R21. Language switch EN | PL in the header; English is the default; the choice survives a reload and
+  goes into the link as `?lang=` (R3).
   Polish translates UI text only, never symbols (`n_kv`, `d_h`), formulas, numbers or their format, model
   names, formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles, or established
   technical names (FlashAttention, AdamW, RMSNorm, safetensors); its grammar, spelling and diacritics are

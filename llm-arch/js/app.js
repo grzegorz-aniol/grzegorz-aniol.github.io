@@ -5,7 +5,7 @@ import { fmtNum } from './expr.js';
 import { archDiagram, stackedBars, PARAM_SLOTS } from './viz.js';
 import { OWNERS, fetchOwnerModels, selectModels, naturalCompare } from './hub.js';
 import { fetchGGUFModel, archFromGGUF, pickGGUF } from './gguf.js';
-import { t, msg, errText, setLang, getLang, LocError, missing } from './i18n.js';
+import { t, msg, errText, setLang, getLang, LANGS, LocError, missing } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -777,9 +777,21 @@ function translateStatic() {
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === getLang())));
 }
 
+// The language in the address (?lang=pl), so a saved or shared link opens in that language.
+function urlLang() {
+  const l = new URLSearchParams(location.search).get('lang');
+  return LANGS.includes(l) ? l : null;
+}
+
 function switchLang(l) {
   setLang(l);
   try { localStorage.setItem('llm-arch:lang', getLang()); } catch { /* storage may be off on file:// */ }
+  // replaceState: no reload and no extra history entry per click.
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', getLang());
+    history.replaceState(history.state, '', url);
+  } catch { /* some embeddings forbid it; the switch still works */ }
   translateStatic();
   renderCard(0);
   renderCard(1);
@@ -792,7 +804,8 @@ async function main() {
   window.__llmArchMissingPL = () => [...missing]; // checked by the browser tests
   let saved = null;
   try { saved = localStorage.getItem('llm-arch:lang'); } catch { /* storage may be off */ }
-  setLang(saved ?? 'en');
+  // A language in the link wins over the one remembered in this browser.
+  setLang(urlLang() ?? saved ?? 'en');
   translateStatic();
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => switchLang(b.dataset.lang)));
   // The bundle embeds the presets, so the page also works when opened as a file.
