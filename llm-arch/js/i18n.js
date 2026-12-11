@@ -26,6 +26,7 @@ export const tMaybe = (s) => (lang === 'pl' && s != null && s in PL ? PL[s] : s)
 // A message kept in state (warnings, errors, notes): translated each time it is shown, so switching
 // the language also switches messages of models loaded before. JSON and `.en` give the English text.
 export function msg(en, params) {
+  params = params && { ...params }; // a snapshot: the caller may change its object afterwards
   return { en: fill(en, params), toString: () => t(en, params), toJSON() { return this.en; } };
 }
 

@@ -378,3 +378,18 @@ test('Polish interface: no missing keys, formulas untouched, messages follow the
     setLang('en');
   }
 });
+
+// Verifier round 1: MoE layer count without a loop over untrusted L; limit notes keep the typed values.
+test('MoE layer count is arithmetic, and limit notes show the typed values', () => {
+  const cfg = (over) => ({ model_type: 'qwen3_moe', hidden_size: 8, num_hidden_layers: 48, num_attention_heads: 2, vocab_size: 10, intermediate_size: 16, num_experts: 8, num_experts_per_tok: 2, moe_intermediate_size: 4, ...over });
+  assert.equal(fromHFConfig(cfg({})).arch.L_moe, 48);
+  // step 2: layers 1, 3, ..., 47 sparse (24); 1 and 5 forced dense; 0 and 99 are not sparse layers anyway.
+  assert.equal(fromHFConfig(cfg({ decoder_sparse_step: 2, mlp_only_layers: [0, 1, 5, 5, 99] })).arch.L_moe, 22);
+  const t0 = Date.now();
+  fromHFConfig(cfg({ num_hidden_layers: 1e12 }));
+  assert.ok(Date.now() - t0 < 200, 'huge L must not loop');
+  const notes = (over) => effectiveArch(normalizeArch({ ...preset('Qwen3 30B-A3B'), ...over })).notes.map(String);
+  assert.deepEqual(notes({ k: 200 }), ['k = 200 is more than E = 128: k = E is used.']);
+  assert.deepEqual(notes({ W: 0, L_swa: 22 }), ['W = 0: no sliding window, so L_swa = 22 is ignored.']);
+  assert.deepEqual(notes({ n_kv: 40 }), ['n_kv = 40 is more than n_q = 32: n_kv = n_q is used.']);
+});

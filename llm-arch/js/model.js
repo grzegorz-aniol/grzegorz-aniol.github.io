@@ -246,9 +246,11 @@ export function fromHFConfig(raw, name) {
       L_moe = L;
     } else {
       ff_e = pick('moe_intermediate_size') ?? ff;
-      const step = c.decoder_sparse_step ?? 1;
-      const dense = new Set(c.mlp_only_layers ?? []);
-      for (let i = 0; i < L; i++) if (!dense.has(i) && (i + 1) % step === 0) L_moe++;
+      // Counted with arithmetic, not a loop over L: L comes from untrusted input and is not bounded yet.
+      const step = Number.isInteger(c.decoder_sparse_step) && c.decoder_sparse_step >= 1 ? c.decoder_sparse_step : 1;
+      const sparse = (i) => Number.isInteger(i) && i >= 0 && i < L && (i + 1) % step === 0;
+      const dense = new Set(Array.isArray(c.mlp_only_layers) ? c.mlp_only_layers.filter(sparse) : []);
+      L_moe = Number.isFinite(L) && L > 0 ? Math.floor(L / step) - dense.size : 0;
     }
     if (c.shared_expert_intermediate_size) {
       S = 1;
