@@ -7,7 +7,7 @@ import { compute, DEFAULT_SCENARIO } from '../js/engine.js';
 
 // [display name, Hub repo]. Gated originals are read from public mirrors.
 const MODELS = [
-  ['GPT-2 (124M)', 'openai-community/gpt2'],
+  ['GPT-2 124M', 'openai-community/gpt2'],
   ['Llama 3.2 1B', 'unsloth/Llama-3.2-1B'],
   ['Llama 3.1 8B', 'unsloth/Meta-Llama-3.1-8B'],
   ['Mistral 7B v0.1', 'mistralai/Mistral-7B-v0.1'],
@@ -18,7 +18,7 @@ const MODELS = [
   ['Qwen3 30B-A3B', 'Qwen/Qwen3-30B-A3B'],
   ['Gemma 2 9B', 'unsloth/gemma-2-9b'],
   ['Gemma 3 1B', 'unsloth/gemma-3-1b-it'],
-  ['Phi-4 (14B)', 'microsoft/phi-4'],
+  ['Phi-4 14B', 'microsoft/phi-4'],
   ['OLMo 2 7B', 'allenai/OLMo-2-1124-7B'],
   ['SmolLM3 3B', 'HuggingFaceTB/SmolLM3-3B'],
 ];

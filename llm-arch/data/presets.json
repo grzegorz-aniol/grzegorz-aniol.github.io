@@ -1,9 +1,9 @@
 [
  {
-  "name": "GPT-2 (124M)",
+  "name": "GPT-2 124M",
   "repo": "openai-community/gpt2",
   "arch": {
-   "name": "GPT-2 (124M)",
+   "name": "GPT-2 124M",
    "V": 50257,
    "d": 768,
    "L": 12,
@@ -385,10 +385,10 @@
   "warnings": []
  },
  {
-  "name": "Phi-4 (14B)",
+  "name": "Phi-4 14B",
   "repo": "microsoft/phi-4",
   "arch": {
-   "name": "Phi-4 (14B)",
+   "name": "Phi-4 14B",
    "V": 100352,
    "d": 5120,
    "L": 40,

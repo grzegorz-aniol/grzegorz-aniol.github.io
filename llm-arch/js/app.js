@@ -58,7 +58,7 @@ function fromPreset(p) {
   const arch = normalizeArch(p.arch);
   // The note is derived again, so it follows the interface language.
   const note = p.hf_params ? explainHFCount(arch, p.hf_params, compute(arch, DEFAULT_SCENARIO).totals.params).note : null;
-  return makeModel(arch, 'preset', { repo: p.repo, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: p.warnings ?? [] });
+  return makeModel(arch, 'preset', { repo: p.repo, owner: p.repo ? ownerOf(p.repo) : null, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: p.warnings ?? [] });
 }
 
 // Names the page itself gives to a model are translated; real model names never are.
@@ -106,8 +106,10 @@ function renderCard(i) {
     return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}"${moe} title="${esc(f.help ? t(f.help) : '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
-  const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(a.name, b.name))
-    .map(([p, j]) => `<option value="${j}" ${isPreset(p) ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  // Listed as "owner / name size", so the list groups by owner and shows which repo a preset reads.
+  const presetLabel = (p) => (p.repo ? `${ownerOf(p.repo)} / ${p.name}` : p.name);
+  const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(presetLabel(a), presetLabel(b)))
+    .map(([p, j]) => `<option value="${j}" ${isPreset(p) ? 'selected' : ''}>${esc(presetLabel(p))}</option>`).join('');
   const custom = !m.empty && m.kind === 'custom';
   // The placeholder is not selectable, so picking "Custom" or any preset always fires a change.
   const presetHead = `<option value="" disabled hidden ${!custom && !presets.some(isPreset) ? 'selected' : ''}>${esc(t('choose a preset…'))}</option><option value="custom" ${custom ? 'selected' : ''}>${esc(t('Custom (default values)'))}</option>`;
@@ -155,12 +157,11 @@ function renderCard(i) {
     el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.models[i].arch[f.key] !== state.models[i].orig?.[f.key]) { e.preventDefault(); restoreFields(i, [f.key]); } });
   });
   root.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => restoreFields(i, [b.dataset.reset])));
-  const owner0 = m.owner; // switching presets keeps the chosen owner list
+  const owner0 = m.owner; // "Custom" keeps the chosen owner list; a preset shows its own repo
   $('[data-act=preset]', root).addEventListener('change', (e) => {
     newLoad(i);
-    if (e.target.value === 'custom') state.models[i] = makeModel(normalizeArch({ ...DEFAULT_ARCH }), 'custom');
+    if (e.target.value === 'custom') state.models[i] = { ...makeModel(normalizeArch({ ...DEFAULT_ARCH }), 'custom'), owner: owner0 };
     else state.models[i] = fromPreset(presets[Number(e.target.value)]);
-    state.models[i].owner = owner0;
     renderCard(i);
     update();
   });
@@ -352,7 +353,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
   } catch (err) {
     if (my !== listSeq[i]) return;
     list.innerHTML = `<option value="">${esc(t('could not load the list'))}</option>`;
-    status.innerHTML = `<div class="err">${esc(errText(err))}</div>`;
+    if (!quiet) status.innerHTML = `<div class="err">${esc(errText(err))}</div>`;
   }
 }
 
