@@ -593,10 +593,15 @@ function evaluate(src, vars) {
 // Group digits with a narrow no-break space: 151936 -> "151 936".
 function fmtNum(v) {
   if (!Number.isFinite(v)) return String(v);
-  if (Number.isInteger(v)) {
-    return (v < 0 ? '-' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  // Beyond 1e21 JavaScript prints exponents anyway: keep it readable and explicit.
+  if (Math.abs(v) >= 1e21) return v.toExponential(4).replace('e+', ' × 10^');
+  const group = (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+  if (Number.isInteger(v)) return (v < 0 ? '-' : '') + group(String(Math.abs(v)));
+  // Large non-integers keep one decimal, so a substituted value is not silently rounded.
+  if (Math.abs(v) >= 1e4) {
+    const [int, frac] = Math.abs(v).toFixed(1).split('.');
+    return (v < 0 ? '-' : '') + group(int) + (frac === '0' ? '' : `.${frac}`);
   }
-  if (Math.abs(v) >= 1e4) return fmtNum(Math.round(v));
   return String(Number(v.toPrecision(6)));
 }
 
@@ -732,6 +737,22 @@ function effectiveArch(a) {
   return { arch: e, notes };
 }
 
+// Families the calculator cannot express, by Hugging Face model_type. One list for the model picker
+// (hub.js, which also matches repo tags) and the loader: MLA, hybrid linear-attention or state-space
+// layers, convolutions, per-layer embeddings.
+const UNSUPPORTED_TYPES = /^(deepseek_v[2-9]\w*|kimi\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+// Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
+function unsupportedListing(mt, name) {
+  if (mt === 'granitemoehybrid') return /-h-/i.test(name);
+  return Boolean(mt) && UNSUPPORTED_TYPES.test(mt);
+}
+
+function unsupportedReason(mt) {
+  if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
+  if (/^(deepseek|kimi|longcat)/.test(mt)) return `${mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.`;
+  return `${mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.`;
+}
+
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
@@ -740,7 +761,7 @@ const UNTIED_BY_DEFAULT = new Set([
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
-  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite',
+  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
 ]);
 
 // Convert a Hugging Face config.json into the calculator's architecture.
@@ -753,11 +774,11 @@ function fromHFConfig(raw, name) {
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
   if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
-  if (Array.isArray(c.layer_types) && c.layer_types.some((t) => t !== 'full_attention' && t !== 'sliding_attention')) {
+  const why = unsupportedReason(mt);
+  if (why) throw new Error(why);
+  const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention'];
+  if (Array.isArray(c.layer_types) && c.layer_types.some((t) => !ATTN_LAYERS.includes(t))) {
     throw new Error(`${mt}: hybrid layers (${[...new Set(c.layer_types)].join(', ')}) are not supported.`);
-  }
-  if (/mamba|jamba|rwkv|xlstm|falcon_h1|qwen3_next|lfm/.test(mt)) {
-    throw new Error(`${mt}: not a pure Transformer, not supported.`);
   }
 
   const pick = (...keys) => { for (const k of keys) if (c[k] != null) return c[k]; return undefined; };
@@ -767,14 +788,22 @@ function fromHFConfig(raw, name) {
   const V = pick('vocab_size');
   if (!d || !L || !n_q || !V) throw new Error('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
-  const n_kv = pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
+  // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
+  const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
-  const P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
+  let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
+  // OPT's learned position table has two extra rows (an offset of 2).
+  if (mt === 'opt') {
+    P += 2;
+    warnings.push(`OPT: the learned position table has max_position_embeddings + 2 rows, so P = ${P}.`);
+    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.');
+  }
 
-  let tie = c.tie_word_embeddings;
+  // A multimodal config may set tie_word_embeddings at the top level only.
+  let tie = c.tie_word_embeddings ?? raw.tie_word_embeddings;
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
-    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$/.test(mt)) {
+    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$/.test(mt)) {
       warnings.push(`tie_word_embeddings not set: assumed ${tie} (Transformers default).`);
     }
   }
@@ -784,15 +813,18 @@ function fromHFConfig(raw, name) {
   else if (!GATED_MLP.has(mt)) warnings.push(`Unknown family "${mt}": assumed gated MLP (3 matrices). Check the MLP type.`);
 
   const isGpt2 = mt === 'gpt2' || mt === 'gpt_bigcode';
+  const isOpt = mt === 'opt';
   const isNeox = mt === 'gpt_neox';
-  let ff = pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
+  // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
+  const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
+  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
 
   // Biases.
   let qkv_bias = Boolean(c.attention_bias);
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
-  if (isGpt2 || isNeox) { qkv_bias = true; o_bias = true; mlp_bias = true; }
+  if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
   // Norms.
   const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
@@ -801,7 +833,7 @@ function fromHFConfig(raw, name) {
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text') qk_norm = 'per_head';
   if (mt === 'olmo2') qk_norm = 'full';
 
-  const pos = isGpt2 ? 'learned' : 'rope';
+  const pos = isGpt2 || isOpt ? 'learned' : 'rope';
 
   // Sliding-window attention.
   let W = 0;
@@ -812,6 +844,9 @@ function fromHFConfig(raw, name) {
       L_swa = c.layer_types.filter((t) => t === 'sliding_attention').length;
     } else if (c.sliding_window_pattern) {
       L_swa = L - Math.floor(L / c.sliding_window_pattern);
+    } else if (/^qwen2/.test(mt) && c.max_window_layers != null) {
+      // Qwen2: layers from max_window_layers on use the window, and only with use_sliding_window.
+      L_swa = c.use_sliding_window ? Math.max(0, L - c.max_window_layers) : 0;
     } else if (mt === 'gemma2') {
       L_swa = Math.ceil(L / 2);
     } else if (c.use_sliding_window !== false) {
@@ -850,13 +885,16 @@ function fromHFConfig(raw, name) {
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa,
     mlp, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, norm, N_norm, pos, tie,
   });
-  return { arch, warnings };
+  return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
 
 // Explain a known gap between our count and the Hub's safetensors count.
 // Returns { note, unexplained }: `unexplained` is the difference left over, 0 if none.
-function explainHFCount(arch, hf, ours) {
+function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   if (hf == null || hf === ours) return { note: null, unexplained: 0 };
+  if (multimodal && hf > ours) {
+    return { note: `the Hub count covers the whole multimodal model: P_hf − P_total = ${hf - ours} parameters sit outside the text model (vision encoder, projector)`, unexplained: 0 };
+  }
   if (arch.tie && hf - ours === arch.V * arch.d) {
     return { note: 'safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d', unexplained: 0 };
   }
@@ -866,7 +904,7 @@ function explainHFCount(arch, hf, ours) {
   return { note: null, unexplained: hf - ours };
 }
 
-return { FIELDS, DEFAULT_ARCH, SELECT_VALUES, MAX_INT, cleanText, normalizeArch, effectiveArch, fromHFConfig, explainHFCount };
+return { FIELDS, DEFAULT_ARCH, SELECT_VALUES, MAX_INT, cleanText, normalizeArch, effectiveArch, UNSUPPORTED_TYPES, unsupportedListing, unsupportedReason, fromHFConfig, explainHFCount };
 })();
 __m.spec = (() => {
 // One model as portable JSON ("spec"): copy it from a card, paste it into a card.
@@ -1341,11 +1379,13 @@ function archDiagram(a) {
     }
   }
   y += GAP;
-  if (a.N_norm >= 4) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
+  // Norm placement: 1 = pre-attention; 2 adds pre-MLP; 3 adds post-attention; 4 adds post-MLP.
+  if (a.N_norm >= 3) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
   if (a.N_norm >= 2) { normBox(bx, inner, `${normName} (pre-MLP)`); y += GAP; }
 
   const mlpName = a.mlp === 'gated' ? 'Gated MLP (SwiGLU / GeGLU)' : 'MLP';
-  if (a.E > 0) {
+  // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
+  if (a.E > 0 && a.L_moe > 0) {
     const mLines = [`E = ${a.E} experts, k = ${a.k} active per token`, `each expert: d → ff_e → d = ${n(a.d)} → ${n(a.ff_e)} → ${n(a.d)}`];
     if (a.S) mLines.push(`+ ${a.S} shared expert${a.S > 1 ? 's' : ''} (ff_s = ${n(a.ff_s)})`);
     if (a.L_moe < a.L) mLines.push(`MoE in ${a.L_moe} of ${a.L} layers, dense MLP in the rest`);
@@ -1404,6 +1444,8 @@ return { PARAM_SLOTS, archDiagram, stackedBars };
 __m.hub = (() => {
 // Hugging Face Hub: list an owner's models and keep only full-precision language models.
 
+const { UNSUPPORTED_TYPES, unsupportedListing } = __m.model;
+
 // Natural order: numbers inside names compare as numbers (Qwen3-4B < Qwen3-14B), case ignored.
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const naturalCompare = (a, b) => collator.compare(a, b);
@@ -1414,10 +1456,18 @@ const OWNERS = ['Qwen', 'unsloth', 'speakleash', 'SlayerLab', 'LiquidAI'].sort(n
 const QUANTIZED = /gguf|gptq|awq|exl2|mlx|bnb|[-_.](2|3|4|5|6|8)bit|int4|int8|w4a16|w8a8|fp8|nvfp4|mxfp4|nf4|onnx|openvino/i;
 const LM_PIPELINES = new Set(['text-generation', 'image-text-to-text', 'text2text-generation']);
 const NOT_A_MODEL = new Set(['tokenizer', 'peft', 'lora', 'adapter', 'dataset']);
-// Families the calculator cannot express (tags or repo names).
-const UNSUPPORTED = /lfm|mamba|jamba|rwkv|xlstm|bdh|linear-attention|deepseek[-_]?v3|deepseek[-_]?r1|kimi/i;
-// Not text LLMs even when tagged text-generation: speech, embeddings, vision-language, omni.
-const NOT_LLM = /tts|asr|speech|audio|embed|rerank|[-_]vl([-_]|$)|omni|ocr|image|vision/i;
+// Repo names of families the loader rejects, for repos whose listing carries no model_type.
+const UNSUPPORTED_NAME = /lfm|mamba|rwkv|xlstm|linear-attention/i;
+// Not standalone text LLMs even when tagged text-generation: speech, embeddings, vision-language,
+// omni, and draft models for speculative decoding.
+const NOT_LLM = /tts|asr|speech|audio|embed|rerank|[-_]vl([-_]|$)|omni|ocr|image|vision|dflash|[-_]draft|eagle/i;
+
+// The loader's own deny-list decides, by model_type from the listing or from the repo tags.
+function isUnsupported(m, name, tags) {
+  const mt = m.config?.model_type ?? tags.find((t) => t === 'granitemoehybrid' || UNSUPPORTED_TYPES.test(t));
+  if (mt) return unsupportedListing(mt, name);
+  return UNSUPPORTED_NAME.test(name);
+}
 
 // raw: entries of GET /api/models?author=... with pipeline_tag, tags, safetensors, gated expanded.
 function filterOwnerModels(raw) {
@@ -1437,7 +1487,7 @@ function filterOwnerModels(raw) {
       downloads: m.downloads ?? 0,
       params: m.safetensors?.total ?? null,
       gated: Boolean(m.gated),
-      unsupported: UNSUPPORTED.test(name) || tags.some((t) => UNSUPPORTED.test(t)),
+      unsupported: isUnsupported(m, name, tags),
     });
   }
   return out;
@@ -1445,11 +1495,12 @@ function filterOwnerModels(raw) {
 
 async function fetchOwnerModels(owner) {
   const q = new URLSearchParams({ author: owner, limit: '1000', sort: 'downloads', direction: '-1' });
-  for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads']) q.append('expand[]', f);
+  for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads', 'config']) q.append('expand[]', f);
   const res = await fetch(`https://huggingface.co/api/models?${q}`);
   if (!res.ok) throw new Error(`Hugging Face: HTTP ${res.status}`);
   const raw = await res.json();
-  return { total: raw.length, models: filterOwnerModels(raw) };
+  // The API returns at most `limit` repos: say so instead of presenting it as the total.
+  return { total: raw.length, capped: raw.length >= 1000, models: filterOwnerModels(raw) };
 }
 
 // What the model list shows: optionally text LLMs only, then the `top` most downloaded (0 = all),
@@ -1461,14 +1512,7 @@ function selectModels(models, { llmOnly = true, top = 30 } = {}) {
   return { matching: pool.length, shown };
 }
 
-// 1234567 -> "1.2M"
-function fmtDownloads(n) {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
-  return String(n);
-}
-
-return { naturalCompare, OWNERS, filterOwnerModels, fetchOwnerModels, selectModels, fmtDownloads };
+return { naturalCompare, OWNERS, filterOwnerModels, fetchOwnerModels, selectModels };
 })();
 __m.gguf = (() => {
 // Read the architecture of a model from the header of a GGUF file (llama.cpp format),
@@ -1640,19 +1684,50 @@ function archFromGGUF({ kv, tensors }, name) {
   return { arch, warnings, params, extra, extraParams };
 }
 
-// Download just enough of a GGUF file to parse its header: 2 MiB, doubling up to 64 MiB.
-async function fetchGGUFHeader(url) {
+// Download just enough of a GGUF file to parse its header: 2 MiB, then doubling up to 64 MiB, each
+// request fetching only the bytes not yet read. Only a 206 (partial) answer is accepted: a server that
+// ignores Range would send the whole weight file, so that request is cancelled at once.
+async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
+  let buf = new Uint8Array(0);
   for (let size = 2 ** 21; size <= 2 ** 26; size *= 2) {
-    const res = await fetch(url, { headers: { Range: `bytes=0-${size - 1}` } });
-    if (!res.ok) throw new Error(`GGUF download: HTTP ${res.status}`);
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const ctrl = new AbortController();
+    const res = await fetchFn(url, { headers: { Range: `bytes=${buf.length}-${size - 1}` }, signal: ctrl.signal });
+    if (res.status === 416) throw new Error('GGUF header is truncated: the file ends before the tensor list does.');
+    if (res.status !== 206) {
+      ctrl.abort();
+      throw new Error(res.ok ? 'The server ignored the byte-range request; the calculator never downloads whole weight files.' : `GGUF download: HTTP ${res.status}`);
+    }
+    const part = new Uint8Array(await res.arrayBuffer());
+    const next = new Uint8Array(buf.length + part.length);
+    next.set(buf);
+    next.set(part, buf.length);
+    buf = next;
     try {
       return { ...parseGGUF(buf), fetched: buf.byteLength };
     } catch (err) {
+      // A short read means the file ended: the header really is broken.
       if (!(err instanceof NeedMoreBytes) || buf.byteLength < size) throw err;
     }
   }
   throw new Error('GGUF header is larger than 64 MiB.');
+}
+
+// A model split into shards (name-00001-of-00003.gguf) lists its tensors across all of them:
+// read every shard's header and merge the tensor lists. urlOf(file) gives a shard's URL.
+async function fetchGGUFModel(file, urlOf, opts) {
+  const first = await fetchGGUFHeader(urlOf(file), opts);
+  const n = Number(first.kv['split.count'] ?? 1);
+  const out = { ...first, shards: 1 };
+  if (n <= 1) return out;
+  const m = file.match(/-(\d{5})-of-(\d{5})\.gguf$/);
+  if (!m || n > 256) return { ...out, splitWarning: `This GGUF is split into ${n} shards, but the shard names are not standard: only the first shard's tensors are counted.` };
+  for (let k = 2; k <= n; k++) {
+    const h = await fetchGGUFHeader(urlOf(file.replace(m[0], `-${String(k).padStart(5, '0')}-of-${m[2]}.gguf`)), opts);
+    out.tensors = out.tensors.concat(h.tensors);
+    out.fetched += h.fetched;
+  }
+  out.shards = n;
+  return out;
 }
 
 // Prefer an unquantized file, and the first shard of a split model.
@@ -1664,7 +1739,7 @@ function pickGGUF(files) {
   return pool.find((f) => /bf16/i.test(f)) ?? pool.find((f) => /f16/i.test(f)) ?? pool.find((f) => /f32/i.test(f)) ?? pool[0];
 }
 
-return { NeedMoreBytes, parseGGUF, archFromGGUF, fetchGGUFHeader, pickGGUF };
+return { NeedMoreBytes, parseGGUF, archFromGGUF, fetchGGUFHeader, fetchGGUFModel, pickGGUF };
 })();
 __m.app = (() => {
 const { FIELDS, DEFAULT_ARCH, normalizeArch, fromHFConfig, explainHFCount } = __m.model;
@@ -1673,7 +1748,7 @@ const { compute, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } = __m.engin
 const { fmtNum } = __m.expr;
 const { archDiagram, stackedBars, PARAM_SLOTS } = __m.viz;
 const { OWNERS, fetchOwnerModels, selectModels, naturalCompare } = __m.hub;
-const { fetchGGUFHeader, archFromGGUF, pickGGUF } = __m.gguf;
+const { fetchGGUFModel, archFromGGUF, pickGGUF } = __m.gguf;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1980,7 +2055,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
       ownerLists.set(owner, fetched);
       if (my !== listSeq[i]) return;
     }
-    const { total, models } = ownerLists.get(owner);
+    const { total, capped, models } = ownerLists.get(owner);
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
     const current = state.models[i].repo;
@@ -1992,7 +2067,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     list.disabled = false;
     const unsupported = shown.filter((x) => x.unsupported).length;
     const kind = state.hub.llmOnly ? 'full-precision text LLMs' : 'full-precision models';
-    if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
+    if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total}${capped ? '+' : ''} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (MLA, hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
   } catch (err) {
     if (my !== listSeq[i]) return;
     list.innerHTML = '<option value="">could not load the list</option>';
@@ -2031,7 +2106,7 @@ async function loadRepo(i, input) {
     if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.`);
     if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
     if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
-    const { arch, warnings } = fromHFConfig(await res.json(), repo.split('/')[1]);
+    const { arch, warnings, multimodal } = fromHFConfig(await res.json(), repo.split('/')[1]);
     if (!alive()) return;
     let hf = null;
     try {
@@ -2040,7 +2115,7 @@ async function loadRepo(i, input) {
     } catch { /* the count is optional */ }
     if (!alive()) return;
     const ours = compute(arch, state.sc).totals.params;
-    const { note, unexplained } = explainHFCount(arch, hf, ours);
+    const { note, unexplained } = explainHFCount(arch, hf, ours, { multimodal });
     if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
     state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner });
     renderCard(i);
@@ -2067,11 +2142,13 @@ async function loadGGUF(i, repo, alive) {
     throw new Error(`This repo has no config.json and no .gguf file${base ? `. Its base model is ${base}: try loading that.` : '.'}`);
   }
   status.innerHTML = `<div class="muted"><span class="spin"></span>No config.json: reading the header of ${esc(file)}…</div>`;
-  const url = `https://huggingface.co/${repo}/resolve/main/${file.split('/').map(encodeURIComponent).join('/')}`;
-  const header = await fetchGGUFHeader(url);
+  const urlOf = (f) => `https://huggingface.co/${repo}/resolve/main/${f.split('/').map(encodeURIComponent).join('/')}`;
+  const header = await fetchGGUFModel(file, urlOf);
   if (!alive()) return;
   const { arch, warnings, params, extra, extraParams } = archFromGGUF(header, repo.split('/')[1].replace(/-GGUF$/i, ''));
-  const notes = [`No config.json in this repo: the architecture was read from the header of ${file} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
+  const where = header.shards > 1 ? `the headers of all ${header.shards} shards of ${file}` : `the header of ${file}`;
+  const notes = [`No config.json in this repo: the architecture was read from ${where} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
+  if (header.splitWarning) warnings.push(header.splitWarning);
   const ours = compute(arch, state.sc).totals.params;
   let note = 'sum of all tensor sizes in the header';
   if (extra.length) note += `; includes ${fmtNum(extraParams)} values in tensors the calculator does not model: ${extra.join(', ')}`;

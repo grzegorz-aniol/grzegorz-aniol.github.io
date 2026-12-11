@@ -1,5 +1,7 @@
 // Hugging Face Hub: list an owner's models and keep only full-precision language models.
 
+import { UNSUPPORTED_TYPES, unsupportedListing } from './model.js';
+
 // Natural order: numbers inside names compare as numbers (Qwen3-4B < Qwen3-14B), case ignored.
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 export const naturalCompare = (a, b) => collator.compare(a, b);
@@ -10,10 +12,18 @@ export const OWNERS = ['Qwen', 'unsloth', 'speakleash', 'SlayerLab', 'LiquidAI']
 const QUANTIZED = /gguf|gptq|awq|exl2|mlx|bnb|[-_.](2|3|4|5|6|8)bit|int4|int8|w4a16|w8a8|fp8|nvfp4|mxfp4|nf4|onnx|openvino/i;
 const LM_PIPELINES = new Set(['text-generation', 'image-text-to-text', 'text2text-generation']);
 const NOT_A_MODEL = new Set(['tokenizer', 'peft', 'lora', 'adapter', 'dataset']);
-// Families the calculator cannot express (tags or repo names).
-const UNSUPPORTED = /lfm|mamba|jamba|rwkv|xlstm|bdh|linear-attention|deepseek[-_]?v3|deepseek[-_]?r1|kimi/i;
-// Not text LLMs even when tagged text-generation: speech, embeddings, vision-language, omni.
-const NOT_LLM = /tts|asr|speech|audio|embed|rerank|[-_]vl([-_]|$)|omni|ocr|image|vision/i;
+// Repo names of families the loader rejects, for repos whose listing carries no model_type.
+const UNSUPPORTED_NAME = /lfm|mamba|rwkv|xlstm|linear-attention/i;
+// Not standalone text LLMs even when tagged text-generation: speech, embeddings, vision-language,
+// omni, and draft models for speculative decoding.
+const NOT_LLM = /tts|asr|speech|audio|embed|rerank|[-_]vl([-_]|$)|omni|ocr|image|vision|dflash|[-_]draft|eagle/i;
+
+// The loader's own deny-list decides, by model_type from the listing or from the repo tags.
+function isUnsupported(m, name, tags) {
+  const mt = m.config?.model_type ?? tags.find((t) => t === 'granitemoehybrid' || UNSUPPORTED_TYPES.test(t));
+  if (mt) return unsupportedListing(mt, name);
+  return UNSUPPORTED_NAME.test(name);
+}
 
 // raw: entries of GET /api/models?author=... with pipeline_tag, tags, safetensors, gated expanded.
 export function filterOwnerModels(raw) {
@@ -33,7 +43,7 @@ export function filterOwnerModels(raw) {
       downloads: m.downloads ?? 0,
       params: m.safetensors?.total ?? null,
       gated: Boolean(m.gated),
-      unsupported: UNSUPPORTED.test(name) || tags.some((t) => UNSUPPORTED.test(t)),
+      unsupported: isUnsupported(m, name, tags),
     });
   }
   return out;
@@ -41,11 +51,12 @@ export function filterOwnerModels(raw) {
 
 export async function fetchOwnerModels(owner) {
   const q = new URLSearchParams({ author: owner, limit: '1000', sort: 'downloads', direction: '-1' });
-  for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads']) q.append('expand[]', f);
+  for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads', 'config']) q.append('expand[]', f);
   const res = await fetch(`https://huggingface.co/api/models?${q}`);
   if (!res.ok) throw new Error(`Hugging Face: HTTP ${res.status}`);
   const raw = await res.json();
-  return { total: raw.length, models: filterOwnerModels(raw) };
+  // The API returns at most `limit` repos: say so instead of presenting it as the total.
+  return { total: raw.length, capped: raw.length >= 1000, models: filterOwnerModels(raw) };
 }
 
 // What the model list shows: optionally text LLMs only, then the `top` most downloaded (0 = all),
@@ -55,11 +66,4 @@ export function selectModels(models, { llmOnly = true, top = 30 } = {}) {
   const popular = [...pool].sort((a, b) => b.downloads - a.downloads);
   const shown = (top ? popular.slice(0, top) : popular).sort((a, b) => naturalCompare(a.name, b.name));
   return { matching: pool.length, shown };
-}
-
-// 1234567 -> "1.2M"
-export function fmtDownloads(n) {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
-  return String(n);
 }

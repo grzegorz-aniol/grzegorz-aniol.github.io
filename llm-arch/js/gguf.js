@@ -167,19 +167,50 @@ export function archFromGGUF({ kv, tensors }, name) {
   return { arch, warnings, params, extra, extraParams };
 }
 
-// Download just enough of a GGUF file to parse its header: 2 MiB, doubling up to 64 MiB.
-export async function fetchGGUFHeader(url) {
+// Download just enough of a GGUF file to parse its header: 2 MiB, then doubling up to 64 MiB, each
+// request fetching only the bytes not yet read. Only a 206 (partial) answer is accepted: a server that
+// ignores Range would send the whole weight file, so that request is cancelled at once.
+export async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
+  let buf = new Uint8Array(0);
   for (let size = 2 ** 21; size <= 2 ** 26; size *= 2) {
-    const res = await fetch(url, { headers: { Range: `bytes=0-${size - 1}` } });
-    if (!res.ok) throw new Error(`GGUF download: HTTP ${res.status}`);
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const ctrl = new AbortController();
+    const res = await fetchFn(url, { headers: { Range: `bytes=${buf.length}-${size - 1}` }, signal: ctrl.signal });
+    if (res.status === 416) throw new Error('GGUF header is truncated: the file ends before the tensor list does.');
+    if (res.status !== 206) {
+      ctrl.abort();
+      throw new Error(res.ok ? 'The server ignored the byte-range request; the calculator never downloads whole weight files.' : `GGUF download: HTTP ${res.status}`);
+    }
+    const part = new Uint8Array(await res.arrayBuffer());
+    const next = new Uint8Array(buf.length + part.length);
+    next.set(buf);
+    next.set(part, buf.length);
+    buf = next;
     try {
       return { ...parseGGUF(buf), fetched: buf.byteLength };
     } catch (err) {
+      // A short read means the file ended: the header really is broken.
       if (!(err instanceof NeedMoreBytes) || buf.byteLength < size) throw err;
     }
   }
   throw new Error('GGUF header is larger than 64 MiB.');
+}
+
+// A model split into shards (name-00001-of-00003.gguf) lists its tensors across all of them:
+// read every shard's header and merge the tensor lists. urlOf(file) gives a shard's URL.
+export async function fetchGGUFModel(file, urlOf, opts) {
+  const first = await fetchGGUFHeader(urlOf(file), opts);
+  const n = Number(first.kv['split.count'] ?? 1);
+  const out = { ...first, shards: 1 };
+  if (n <= 1) return out;
+  const m = file.match(/-(\d{5})-of-(\d{5})\.gguf$/);
+  if (!m || n > 256) return { ...out, splitWarning: `This GGUF is split into ${n} shards, but the shard names are not standard: only the first shard's tensors are counted.` };
+  for (let k = 2; k <= n; k++) {
+    const h = await fetchGGUFHeader(urlOf(file.replace(m[0], `-${String(k).padStart(5, '0')}-of-${m[2]}.gguf`)), opts);
+    out.tensors = out.tensors.concat(h.tensors);
+    out.fetched += h.fetched;
+  }
+  out.shards = n;
+  return out;
 }
 
 // Prefer an unquantized file, and the first shard of a split model.

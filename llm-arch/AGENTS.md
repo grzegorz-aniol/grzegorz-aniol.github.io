@@ -40,8 +40,14 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R7. Supported: MHA/GQA/MQA, explicit head dim, Q/K/V and output biases, QK-norm (per head or full),
   gated (3 matrices) or standard (2) MLP, MoE (routed experts, top-k, shared experts, router, mixed
   dense/MoE layers), RMSNorm or LayerNorm, 2 or 4 norms per layer, RoPE or learned positions,
-  tied embedding, sliding-window layers. Rejected with a reason: MLA (DeepSeek), linear-attention
-  or hybrid layers, state-space and convolution models (e.g. Liquid LFM).
+  tied embedding, sliding-window layers. Family details handled: OPT (learned positions with P + 2
+  rows, biases), GPT-BigCode (multi-query), Qwen2 window (`max_window_layers`), Gemma 2/3 (4 norms,
+  QK-norm, window pattern), Granite 4.0 pure-attention (dense MLP in `shared_intermediate_size`),
+  multimodal configs (text model only, top-level `tie_word_embeddings`, the Hub gap explained as the
+  vision part). Rejected with a reason, by one deny-list (`UNSUPPORTED_TYPES` / `unsupportedListing` in
+  `model.js`, used by the loader and the model list): MLA (DeepSeek V2+, Kimi), linear-attention or
+  hybrid layers (Qwen3-Next, Qwen3.5, Granite 4.0 -h-, Nemotron-H), state-space and convolution models
+  (Mamba, Liquid LFM), per-layer embeddings (Gemma 3n).
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a
   documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers). Tested.
 - R9. Reference numbers that must not change: Qwen3 8B KV cache 147 456 B/token (BF16), 4.5 GiB at
@@ -49,6 +55,9 @@ This file is the contract: a change that breaks a requirement below is a regress
   ≈3.3B active; full training with AdamW and BF16 autocast = 16 B/param of state; Gemma 3 1B has
   22 of 26 layers with a 512-token window; `gangel/Slayer1B-1.10-Instruct-30.11-GGUF` counts
   1 073 912 832 vs 1 073 912 851 in the GGUF, the gap being 19 `attn_value_residual` scalars.
+- R27. Schematic: E > 0 with L_moe = 0 is drawn as a dense MLP; norm boxes follow N_norm (1 pre-attention,
+  2 + pre-MLP, 3 + post-attention, 4 + post-MLP). Substituted values keep one decimal above 10 000 and
+  print exponents explicitly (× 10^) from 1e21.
 - R10. Memory model: inference = weights + KV cache (sliding-window aware), no activations. Training on
   one GPU, no sharding: 4 precision modes, 5 optimizers, full / LoRA (FP32 adapters, BF16 base) /
   QLoRA (NF4 + 0.127 or 0.5 bit constants), activations after Korthikanti et al. 2022 adapted to GQA,
@@ -58,13 +67,17 @@ This file is the contract: a change that breaks a requirement below is a regress
 ## Loading models
 
 - R11. Sources: presets; Hugging Face owner + model lists; any `org/model` or URL; a pasted spec or `config.json`;
-  for repos without `config.json`, the GGUF header via HTTP range requests (2 MiB doubling to 64 MiB,
-  never the weights), with the tensor-list sum as the reference count and unmodelled tensors named.
+  for repos without `config.json`, the GGUF header via HTTP range requests (2 MiB, doubling to 64 MiB,
+  each request fetching only the missing bytes; any answer but 206 is cancelled, so weights are never
+  downloaded), with the tensor-list sum as the reference count and unmodelled tensors named. A split
+  GGUF (`-00001-of-0000N`) reads every shard's header and counts all tensors.
 - R12. Owner list: LiquidAI, Qwen, SlayerLab, speakleash, unsloth, plus "other owner…" with a text field.
   Real `<select>` dropdowns, not datalists. Model list shows full-precision models only (no GGUF,
   GPTQ, AWQ, MLX, bnb, FP8 and similar copies, no adapters or tokenizers); "Text LLMs only" on by
-  default; top 10 / 30 / 100 / all by 30-day downloads, default 30. Option text is `name size`,
-  plus `· gated` / `· not supported`; no download counts; unsupported models are disabled.
+  default and also hides speculative-decoding drafters (DFlash, draft, EAGLE); top 10 / 30 / 100 / all
+  by 30-day downloads, default 30. Option text is `name size`, plus `· gated` / `· not supported`; no
+  download counts; models the loader would reject (R7) are disabled. The Hub listing stops at 1000
+  repos, shown as "1000+".
 - R13. Preset, owner and model lists are in natural alphanumeric order (Qwen3-4B before Qwen3-14B,
   case ignored); the model list picks the top N by downloads, then sorts by name.
 - R14. A failed load empties the card: "No model loaded", fields blank and disabled, no model selected,
@@ -115,9 +128,8 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R21 (not done). Language switch: English (default) and Polish. Polish translates UI text only, never
   symbols (`n_kv`, `d_h`), formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles,
   or established technical names (FlashAttention, AdamW, RMSNorm, safetensors).
-- R26 (not done). Review fixes: one deny-list shared by the model list and the loader; split GGUF and ignored Range handled;
-  OPT, gpt_bigcode, Qwen2 window, multimodal tie fixed; E>0 with L_moe=0 drawn and warned; narrow layout
-  keeps A and B side by side down to ~760 px; MoE fields collapse when E=0; a loading indicator.
+- R26 (not done). Narrow layout keeps A and B side by side down to ~760 px; MoE fields collapse when E = 0;
+  text rows show their rule (R4); keyboard access to bar tooltips.
 
 ## Verify a change
 

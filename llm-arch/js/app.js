@@ -4,7 +4,7 @@ import { compute, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } from './en
 import { fmtNum } from './expr.js';
 import { archDiagram, stackedBars, PARAM_SLOTS } from './viz.js';
 import { OWNERS, fetchOwnerModels, selectModels, naturalCompare } from './hub.js';
-import { fetchGGUFHeader, archFromGGUF, pickGGUF } from './gguf.js';
+import { fetchGGUFModel, archFromGGUF, pickGGUF } from './gguf.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -311,7 +311,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
       ownerLists.set(owner, fetched);
       if (my !== listSeq[i]) return;
     }
-    const { total, models } = ownerLists.get(owner);
+    const { total, capped, models } = ownerLists.get(owner);
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
     const current = state.models[i].repo;
@@ -323,7 +323,7 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     list.disabled = false;
     const unsupported = shown.filter((x) => x.unsupported).length;
     const kind = state.hub.llmOnly ? 'full-precision text LLMs' : 'full-precision models';
-    if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
+    if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total}${capped ? '+' : ''} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (MLA, hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
   } catch (err) {
     if (my !== listSeq[i]) return;
     list.innerHTML = '<option value="">could not load the list</option>';
@@ -362,7 +362,7 @@ async function loadRepo(i, input) {
     if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.`);
     if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
     if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
-    const { arch, warnings } = fromHFConfig(await res.json(), repo.split('/')[1]);
+    const { arch, warnings, multimodal } = fromHFConfig(await res.json(), repo.split('/')[1]);
     if (!alive()) return;
     let hf = null;
     try {
@@ -371,7 +371,7 @@ async function loadRepo(i, input) {
     } catch { /* the count is optional */ }
     if (!alive()) return;
     const ours = compute(arch, state.sc).totals.params;
-    const { note, unexplained } = explainHFCount(arch, hf, ours);
+    const { note, unexplained } = explainHFCount(arch, hf, ours, { multimodal });
     if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
     state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner });
     renderCard(i);
@@ -398,11 +398,13 @@ async function loadGGUF(i, repo, alive) {
     throw new Error(`This repo has no config.json and no .gguf file${base ? `. Its base model is ${base}: try loading that.` : '.'}`);
   }
   status.innerHTML = `<div class="muted"><span class="spin"></span>No config.json: reading the header of ${esc(file)}…</div>`;
-  const url = `https://huggingface.co/${repo}/resolve/main/${file.split('/').map(encodeURIComponent).join('/')}`;
-  const header = await fetchGGUFHeader(url);
+  const urlOf = (f) => `https://huggingface.co/${repo}/resolve/main/${f.split('/').map(encodeURIComponent).join('/')}`;
+  const header = await fetchGGUFModel(file, urlOf);
   if (!alive()) return;
   const { arch, warnings, params, extra, extraParams } = archFromGGUF(header, repo.split('/')[1].replace(/-GGUF$/i, ''));
-  const notes = [`No config.json in this repo: the architecture was read from the header of ${file} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
+  const where = header.shards > 1 ? `the headers of all ${header.shards} shards of ${file}` : `the header of ${file}`;
+  const notes = [`No config.json in this repo: the architecture was read from ${where} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
+  if (header.splitWarning) warnings.push(header.splitWarning);
   const ours = compute(arch, state.sc).totals.params;
   let note = 'sum of all tensor sizes in the header';
   if (extra.length) note += `; includes ${fmtNum(extraParams)} values in tensors the calculator does not model: ${extra.join(', ')}`;

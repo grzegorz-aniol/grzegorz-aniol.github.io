@@ -113,6 +113,22 @@ export function effectiveArch(a) {
   return { arch: e, notes };
 }
 
+// Families the calculator cannot express, by Hugging Face model_type. One list for the model picker
+// (hub.js, which also matches repo tags) and the loader: MLA, hybrid linear-attention or state-space
+// layers, convolutions, per-layer embeddings.
+export const UNSUPPORTED_TYPES = /^(deepseek_v[2-9]\w*|kimi\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+// Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
+export function unsupportedListing(mt, name) {
+  if (mt === 'granitemoehybrid') return /-h-/i.test(name);
+  return Boolean(mt) && UNSUPPORTED_TYPES.test(mt);
+}
+
+export function unsupportedReason(mt) {
+  if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
+  if (/^(deepseek|kimi|longcat)/.test(mt)) return `${mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.`;
+  return `${mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.`;
+}
+
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
@@ -121,7 +137,7 @@ const UNTIED_BY_DEFAULT = new Set([
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
-  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite',
+  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
 ]);
 
 // Convert a Hugging Face config.json into the calculator's architecture.
@@ -134,11 +150,11 @@ export function fromHFConfig(raw, name) {
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
   if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
-  if (Array.isArray(c.layer_types) && c.layer_types.some((t) => t !== 'full_attention' && t !== 'sliding_attention')) {
+  const why = unsupportedReason(mt);
+  if (why) throw new Error(why);
+  const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention'];
+  if (Array.isArray(c.layer_types) && c.layer_types.some((t) => !ATTN_LAYERS.includes(t))) {
     throw new Error(`${mt}: hybrid layers (${[...new Set(c.layer_types)].join(', ')}) are not supported.`);
-  }
-  if (/mamba|jamba|rwkv|xlstm|falcon_h1|qwen3_next|lfm/.test(mt)) {
-    throw new Error(`${mt}: not a pure Transformer, not supported.`);
   }
 
   const pick = (...keys) => { for (const k of keys) if (c[k] != null) return c[k]; return undefined; };
@@ -148,14 +164,22 @@ export function fromHFConfig(raw, name) {
   const V = pick('vocab_size');
   if (!d || !L || !n_q || !V) throw new Error('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
-  const n_kv = pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
+  // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
+  const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
-  const P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
+  let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
+  // OPT's learned position table has two extra rows (an offset of 2).
+  if (mt === 'opt') {
+    P += 2;
+    warnings.push(`OPT: the learned position table has max_position_embeddings + 2 rows, so P = ${P}.`);
+    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.');
+  }
 
-  let tie = c.tie_word_embeddings;
+  // A multimodal config may set tie_word_embeddings at the top level only.
+  let tie = c.tie_word_embeddings ?? raw.tie_word_embeddings;
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
-    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$/.test(mt)) {
+    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$/.test(mt)) {
       warnings.push(`tie_word_embeddings not set: assumed ${tie} (Transformers default).`);
     }
   }
@@ -165,15 +189,18 @@ export function fromHFConfig(raw, name) {
   else if (!GATED_MLP.has(mt)) warnings.push(`Unknown family "${mt}": assumed gated MLP (3 matrices). Check the MLP type.`);
 
   const isGpt2 = mt === 'gpt2' || mt === 'gpt_bigcode';
+  const isOpt = mt === 'opt';
   const isNeox = mt === 'gpt_neox';
-  let ff = pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
+  // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
+  const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
+  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
 
   // Biases.
   let qkv_bias = Boolean(c.attention_bias);
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
-  if (isGpt2 || isNeox) { qkv_bias = true; o_bias = true; mlp_bias = true; }
+  if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
   // Norms.
   const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
@@ -182,7 +209,7 @@ export function fromHFConfig(raw, name) {
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text') qk_norm = 'per_head';
   if (mt === 'olmo2') qk_norm = 'full';
 
-  const pos = isGpt2 ? 'learned' : 'rope';
+  const pos = isGpt2 || isOpt ? 'learned' : 'rope';
 
   // Sliding-window attention.
   let W = 0;
@@ -193,6 +220,9 @@ export function fromHFConfig(raw, name) {
       L_swa = c.layer_types.filter((t) => t === 'sliding_attention').length;
     } else if (c.sliding_window_pattern) {
       L_swa = L - Math.floor(L / c.sliding_window_pattern);
+    } else if (/^qwen2/.test(mt) && c.max_window_layers != null) {
+      // Qwen2: layers from max_window_layers on use the window, and only with use_sliding_window.
+      L_swa = c.use_sliding_window ? Math.max(0, L - c.max_window_layers) : 0;
     } else if (mt === 'gemma2') {
       L_swa = Math.ceil(L / 2);
     } else if (c.use_sliding_window !== false) {
@@ -231,13 +261,16 @@ export function fromHFConfig(raw, name) {
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa,
     mlp, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, norm, N_norm, pos, tie,
   });
-  return { arch, warnings };
+  return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
 
 // Explain a known gap between our count and the Hub's safetensors count.
 // Returns { note, unexplained }: `unexplained` is the difference left over, 0 if none.
-export function explainHFCount(arch, hf, ours) {
+export function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   if (hf == null || hf === ours) return { note: null, unexplained: 0 };
+  if (multimodal && hf > ours) {
+    return { note: `the Hub count covers the whole multimodal model: P_hf − P_total = ${hf - ours} parameters sit outside the text model (vision encoder, projector)`, unexplained: 0 };
+  }
   if (arch.tie && hf - ours === arch.V * arch.d) {
     return { note: 'safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d', unexplained: 0 };
   }

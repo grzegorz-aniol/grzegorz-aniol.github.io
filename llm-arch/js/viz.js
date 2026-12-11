@@ -77,11 +77,13 @@ export function archDiagram(a) {
     }
   }
   y += GAP;
-  if (a.N_norm >= 4) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
+  // Norm placement: 1 = pre-attention; 2 adds pre-MLP; 3 adds post-attention; 4 adds post-MLP.
+  if (a.N_norm >= 3) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
   if (a.N_norm >= 2) { normBox(bx, inner, `${normName} (pre-MLP)`); y += GAP; }
 
   const mlpName = a.mlp === 'gated' ? 'Gated MLP (SwiGLU / GeGLU)' : 'MLP';
-  if (a.E > 0) {
+  // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
+  if (a.E > 0 && a.L_moe > 0) {
     const mLines = [`E = ${a.E} experts, k = ${a.k} active per token`, `each expert: d → ff_e → d = ${n(a.d)} → ${n(a.ff_e)} → ${n(a.d)}`];
     if (a.S) mLines.push(`+ ${a.S} shared expert${a.S > 1 ? 's' : ''} (ff_s = ${n(a.ff_s)})`);
     if (a.L_moe < a.L) mLines.push(`MoE in ${a.L_moe} of ${a.L} layers, dense MLP in the rest`);

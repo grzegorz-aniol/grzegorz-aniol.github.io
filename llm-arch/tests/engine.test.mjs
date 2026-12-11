@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { evaluate, substitute } from '../js/expr.js';
-import { fromHFConfig, normalizeArch, effectiveArch } from '../js/model.js';
+import { evaluate, substitute, fmtNum } from '../js/expr.js';
+import { fromHFConfig, normalizeArch, effectiveArch, explainHFCount, unsupportedReason } from '../js/model.js';
 import { compute, DEFAULT_SCENARIO } from '../js/engine.js';
 
 const presets = JSON.parse(readFileSync(new URL('../data/presets.json', import.meta.url)));
@@ -255,4 +255,80 @@ test('GGUF header: architecture and exact parameter count from the tensor list',
   assert.deepEqual(archFromGGUF(parseGGUF(fused(8 * dh)), 'ok').warnings, []);
   assert.match(archFromGGUF(parseGGUF(fused(7 * dh)), 'bad').warnings[0], /Fused QKV/);
   assert.equal(pickGGUF(['m-Q4_K_M.gguf', 'm-BF16-00001-of-00002.gguf', 'm-BF16-00002-of-00002.gguf', 'mmproj-F16.gguf']), 'm-BF16-00001-of-00002.gguf');
+});
+
+test('family fixes: OPT, GPT-BigCode, Qwen2 window, multimodal tie and vision gap', () => {
+  // facebook/opt-125m: 125 239 296 parameters (learned positions with 2 extra rows, biases everywhere).
+  const opt = fromHFConfig({ model_type: 'opt', hidden_size: 768, num_hidden_layers: 12, num_attention_heads: 12, ffn_dim: 3072,
+    vocab_size: 50272, max_position_embeddings: 2048, enable_bias: true, word_embed_proj_dim: 768 }).arch;
+  assert.deepEqual([opt.pos, opt.P, opt.qkv_bias, opt.mlp_bias, opt.norm, opt.mlp, opt.tie], ['learned', 2050, true, true, 'layernorm', 'standard', true]);
+  assert.equal(compute(opt, sc()).totals.params, 125239296);
+  const big = { model_type: 'gpt_bigcode', n_embd: 512, n_layer: 2, n_head: 8, vocab_size: 100 };
+  assert.equal(fromHFConfig(big).arch.n_kv, 1);
+  assert.equal(fromHFConfig({ ...big, multi_query: false }).arch.n_kv, 8);
+  const q2 = { model_type: 'qwen2', hidden_size: 1024, num_hidden_layers: 28, num_attention_heads: 16, vocab_size: 100,
+    max_position_embeddings: 32768, sliding_window: 4096, max_window_layers: 21 };
+  assert.equal(fromHFConfig({ ...q2, use_sliding_window: true }).arch.L_swa, 7);
+  assert.equal(fromHFConfig({ ...q2, use_sliding_window: false }).arch.L_swa, 0);
+  const mm = fromHFConfig({ model_type: 'gemma3', tie_word_embeddings: true, text_config: { model_type: 'gemma3_text', hidden_size: 64, num_hidden_layers: 2, num_attention_heads: 2, vocab_size: 10 } });
+  assert.equal(mm.arch.tie, true);
+  assert.equal(mm.multimodal, true);
+  const ex = explainHFCount(mm.arch, 1000, 900, { multimodal: true });
+  assert.equal(ex.unexplained, 0);
+  assert.match(ex.note, /vision/);
+});
+
+test('one deny-list for the loader and the model picker (R7, R12)', async () => {
+  const { filterOwnerModels } = await import('../js/hub.js');
+  for (const mt of ['deepseek_v3', 'deepseek_v4', 'qwen3_next', 'qwen3_5_text', 'nemotron_h', 'lfm2']) assert.ok(unsupportedReason(mt), mt);
+  for (const mt of ['llama', 'qwen2', 'qwen3', 'qwen3_moe', 'gemma3_text', 'gpt_oss', 'glm4_moe']) assert.equal(unsupportedReason(mt), null, mt);
+  assert.throws(() => fromHFConfig({ model_type: 'nemotron_h', hidden_size: 1, num_hidden_layers: 1, num_attention_heads: 1, vocab_size: 1 }), /not supported/);
+  const m = (id, extra) => ({ id, pipeline_tag: 'text-generation', tags: ['safetensors'], ...extra });
+  const out = Object.fromEntries(filterOwnerModels([
+    m('unsloth/DeepSeek-R1-Distill-Qwen-1.5B', { config: { model_type: 'qwen2' }, tags: ['safetensors', 'deepseek'] }),
+    m('unsloth/Qwen3-Next-80B-A3B-Instruct', { config: { model_type: 'qwen3_next' } }),
+    m('unsloth/DeepSeek-V4-Flash', { tags: ['safetensors', 'deepseek_v4'] }),
+    m('speakleash/Bielik-11B-v3.0-Instruct-DFlash', {}),
+  ]).map((x) => [x.name, x]));
+  assert.equal(out['DeepSeek-R1-Distill-Qwen-1.5B'].unsupported, false);
+  assert.equal(out['Qwen3-Next-80B-A3B-Instruct'].unsupported, true);
+  assert.equal(out['DeepSeek-V4-Flash'].unsupported, true);
+  assert.equal(out['Bielik-11B-v3.0-Instruct-DFlash'].llm, false);
+  // Granite 4.0: one model_type for hybrids (-h-) and pure-attention models.
+  const g = filterOwnerModels([m('ibm-granite/granite-4.0-1b', { config: { model_type: 'granitemoehybrid' } }), m('ibm-granite/granite-4.0-h-tiny', { config: { model_type: 'granitemoehybrid' } })]);
+  assert.deepEqual(g.map((x) => x.unsupported), [false, true]);
+  // ibm-granite/granite-4.0-1b: 1 631 750 144 on the Hub; its dense MLP is shared_intermediate_size.
+  const gr = fromHFConfig({ model_type: 'granitemoehybrid', hidden_size: 2048, num_hidden_layers: 40, num_attention_heads: 16, num_key_value_heads: 4,
+    intermediate_size: 4096, shared_intermediate_size: 4096, num_local_experts: 0, vocab_size: 100352, tie_word_embeddings: true,
+    max_position_embeddings: 131072, layer_types: Array(40).fill('attention') });
+  assert.equal(compute(gr.arch, sc()).totals.params, 1631750144);
+  assert.throws(() => fromHFConfig({ model_type: 'granitemoehybrid', hidden_size: 8, num_hidden_layers: 2, num_attention_heads: 1, vocab_size: 1, layer_types: ['mamba', 'attention'] }), /hybrid/);
+});
+
+test('number formatting: one decimal for large non-integers, explicit exponents', () => {
+  assert.equal(fmtNum(2147483648.5), '2\u202f147\u202f483\u202f648.5');
+  assert.equal(fmtNum(1e22), '1.0000 × 10^22');
+});
+
+test('GGUF download: only partial (206) answers, incremental ranges, all shards counted', async () => {
+  const { fetchGGUFHeader, fetchGGUFModel } = await import('../js/gguf.js');
+  const shard = (k, n, tensors) => ggufBytes({ 'general.architecture': 'toy', 'toy.block_count': 1, 'toy.attention.head_count': 2, 'split.count': n, 'pad': 'x'.repeat(3 * 2 ** 20 * (k === 1)) }, tensors);
+  const files = {
+    'm-00001-of-00002.gguf': shard(1, 2, [['token_embd.weight', [8, 10]]]),
+    'm-00002-of-00002.gguf': shard(2, 2, [['output.weight', [8, 10]]]),
+  };
+  const ranges = [];
+  const fake = (mode) => async (url, { headers }) => {
+    const [, from, to] = headers.Range.match(/bytes=(\d+)-(\d+)/).map(Number);
+    ranges.push(`${url}:${from}-${to}`);
+    const body = files[url].slice(from, to + 1);
+    return { status: mode === 'ignore' ? 200 : 206, ok: true, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) };
+  };
+  const model = await fetchGGUFModel('m-00001-of-00002.gguf', (f) => f, { fetchFn: fake('ok') });
+  assert.equal(model.shards, 2);
+  assert.deepEqual(model.tensors.map((t) => t.name), ['token_embd.weight', 'output.weight']);
+  // The 3 MiB first header needs a second request, which starts where the first one ended.
+  assert.equal(ranges[0], 'm-00001-of-00002.gguf:0-2097151');
+  assert.equal(ranges[1], 'm-00001-of-00002.gguf:2097152-4194303');
+  await assert.rejects(fetchGGUFHeader('m-00002-of-00002.gguf', { fetchFn: fake('ignore') }), /ignored the byte-range/);
 });

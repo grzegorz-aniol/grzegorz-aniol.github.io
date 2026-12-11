@@ -97,10 +97,15 @@ export function evaluate(src, vars) {
 // Group digits with a narrow no-break space: 151936 -> "151 936".
 export function fmtNum(v) {
   if (!Number.isFinite(v)) return String(v);
-  if (Number.isInteger(v)) {
-    return (v < 0 ? '-' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  // Beyond 1e21 JavaScript prints exponents anyway: keep it readable and explicit.
+  if (Math.abs(v) >= 1e21) return v.toExponential(4).replace('e+', ' × 10^');
+  const group = (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+  if (Number.isInteger(v)) return (v < 0 ? '-' : '') + group(String(Math.abs(v)));
+  // Large non-integers keep one decimal, so a substituted value is not silently rounded.
+  if (Math.abs(v) >= 1e4) {
+    const [int, frac] = Math.abs(v).toFixed(1).split('.');
+    return (v < 0 ? '-' : '') + group(int) + (frac === '0' ? '' : `.${frac}`);
   }
-  if (Math.abs(v) >= 1e4) return fmtNum(Math.round(v));
   return String(Number(v.toPrecision(6)));
 }
 
