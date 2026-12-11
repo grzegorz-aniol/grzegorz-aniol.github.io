@@ -194,12 +194,18 @@
     .cards, #diagrams { grid-template-columns: 1fr; }
     #diagrams { row-gap: 1rem; }
   }
+  .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .lang { display: inline-flex; gap: .25rem; font-size: .85rem; }
+  .lang button.plain { color: #fff; border-color: rgba(255,255,255,.55); }
+  .lang button.plain:hover { background: rgba(255,255,255,.15); }
+  .lang button[aria-pressed="true"] { background: #fff; color: #1e3a8a; border-color: #fff; }
 </style>
 </head>
 <body>
 <header class="top"><div>
-  <h1>LLM architecture calculator</h1>
-  <p>Parameter count, inference memory and training memory of a decoder-only Transformer, computed from its architecture.
+  <div class="title-row"><h1 data-i18n="title">LLM architecture calculator</h1>
+    <span class="lang" role="group" aria-label="Language / Język"><button type="button" class="plain" data-lang="en" aria-pressed="true">EN</button><button type="button" class="plain" data-lang="pl" aria-pressed="false">PL</button></span></div>
+  <p data-i18n="intro">Parameter count, inference memory and training memory of a decoder-only Transformer, computed from its architecture.
     Every number below comes with the formula that produced it: first in symbols, then with the values filled in.
     Start from a preset, load a config from Hugging Face, or type the dimensions yourself.</p>
 </div></header>
@@ -208,7 +214,7 @@
   <div id="boot" hidden></div>
 
   <div class="bar">
-    <label class="chk"><span>Compare two models</span><input type="checkbox" id="compare"></label>
+    <label class="chk"><span data-i18n="compare">Compare two models</span><input type="checkbox" id="compare"></label>
   </div>
   <div class="cards">
     <div class="card" id="card-0"></div>
@@ -217,36 +223,36 @@
 
 
   <section>
-    <h2>Architecture</h2>
-    <p class="small muted">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
+    <h2 data-i18n="arch">Architecture</h2>
+    <p class="small muted" data-i18n="arch-hint">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
     <div id="diagrams"></div>
   </section>
 
   <section>
-    <div class="sec-head"><h2>Scenario</h2><button class="plain" id="sc-reset" hidden title="Put every scenario field back to its default">Reset scenario</button></div>
-    <p class="small muted">Shared by both models, so the comparison is like for like. Changed fields have a dashed outline; ↺ or Esc restores the default.</p>
+    <div class="sec-head"><h2 data-i18n="scenario">Scenario</h2><button class="plain" id="sc-reset" hidden title="Put every scenario field back to its default">Reset scenario</button></div>
+    <p class="small muted" data-i18n="scenario-hint">Shared by both models, so the comparison is like for like. Changed fields have a dashed outline; ↺ or Esc restores the default.</p>
     <div id="scenario"></div>
   </section>
 
   <section class="charts">
-    <div class="chart"><h3>Parameters by component</h3><div id="bars-params"></div></div>
-    <div class="chart"><h3>Inference memory: weights + KV cache</h3><div id="bars-inf"></div></div>
+    <div class="chart"><h3 data-i18n="bars-params">Parameters by component</h3><div id="bars-params"></div></div>
+    <div class="chart"><h3 data-i18n="bars-inf">Inference memory: weights + KV cache</h3><div id="bars-inf"></div></div>
     <div class="chart"><h3 id="train-title">Training memory</h3><div id="bars-train"></div></div>
   </section>
 
   <section>
-    <h2>Results</h2>
+    <h2 data-i18n="results">Results</h2>
     <div class="bar">
-      <label class="chk"><span>Only rows where A and B differ</span><input type="checkbox" id="diffonly"></label>
-      <span class="small muted"><span class="approx">≈</span> marks an approximate estimate. Names such as <code>P<sub>attn</sub></code> refer to other rows of the table.</span>
+      <label class="chk"><span data-i18n="diffonly">Only rows where A and B differ</span><input type="checkbox" id="diffonly"></label>
+      <span class="small muted" data-i18n="results-hint"><span class="approx">≈</span> marks an approximate estimate. Names such as <code>P<sub>attn</sub></code> refer to other rows of the table.</span>
     </div>
     <div id="results"></div>
   </section>
 
   <section class="cols">
     <div>
-      <h2>Symbols</h2>
-      <dl class="sym">
+      <h2 data-i18n="symbols">Symbols</h2>
+      <dl class="sym" data-i18n="symbols-list">
         <dt>V</dt><dd>vocabulary size</dd>
         <dt>d</dt><dd>hidden size</dd>
         <dt>L</dt><dd>layers; L<sub>dense</sub> with a dense MLP, L<sub>moe</sub> with experts</dd>
@@ -269,8 +275,8 @@
       </dl>
     </div>
     <div>
-      <h2>Assumptions and sources</h2>
-      <ul class="small">
+      <h2 data-i18n="assumptions">Assumptions and sources</h2>
+      <ul class="small" data-i18n="assumptions-list">
         <li>Decoder-only Transformers only. Multi-head latent attention (DeepSeek), linear-attention and state-space hybrids are rejected on import.</li>
         <li>Parameter counts of all presets match the Hugging Face safetensors count exactly, or differ by a stored buffer that the row note explains.</li>
         <li>Inference memory is weights plus KV cache only: no activations, runtime buffers or quantization scales.</li>

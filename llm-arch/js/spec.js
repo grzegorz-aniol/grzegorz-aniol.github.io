@@ -2,10 +2,12 @@
 // Everything pasted is untrusted: it is validated here field by field before it reaches the page.
 
 import { FIELDS, SELECT_VALUES, MAX_INT, normalizeArch, cleanText } from './model.js';
+import { msg, LocError } from './i18n.js';
 
 export const SPEC_FORMAT = 'llm-arch-model';
 const KINDS = ['preset', 'hf', 'gguf', 'paste', 'spec', 'custom'];
-const REPO = /^[\w.-]{1,96}\/[\w.-]{1,96}$/;
+// Hub ids: org/name, each part starting with a letter or digit (no '.', '..' or '-' segments).
+export const REPO = /^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/;
 const MAX_PASTE = 1 << 20;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -23,15 +25,15 @@ export function exportSpec(m) {
   const spec = { format: SPEC_FORMAT, version: 1, name: m.orig.name, source: { kind: m.kind ?? 'custom', ...(m.repo ? { repo: m.repo } : {}) }, loaded };
   if (Object.keys(edited).length) spec.edited = edited;
   if (m.hf_params) {
-    spec.reference = { params: m.hf_params, source: m.count_src === 'gguf' ? 'gguf' : 'safetensors', ...(m.hf_note ? { note: m.hf_note } : {}) };
+    spec.reference = { params: m.hf_params, source: m.count_src === 'gguf' ? 'gguf' : 'safetensors', ...(m.hf_note ? { note: m.hf_note.en ?? String(m.hf_note) } : {}) };
   }
   return spec;
 }
 
 // Spec -> model state. Throws with a short reason on anything malformed.
 export function importSpec(o) {
-  if (!isObj(o) || o.format !== SPEC_FORMAT) throw new Error('not an llm-arch model spec');
-  if (o.version !== 1) throw new Error(`spec version ${cleanText(String(o.version), '?', 12)} is not supported (expected 1)`);
+  if (!isObj(o) || o.format !== SPEC_FORMAT) throw new LocError('not an llm-arch model spec');
+  if (o.version !== 1) throw new LocError('spec version {v} is not supported (expected 1)', { v: cleanText(String(o.version), '?', 12) });
   const bad = [];
   let unknown = 0;
   const fields = (obj, where) => {
@@ -46,15 +48,15 @@ export function importSpec(o) {
     }
     return out;
   };
-  if (!isObj(o.loaded)) throw new Error('the spec has no "loaded" architecture');
+  if (!isObj(o.loaded)) throw new LocError('the spec has no "loaded" architecture');
   const loaded = fields(o.loaded, 'loaded');
   const edited = fields(o.edited, 'edited');
-  if (bad.length) throw new Error(`invalid values in ${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}`);
+  if (bad.length) throw new LocError('invalid values in {fields}', { fields: `${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}` });
 
   const warnings = [];
   const missing = FIELDS.filter((f) => !(f.key in loaded)).map((f) => f.key);
-  if (missing.length) warnings.push(`The spec lacks ${missing.join(', ')}: defaults are used.`);
-  if (unknown) warnings.push(`${unknown} unknown field${unknown > 1 ? 's' : ''} ignored.`);
+  if (missing.length) warnings.push(msg('The spec lacks {fields}: defaults are used.', { fields: missing.join(', ') }));
+  if (unknown) warnings.push(msg('Unknown fields ignored: {n}.', { n: unknown }));
 
   const name = cleanText(o.name, 'Imported');
   const src = isObj(o.source) ? o.source : {};
@@ -74,11 +76,11 @@ export function importSpec(o) {
 
 // Pasted text -> { kind: 'spec', model } or { kind: 'config', config }.
 export function readPasted(text) {
-  if (typeof text !== 'string' || !text.trim()) throw new Error('the clipboard is empty');
-  if (text.length > MAX_PASTE) throw new Error('the text is larger than 1 MiB');
+  if (typeof text !== 'string' || !text.trim()) throw new LocError('the clipboard is empty');
+  if (text.length > MAX_PASTE) throw new LocError('the text is larger than 1 MiB');
   let o;
-  try { o = JSON.parse(text); } catch { throw new Error('the text is not valid JSON'); }
+  try { o = JSON.parse(text); } catch { throw new LocError('the text is not valid JSON'); }
   if (isObj(o) && o.format === SPEC_FORMAT) return { kind: 'spec', model: importSpec(o) };
   if (isObj(o) && (o.model_type || o.hidden_size || o.n_embd || o.d_model || isObj(o.text_config))) return { kind: 'config', config: o };
-  throw new Error('this is neither an llm-arch model spec nor a Hugging Face config.json');
+  throw new LocError('this is neither an llm-arch model spec nor a Hugging Face config.json');
 }

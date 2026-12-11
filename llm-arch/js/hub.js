@@ -1,5 +1,6 @@
 // Hugging Face Hub: list an owner's models and keep only full-precision language models.
 
+import { LocError } from './i18n.js';
 import { UNSUPPORTED_TYPES, unsupportedListing } from './model.js';
 
 // Natural order: numbers inside names compare as numbers (Qwen3-4B < Qwen3-14B), case ignored.
@@ -53,7 +54,7 @@ export async function fetchOwnerModels(owner) {
   const q = new URLSearchParams({ author: owner, limit: '1000', sort: 'downloads', direction: '-1' });
   for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads', 'config']) q.append('expand[]', f);
   const res = await fetch(`https://huggingface.co/api/models?${q}`);
-  if (!res.ok) throw new Error(`Hugging Face: HTTP ${res.status}`);
+  if (!res.ok) throw new LocError('Hugging Face: HTTP {status}', { status: res.status });
   const raw = await res.json();
   // The API returns at most `limit` repos: say so instead of presenting it as the total.
   return { total: raw.length, capped: raw.length >= 1000, models: filterOwnerModels(raw) };

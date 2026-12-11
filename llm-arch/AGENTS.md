@@ -19,11 +19,13 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R2. Hosting target: GitHub Pages folder of `grzegorz-aniol.github.io` (`/llm-arch/`). A Hugging Face
   static Space may mirror it later. Local draft only until the user asks to commit or publish.
 - R3. Nothing is kept in the URL and there is no shareable link; a reload starts from the default models.
-  Models move between cards, sessions and people as specs (R22).
+  Models move between cards, sessions and people as specs (R22). The only stored state is the interface
+  language (`localStorage` key `llm-arch:lang`).
 - R24. Untrusted input: pasted specs and configs, Hub listings and GGUF headers. Every architecture goes
   through `normalizeArch` (each field coerced to its type and range, select values whitelisted, names
   bounded plain text); a pasted spec is validated strictly by `importSpec` (bad value = rejected with the
-  field named, unknown keys dropped, repo must match `org/name`, reference count must be an integer);
+  field named, unknown keys dropped, repo must match `org/name` with each part starting with a letter or
+  digit, reference count must be an integer);
   every value inserted into HTML, attributes included, is escaped. Tests feed hostile payloads.
 
 ## Transparency
@@ -127,12 +129,15 @@ This file is the contract: a change that breaks a requirement below is a regress
   categorical palette is validated for light and dark (dataviz validator). Bar segments are focusable and
   show the same tooltip on keyboard focus as on hover.
 - R20. Footer, small and muted: Grzegorz Anioł, appga.pl, huggingface.co/gangel, consonata.com, ffleet.app.
-
-## Pending
-
-- R21 (not done). Language switch: English (default) and Polish. Polish translates UI text only, never
-  symbols (`n_kv`, `d_h`), formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles,
-  or established technical names (FlashAttention, AdamW, RMSNorm, safetensors).
+- R21. Language switch EN | PL in the header; English is the default and the choice survives a reload (R3).
+  Polish translates UI text only, never symbols (`n_kv`, `d_h`), formulas, numbers or their format, model
+  names, formal abbreviations (LoRA, QLoRA, GQA, MoE, RoPE, KV cache), paper titles, or established
+  technical names (FlashAttention, AdamW, RMSNorm, safetensors); its grammar, spelling and diacritics are
+  correct, and counts avoid number-dependent plural forms. One dictionary, `js/i18n_pl.js`, keyed by the
+  English text with `{name}` placeholders; code calls `t()`. Messages kept in state (warnings, errors,
+  limit notes) are `msg()` objects, so switching also translates them, and they serialize in English
+  (specs stay English). Static page text carries `data-i18n`. A test runs every preset, method, precision
+  and optimizer in Polish and fails on any missing key or a placeholder or protected term lost in a translation.
 
 ## Verify a change
 

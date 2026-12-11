@@ -5,6 +5,11 @@
 
 import { evaluate, substitute } from './expr.js';
 import { effectiveArch } from './model.js';
+import { t, tMaybe } from './i18n.js';
+
+// A message: a dictionary key, [key, params], or an already translated value (msg, lit).
+const tr = (x) => (x == null ? x : typeof x === 'string' ? t(x) : Array.isArray(x) ? t(...x) : String(x));
+const lit = (s) => ({ toString: () => s });
 
 export const DEFAULT_SCENARIO = {
   // Inference
@@ -43,15 +48,18 @@ export const METHODS = {
 class Rows {
   constructor(vars) { this.vars = vars; this.list = []; }
   // Evaluate `formula`, store the result under `id` so later formulas can use it.
+  // Labels, notes and texts are translated here; formulas and symbols never are.
   add(id, label, formula, unit, opts = {}) {
     const value = evaluate(formula, this.vars);
-    const row = { id, label, formula, subst: substitute(formula, this.vars), value, unit, ...opts };
+    const row = { id, label: t(label), formula, subst: substitute(formula, this.vars), value, unit, ...opts };
+    if (row.note != null) row.note = tr(row.note);
     this.vars[id] = value;
     this.list.push(row);
     return value;
   }
   text(id, label, text, rule, opts = {}) {
-    this.list.push({ id, label, text, rule, unit: 'text', ...opts });
+    // Rules are mostly symbols; the few with words are in the dictionary.
+    this.list.push({ id, label: t(label), text: tr(text), rule: tMaybe(rule), unit: 'text', ...opts });
   }
 }
 
@@ -80,19 +88,19 @@ function properties(a, vars) {
   r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
   if (a.E > 0) {
     r.add('expert_ratio', 'Expert MLP expansion', 'ff_e / d', 'ratio');
-    r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: `${a.k} of ${a.E} routed experts` });
+    r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: ['{k} of {E} routed experts', a] });
   } else {
     r.text('expert_ratio', 'Expert MLP expansion', '—', 'E = 0');
     r.text('active_experts', 'Active experts per token', '—', 'E = 0');
   }
   r.add('L_full_p', 'Full-attention layers', 'L − L_swa', 'count');
-  r.text('swa', 'Sliding window', a.L_swa ? `${a.W} tokens in ${a.L_swa} of ${a.L} layers` : 'none', 'W, L_swa');
+  r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
   r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? 'gated, 3 matrices (gate, up, down)' : 'standard, 2 matrices (up, down)', 'mlp');
-  r.text('norms', 'Norms', `${a.N_norm} per layer + 1 final, ${a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'}`, 'N_norm');
+  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
-  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && 'output', a.mlp_bias && 'MLP'].filter(Boolean);
-  r.text('biases', 'Linear biases', biases.length ? biases.join(', ') : 'none', 'qkv_bias, o_bias, mlp_bias');
-  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : `learned, ${a.P} positions`, 'pos');
+  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
+  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
+  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
   r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
   return r.list;
 }
@@ -110,18 +118,18 @@ function parameters(a, vars, meta) {
   if (a.o_bias) { attn.push('d'); attnNote.push('output bias'); }
   if (a.qk_norm === 'per_head') { attn.push('2 · d_h'); attnNote.push('QK-norm weights (one per head dim, shared by heads)'); }
   if (a.qk_norm === 'full') { attn.push('n_q · d_h + n_kv · d_h'); attnNote.push('QK-norm weights over full projections'); }
-  r.add('P_attn', 'Attention, one layer', attn.join(' + '), 'params', { note: `terms: ${attnNote.join('; ')}` });
+  r.add('P_attn', 'Attention, one layer', attn.join(' + '), 'params', { note: ['terms: {list}', { list: attnNote.map((x) => t(x)).join('; ') }] });
 
   let mlp = `${m} · d · ff`;
   if (a.mlp_bias) mlp += a.mlp === 'gated' ? ' + 2 · ff + d' : ' + ff + d';
   r.add('P_mlp', 'Dense MLP, one layer', mlp, 'params',
-    { note: `${a.mlp === 'gated' ? 'gate, up and down' : 'up and down'} matrices${a.mlp_bias ? ' with biases' : ''}` });
+    { note: a.mlp === 'gated' ? (a.mlp_bias ? 'gate, up and down matrices with biases' : 'gate, up and down matrices') : (a.mlp_bias ? 'up and down matrices with biases' : 'up and down matrices') });
 
   if (a.E > 0) {
     let moe = `E · ${m} · d · ff_e + d · E`;
     if (a.S > 0) moe += ` + S · ${m} · d · ff_s`;
     r.add('P_moe', 'MoE MLP, one layer', moe, 'params',
-      { note: `E experts + router (d · E)${a.S ? ' + shared experts' : ''}` });
+      { note: a.S ? 'E experts + router (d · E) + shared experts' : 'E experts + router (d · E)' });
   } else {
     r.add('P_moe', 'MoE MLP, one layer', '0', 'params', { note: 'dense model' });
   }
@@ -149,7 +157,7 @@ function parameters(a, vars, meta) {
     const gguf = meta.count_src === 'gguf';
     // Neutral labels: A and B can take their reference from different sources; the note names it.
     const src = gguf ? 'GGUF tensor list' : 'Hugging Face safetensors metadata';
-    r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: `${src}${meta.hf_note ? `; ${meta.hf_note}` : ''}` });
+    r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: lit(`${t(src)}${meta.hf_note ? `; ${tMaybe(String(meta.hf_note))}` : ''}`) });
     if (meta.modified) r.text('hf_diff', 'Difference vs reference', '—', 'P_hf counts the model as loaded; fields were changed since');
     else r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
   }
@@ -193,7 +201,7 @@ function training(a, sc, vars) {
     rows.add('M_master', 'FP32 master weights', 'P_total · b_m', 'bytes',
       { note: prec.b_m ? 'FP32 copy updated by the optimizer' : 'no separate master copy in this mode' });
     rows.add('M_g', 'Gradients', 'P_total · b_g', 'bytes');
-    rows.add('M_opt', 'Optimizer states', 'P_total · n_st · b_st', 'bytes', { note: `${opt.label}: ${opt.note}` });
+    rows.add('M_opt', 'Optimizer states', 'P_total · n_st · b_st', 'bytes', { note: lit(`${t(opt.label)}: ${t(opt.note)}`) });
     rows.add('M_adapter', 'Adapter (weights + grads + states)', '0', 'bytes', { note: 'no adapter in full training' });
   } else {
     const terms = [];
@@ -203,7 +211,9 @@ function training(a, sc, vars) {
       if (a.E > 0) terms.push(`L_moe · r · (E · ${m} · (d + ff_e)${a.S ? ` + S · ${m} · (d + ff_s)` : ''})`);
     }
     rows.add('P_train', 'Trainable parameters (LoRA)', terms.length ? terms.join(' + ') : '0', 'params', {
-      note: `rank r on ${[sc.lora_attn && 'Q, K, V, O', sc.lora_mlp && 'all MLP / expert matrices'].filter(Boolean).join(' and ') || 'no matrices'}; each matrix d_in × d_out gets r · (d_in + d_out)`,
+      note: ['rank r on {what}; each matrix d_in × d_out gets r · (d_in + d_out)', {
+        what: sc.lora_attn && sc.lora_mlp ? t('Q, K, V, O and all MLP / expert matrices') : sc.lora_attn ? 'Q, K, V, O' : sc.lora_mlp ? t('all MLP / expert matrices') : t('no matrices'),
+      }],
     });
     if (sc.method === 'qlora') {
       vars.q_c = sc.dq ? 0.127 : 0.5;
@@ -211,7 +221,7 @@ function training(a, sc, vars) {
       if (a.E > 0) lin += ` + L_moe · (E · ${m} · d · ff_e + d · E${a.S ? ` + S · ${m} · d · ff_s` : ''})`;
       rows.add('P_lin', 'Quantized linear weights', lin, 'params', { note: 'linear layers inside the blocks; embedding, LM head and norms stay BF16' });
       rows.add('M_w', 'Frozen base weights', 'P_lin · (4 + q_c) / 8 + (P_total − P_lin) · 2', 'bytes', {
-        note: `NF4 = 4 bits + q_c bits of block constants (${sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5'}), the rest BF16`,
+        note: ['NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16', { dq: t(sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5') }],
       });
     } else {
       rows.add('M_w', 'Frozen base weights', 'P_total · 2', 'bytes', { note: 'BF16, no gradients' });
@@ -220,7 +230,7 @@ function training(a, sc, vars) {
     rows.add('M_g', 'Gradients (base)', '0', 'bytes', { note: 'base is frozen' });
     rows.add('M_opt', 'Optimizer states (base)', '0', 'bytes', { note: 'base is frozen' });
     rows.add('M_adapter', 'Adapter (weights + grads + states)', 'P_train · (4 + 4 + n_st · b_st)', 'bytes',
-      { note: `FP32 adapter weights and gradients, ${opt.label} states` });
+      { note: ['FP32 adapter weights and gradients, {opt} states', { opt: t(opt.label) }] });
   }
 
   // Activations kept for the backward pass, per micro-batch. After Korthikanti et al. (2022),
@@ -230,7 +240,7 @@ function training(a, sc, vars) {
   attn += sc.attn === 'flash' ? ' + 4 · b · n_q · s' : ' + b_a · b · n_q · s · s';
   rows.add('A_attn', 'Activations: attention, one layer', attn, 'bytes', {
     ...ap,
-    note: `norm input and output (2d), Q, K, V and attention output; ${sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head'}`,
+    note: ['norm input and output (2d), Q, K, V and attention output; {kern}', { kern: t(sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head') }],
   });
   rows.add('A_mlp', 'Activations: dense MLP, one layer',
     a.mlp === 'gated' ? 'b_a · s · b · (2 · d + 4 · ff)' : 'b_a · s · b · (2 · d + 2 · ff)', 'bytes', {
@@ -285,15 +295,15 @@ export function compute(arch, sc, meta) {
     arch, notes, props, params, inf, train,
     bars: {
       params: [
-        ['emb', 'Embedding', v.P_emb], ['pos', 'Positions', v.P_pos], ['attn', 'Attention', v.P_attn_all],
-        ['mlp', 'Dense MLP', v.P_mlp_all], ['moe', 'MoE experts', v.P_moe_all], ['norm', 'Norms', v.P_norm_all],
+        ['emb', t('Embedding'), v.P_emb], ['pos', t('Positions'), v.P_pos], ['attn', t('Attention'), v.P_attn_all],
+        ['mlp', t('Dense MLP'), v.P_mlp_all], ['moe', t('MoE experts'), v.P_moe_all], ['norm', t('Norms'), v.P_norm_all],
         ['head', 'LM head', v.P_head],
       ],
-      inf: [['w', 'Weights', v.M_w_inf], ['kv', 'KV cache', v.M_kv]],
+      inf: [['w', t('Weights'), v.M_w_inf], ['kv', 'KV cache', v.M_kv]],
       train: [
-        ['w', 'Weights', v.M_w], ['master', 'Master weights', v.M_master], ['g', 'Gradients', v.M_g],
-        ['opt', 'Optimizer', v.M_opt], ['adapter', 'Adapter', v.M_adapter], ['act', 'Activations', v.A_layers],
-        ['logits', 'Logits', v.A_logits], ['ovh', 'Overhead', v.M_ovh],
+        ['w', t('Weights'), v.M_w], ['master', t('Master weights'), v.M_master], ['g', t('Gradients'), v.M_g],
+        ['opt', t('Optimizer'), v.M_opt], ['adapter', t('Adapter'), v.M_adapter], ['act', t('Activations'), v.A_layers],
+        ['logits', t('Logits'), v.A_logits], ['ovh', t('Overhead'), v.M_ovh],
       ],
     },
     totals: { params: v.P_total, inf: v.M_inf, train: v.M_train },

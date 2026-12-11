@@ -145,8 +145,9 @@ test('pasted text is untrusted: hostile or malformed specs are rejected or neutr
     reference: { params: evil, note: evil }, loaded: { ...base.loaded, ...JSON.parse('{"__proto__": {"polluted": 1}, "extra": 1}') } });
   assert.equal(m.arch.name.length, 120);
   assert.deepEqual([m.kind, m.repo, m.hf_params, m.hf_note], ['spec', null, null, null]);
+  for (const repo of ['../evil', 'a/..', '-a/b', 'a/.b', 'a/b/c']) assert.equal(importSpec({ ...base, source: { repo } }).repo, null, repo);
   assert.equal({}.polluted, undefined);
-  assert.match(m.warnings.join(' '), /unknown field/);
+  assert.match(m.warnings.join(' '), /Unknown fields ignored: 2/);
   // Detection of what was pasted.
   assert.equal(readPasted(JSON.stringify(base)).kind, 'spec');
   assert.equal(readPasted('{"model_type":"llama","hidden_size":8}').kind, 'config');
@@ -246,14 +247,14 @@ test('GGUF header: architecture and exact parameter count from the tensor list',
   assert.equal(arch.qk_norm, 'per_head');
   assert.deepEqual([arch.V, arch.d, arch.L, arch.n_q, arch.n_kv, arch.d_h, arch.ff], [V, d, L, 4, 2, dh, ff]);
   assert.equal(extraParams, 1);
-  assert.match(extra[0], /attn_value_residual/);
+  assert.match(String(extra[0]), /attn_value_residual/);
   assert.equal(compute(arch, sc()).totals.params, params - extraParams);
 
   // A fused QKV tensor of the right width raises no warning; a wrong width does.
   const fused = (w) => ggufBytes({ 'general.architecture': 'toy', 'toy.block_count': 1, 'toy.attention.head_count': 4, 'toy.attention.head_count_kv': 2, 'toy.attention.key_length': dh },
     [['token_embd.weight', [d, V]], ['blk.0.attn_qkv.weight', [d, w]]]);
   assert.deepEqual(archFromGGUF(parseGGUF(fused(8 * dh)), 'ok').warnings, []);
-  assert.match(archFromGGUF(parseGGUF(fused(7 * dh)), 'bad').warnings[0], /Fused QKV/);
+  assert.match(String(archFromGGUF(parseGGUF(fused(7 * dh)), 'bad').warnings[0]), /Fused QKV/);
   assert.equal(pickGGUF(['m-Q4_K_M.gguf', 'm-BF16-00001-of-00002.gguf', 'm-BF16-00002-of-00002.gguf', 'mmproj-F16.gguf']), 'm-BF16-00001-of-00002.gguf');
 });
 
@@ -275,7 +276,7 @@ test('family fixes: OPT, GPT-BigCode, Qwen2 window, multimodal tie and vision ga
   assert.equal(mm.multimodal, true);
   const ex = explainHFCount(mm.arch, 1000, 900, { multimodal: true });
   assert.equal(ex.unexplained, 0);
-  assert.match(ex.note, /vision/);
+  assert.match(String(ex.note), /vision/);
 });
 
 test('one deny-list for the loader and the model picker (R7, R12)', async () => {
@@ -331,4 +332,49 @@ test('GGUF download: only partial (206) answers, incremental ranges, all shards 
   assert.equal(ranges[0], 'm-00001-of-00002.gguf:0-2097151');
   assert.equal(ranges[1], 'm-00001-of-00002.gguf:2097152-4194303');
   await assert.rejects(fetchGGUFHeader('m-00002-of-00002.gguf', { fetchFn: fake('ignore') }), /ignored the byte-range/);
+});
+
+// R21: interface language. Every key the engine, the schematic and the import ask for has a Polish
+// entry; symbols and formulas are never translated; messages kept in state follow the language.
+test('Polish interface: no missing keys, formulas untouched, messages follow the language', async () => {
+  const { setLang, missing, msg, t } = await import('../js/i18n.js');
+  const { archDiagram } = await import('../js/viz.js');
+  const { METHODS, PRECISIONS, OPTIMIZERS } = await import('../js/engine.js');
+  const { FIELDS } = await import('../js/model.js');
+  const { PL } = await import('../js/i18n_pl.js');
+  try {
+    setLang('pl');
+    missing.clear();
+    const base = normalizeArch(preset('Qwen3 8B'));
+    const archs = [...presets.map((p) => normalizeArch(p.arch)),
+      normalizeArch({ ...base, pos: 'learned', qkv_bias: true, o_bias: true, mlp_bias: true, qk_norm: 'full', mlp: 'standard', tie: false, norm: 'layernorm', N_norm: 4, W: 512, L_swa: 4 }),
+      normalizeArch({ ...base, n_kv: 1, E: 8, k: 2, ff_e: 512, S: 1, ff_s: 512, L_moe: 2 }),
+      normalizeArch({ ...base, E: 4, k: 9, L_moe: 999, n_kv: 99, L_swa: 999, W: 0, d: 0 })];
+    for (const a of archs) for (const method of Object.keys(METHODS)) for (const prec of Object.keys(PRECISIONS)) for (const opt of Object.keys(OPTIMIZERS)) {
+      const r = compute(a, sc({ method, prec, opt, attn: 'eager', loss: 'standard', ckpt: false, dq: false }), { hf_params: 1, count_src: 'gguf', modified: true });
+      r.notes.map(String);
+      archDiagram(r.arch);
+    }
+    for (const f of FIELDS) [f.label, f.group, ...(f.options ?? []).map((o) => o[1])].forEach((k) => t(k));
+    assert.deepEqual([...missing], []);
+    const r = compute(base, sc());
+    // Labels are Polish, formulas and ids stay as in English.
+    assert.equal(row(r.params, 'P_total').label, 'Parametry łącznie');
+    assert.equal(row(r.params, 'P_attn').formula, compute(base, sc()).params.find((x) => x.id === 'P_attn').formula);
+    // Placeholders survive translation, symbols and names are kept in every entry.
+    for (const [en, pl] of Object.entries(PL)) {
+      const ph = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+      assert.equal(ph(pl), ph(en), en);
+      for (const word of ['LoRA', 'QLoRA', 'GQA', 'MoE', 'RoPE', 'KV cache', 'FlashAttention', 'AdamW', 'RMSNorm', 'safetensors', 'n_kv', 'd_h'])
+        if (en.includes(word)) assert.ok(pl.includes(word), `${word} kept in: ${en}`);
+    }
+    // A message created in English is shown in Polish after the switch, and serializes in English.
+    setLang('en');
+    const m = msg('k = {k} is more than E = {E}: k = E is used.', { k: 9, E: 4 });
+    setLang('pl');
+    assert.equal(String(m), 'k = 9 jest większe niż E = 4: użyto k = E.');
+    assert.equal(JSON.stringify([m]), '["k = 9 is more than E = 4: k = E is used."]');
+  } finally {
+    setLang('en');
+  }
 });

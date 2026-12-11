@@ -1,3 +1,5 @@
+import { msg, LocError } from './i18n.js';
+
 // Architecture description used by the calculator, and conversion from a
 // Hugging Face config.json. Only decoder-only Transformers are supported.
 
@@ -81,33 +83,33 @@ export function effectiveArch(a) {
   const notes = [];
   for (const f of FIELDS) {
     if (f.type === 'int' && f.min && e[f.key] < f.min) {
-      notes.push(`${f.sym} = ${e[f.key]} is below its minimum: ${f.min} is used.`);
+      notes.push(msg('{sym} = {v} is below its minimum: {min} is used.', { sym: f.sym, v: e[f.key], min: f.min }));
       e[f.key] = f.min;
     }
   }
   if (e.n_kv > e.n_q) {
-    notes.push(`n_kv = ${e.n_kv} is more than n_q = ${e.n_q}: n_kv = n_q is used.`);
+    notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
   } else if (e.n_q % e.n_kv) {
-    notes.push(`n_q = ${e.n_q} is not a multiple of n_kv = ${e.n_kv}: query heads do not split evenly into groups.`);
+    notes.push(msg('n_q = {n_q} is not a multiple of n_kv = {n_kv}: query heads do not split evenly into groups.', e));
   }
   if (e.E === 0) {
     e.k = 0;
     e.L_moe = 0;
   } else {
-    if (e.k > e.E) { notes.push(`k = ${e.k} is more than E = ${e.E}: k = E is used.`); e.k = e.E; }
-    if (e.L_moe > e.L) { notes.push(`L_moe = ${e.L_moe} is more than L = ${e.L}: L_moe = L is used.`); e.L_moe = e.L; }
-    if (e.L_moe === 0) notes.push('E > 0 but L_moe = 0: every layer uses the dense MLP.');
+    if (e.k > e.E) { notes.push(msg('k = {k} is more than E = {E}: k = E is used.', e)); e.k = e.E; }
+    if (e.L_moe > e.L) { notes.push(msg('L_moe = {L_moe} is more than L = {L}: L_moe = L is used.', e)); e.L_moe = e.L; }
+    if (e.L_moe === 0) notes.push(msg('E > 0 but L_moe = 0: every layer uses the dense MLP.'));
     else {
-      if (e.k === 0) notes.push('k = 0: no expert is active for a token.');
-      if (e.ff_e === 0) notes.push('ff_e = 0: the experts have no parameters.');
+      if (e.k === 0) notes.push(msg('k = 0: no expert is active for a token.'));
+      if (e.ff_e === 0) notes.push(msg('ff_e = 0: the experts have no parameters.'));
     }
   }
   if (e.W === 0) {
-    if (e.L_swa > 0) notes.push(`W = 0: no sliding window, so L_swa = ${e.L_swa} is ignored.`);
+    if (e.L_swa > 0) notes.push(msg('W = 0: no sliding window, so L_swa = {L_swa} is ignored.', e));
     e.L_swa = 0;
   } else if (e.L_swa > e.L) {
-    notes.push(`L_swa = ${e.L_swa} is more than L = ${e.L}: L_swa = L is used.`);
+    notes.push(msg('L_swa = {L_swa} is more than L = {L}: L_swa = L is used.', e));
     e.L_swa = e.L;
   }
   return { arch: e, notes };
@@ -125,8 +127,8 @@ export function unsupportedListing(mt, name) {
 
 export function unsupportedReason(mt) {
   if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
-  if (/^(deepseek|kimi|longcat)/.test(mt)) return `${mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.`;
-  return `${mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.`;
+  if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.', { mt }];
+  return ['{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.', { mt }];
 }
 
 // Families whose HF config class defaults tie_word_embeddings to false.
@@ -145,16 +147,16 @@ const GATED_MLP = new Set([
 export function fromHFConfig(raw, name) {
   const warnings = [];
   const c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
-  if (raw.text_config) warnings.push('Multimodal config: only the text model (text_config) is counted.');
+  if (raw.text_config) warnings.push(msg('Multimodal config: only the text model (text_config) is counted.'));
   // model_type is untrusted text (pasted configs): bounded before it appears in any message.
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
-  if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
+  if (c.kv_lora_rank != null) throw new LocError('{mt}: multi-head latent attention (MLA) is not supported yet.', { mt });
   const why = unsupportedReason(mt);
-  if (why) throw new Error(why);
+  if (why) throw new LocError(...why);
   const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention'];
   if (Array.isArray(c.layer_types) && c.layer_types.some((t) => !ATTN_LAYERS.includes(t))) {
-    throw new Error(`${mt}: hybrid layers (${[...new Set(c.layer_types)].join(', ')}) are not supported.`);
+    throw new LocError('{mt}: hybrid layers ({types}) are not supported.', { mt, types: cleanText([...new Set(c.layer_types)].join(', '), '?') });
   }
 
   const pick = (...keys) => { for (const k of keys) if (c[k] != null) return c[k]; return undefined; };
@@ -162,7 +164,7 @@ export function fromHFConfig(raw, name) {
   const L = pick('num_hidden_layers', 'n_layer', 'num_layers');
   const n_q = pick('num_attention_heads', 'n_head');
   const V = pick('vocab_size');
-  if (!d || !L || !n_q || !V) throw new Error('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
+  if (!d || !L || !n_q || !V) throw new LocError('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
   // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
   const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
@@ -171,8 +173,8 @@ export function fromHFConfig(raw, name) {
   // OPT's learned position table has two extra rows (an offset of 2).
   if (mt === 'opt') {
     P += 2;
-    warnings.push(`OPT: the learned position table has max_position_embeddings + 2 rows, so P = ${P}.`);
-    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.');
+    warnings.push(msg('OPT: the learned position table has max_position_embeddings + 2 rows, so P = {P}.', { P }));
+    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push(msg('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.'));
   }
 
   // A multimodal config may set tie_word_embeddings at the top level only.
@@ -180,13 +182,13 @@ export function fromHFConfig(raw, name) {
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
     if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$/.test(mt)) {
-      warnings.push(`tie_word_embeddings not set: assumed ${tie} (Transformers default).`);
+      warnings.push(msg('tie_word_embeddings not set: assumed {tie} (Transformers default).', { tie }));
     }
   }
 
   let mlp = 'gated';
   if (STANDARD_MLP.has(mt)) mlp = 'standard';
-  else if (!GATED_MLP.has(mt)) warnings.push(`Unknown family "${mt}": assumed gated MLP (3 matrices). Check the MLP type.`);
+  else if (!GATED_MLP.has(mt)) warnings.push(msg('Unknown family "{mt}": assumed gated MLP (3 matrices). Check the MLP type.', { mt }));
 
   const isGpt2 = mt === 'gpt2' || mt === 'gpt_bigcode';
   const isOpt = mt === 'opt';
@@ -251,9 +253,9 @@ export function fromHFConfig(raw, name) {
     if (c.shared_expert_intermediate_size) {
       S = 1;
       ff_s = c.shared_expert_intermediate_size;
-      warnings.push('Shared-expert gate (d × 1 per layer) is not counted.');
+      warnings.push(msg('Shared-expert gate (d × 1 per layer) is not counted.'));
     }
-    if (c.router_bias || mt === 'gpt_oss') warnings.push('Router and expert biases are not counted.');
+    if (c.router_bias || mt === 'gpt_oss') warnings.push(msg('Router and expert biases are not counted.'));
   }
 
   const arch = normalizeArch({
@@ -269,13 +271,13 @@ export function fromHFConfig(raw, name) {
 export function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   if (hf == null || hf === ours) return { note: null, unexplained: 0 };
   if (multimodal && hf > ours) {
-    return { note: `the Hub count covers the whole multimodal model: P_hf − P_total = ${hf - ours} parameters sit outside the text model (vision encoder, projector)`, unexplained: 0 };
+    return { note: msg('the Hub count covers the whole multimodal model: P_hf − P_total = {gap} parameters sit outside the text model (vision encoder, projector)', { gap: hf - ours }), unexplained: 0 };
   }
   if (arch.tie && hf - ours === arch.V * arch.d) {
-    return { note: 'safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d', unexplained: 0 };
+    return { note: msg('safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d'), unexplained: 0 };
   }
   if (hf - ours === arch.L * arch.P * arch.P) {
-    return { note: 'safetensors also stores L causal-mask buffers of P × P values, which are not parameters', unexplained: 0 };
+    return { note: msg('safetensors also stores L causal-mask buffers of P × P values, which are not parameters'), unexplained: 0 };
   }
   return { note: null, unexplained: hf - ours };
 }

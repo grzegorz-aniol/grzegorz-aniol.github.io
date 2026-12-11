@@ -3,7 +3,8 @@
 // metadata key/values and the tensor list with shapes, never the weights.
 // Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
 
-import { normalizeArch } from './model.js';
+import { normalizeArch, cleanText } from './model.js';
+import { msg, LocError } from './i18n.js';
 
 export class NeedMoreBytes extends Error {}
 
@@ -38,7 +39,7 @@ export function parseGGUF(buf) {
       case 10: v = Number(dv.getBigUint64(p, true)); break;
       case 11: v = Number(dv.getBigInt64(p, true)); break;
       case 12: v = dv.getFloat64(p, true); break;
-      default: throw new Error(`GGUF: unknown value type ${t}`);
+      default: throw new LocError('GGUF: unknown value type {t}.', { t });
     }
     p += SIZES[t];
     return v;
@@ -56,7 +57,7 @@ export function parseGGUF(buf) {
         for (let i = 0; i < Math.min(count, 64); i++) head.push(scalar(et));
         p += (count - Math.min(count, 64)) * SIZES[et];
       } else {
-        throw new Error(`GGUF: nested arrays are not supported`);
+        throw new LocError('GGUF: nested arrays are not supported.');
       }
       return { count, head };
     }
@@ -64,10 +65,10 @@ export function parseGGUF(buf) {
   };
 
   need(4);
-  if (dv.getUint32(0, true) !== 0x46554747) throw new Error('Not a GGUF file (bad magic).');
+  if (dv.getUint32(0, true) !== 0x46554747) throw new LocError('Not a GGUF file (bad magic).');
   p = 4;
   const version = u32();
-  if (version < 2) throw new Error(`GGUF version ${version} is too old.`);
+  if (version < 2) throw new LocError('GGUF version {version} is too old.', { version });
   const nTensors = u64();
   const nKv = u64();
   const kv = {};
@@ -97,29 +98,30 @@ const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 // GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
 export function archFromGGUF({ kv, tensors }, name) {
   const warnings = [];
-  const a = kv['general.architecture'];
+  // Untrusted text from the file: bounded before it reaches any message.
+  const a = cleanText(kv['general.architecture'], '?', 60);
   const get = (k) => first(kv[`${a}.${k}`]);
   const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
   const has = (n) => n in T;
 
   if (tensors.some((t) => /ssm_|attn_kv_a_mqa|time_mix|shortconv|conv1d/.test(t.name))) {
-    throw new Error(`${a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.`);
+    throw new LocError('{a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.', { a });
   }
   const emb = T['token_embd.weight'];
-  if (!emb) throw new Error('GGUF has no token_embd.weight tensor.');
+  if (!emb) throw new LocError('GGUF has no token_embd.weight tensor.');
   const d = get('embedding_length') ?? emb.shape[0];
   const V = emb.shape[1];
   const L = get('block_count');
   const n_q = get('attention.head_count');
   const n_kv = get('attention.head_count_kv') ?? n_q;
-  if (!L || !n_q) throw new Error(`GGUF metadata lacks ${a}.block_count or ${a}.attention.head_count.`);
+  if (!L || !n_q) throw new LocError('GGUF metadata lacks {a}.block_count or {a}.attention.head_count.', { a });
   const q = T['blk.0.attn_q.weight'];
   const d_h = get('attention.key_length') ?? (q ? q.shape[1] / n_q : d / n_q);
   // A fused Q/K/V tensor hides the split; it is fine when its width equals (n_q + 2 · n_kv) · d_h.
   const qkv = T['blk.0.attn_qkv.weight'];
   const qkvWidth = (n_q + 2 * n_kv) * (get('attention.key_length') ?? d / n_q);
   if (qkv && qkv.shape[1] !== qkvWidth) {
-    warnings.push(`Fused QKV tensor is ${qkv.shape[1]} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = ${qkvWidth}: check the attention fields.`);
+    warnings.push(msg('Fused QKV tensor is {w} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = {exp}: check the attention fields.', { w: qkv.shape[1], exp: qkvWidth }));
   }
 
   const qn = T['blk.0.attn_q_norm.weight'];
@@ -152,17 +154,17 @@ export function archFromGGUF({ kv, tensors }, name) {
     norm, N_norm, pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
   });
-  if (kv[`${a}.attention.sliding_window`]) warnings.push('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.');
+  if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);
   // Tensors the calculator has no formula for (e.g. per-layer scalars of a custom block).
   const groups = {};
   for (const t of tensors.filter((x) => !KNOWN.test(x.name))) {
-    const g = t.name.replace(/^blk\.\d+\./, '').replace(/\.(weight|bias)$/, '');
+    const g = cleanText(t.name.replace(/^blk\.\d+\./, '').replace(/\.(weight|bias)$/, ''), '?', 60);
     groups[g] = groups[g] ?? { tensors: 0, params: 0 };
     groups[g].tensors++;
     groups[g].params += numel(t);
   }
-  const extra = Object.entries(groups).map(([g, x]) => `${g} (${x.tensors} tensor${x.tensors > 1 ? 's' : ''}, ${x.params} values)`);
+  const extra = Object.entries(groups).slice(0, 20).map(([g, x]) => msg('{g} ({tensors} tensors, {params} values)', { g, ...x }));
   const extraParams = Object.values(groups).reduce((s, x) => s + x.params, 0);
   return { arch, warnings, params, extra, extraParams };
 }
@@ -175,10 +177,10 @@ export async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
   for (let size = 2 ** 21; size <= 2 ** 26; size *= 2) {
     const ctrl = new AbortController();
     const res = await fetchFn(url, { headers: { Range: `bytes=${buf.length}-${size - 1}` }, signal: ctrl.signal });
-    if (res.status === 416) throw new Error('GGUF header is truncated: the file ends before the tensor list does.');
+    if (res.status === 416) throw new LocError('GGUF header is truncated: the file ends before the tensor list does.');
     if (res.status !== 206) {
       ctrl.abort();
-      throw new Error(res.ok ? 'The server ignored the byte-range request; the calculator never downloads whole weight files.' : `GGUF download: HTTP ${res.status}`);
+      throw res.ok ? new LocError('The server ignored the byte-range request; the calculator never downloads whole weight files.') : new LocError('GGUF download: HTTP {status}', { status: res.status });
     }
     const part = new Uint8Array(await res.arrayBuffer());
     const next = new Uint8Array(buf.length + part.length);
@@ -192,7 +194,7 @@ export async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
       if (!(err instanceof NeedMoreBytes) || buf.byteLength < size) throw err;
     }
   }
-  throw new Error('GGUF header is larger than 64 MiB.');
+  throw new LocError('GGUF header is larger than 64 MiB.');
 }
 
 // A model split into shards (name-00001-of-00003.gguf) lists its tensors across all of them:
@@ -203,7 +205,7 @@ export async function fetchGGUFModel(file, urlOf, opts) {
   const out = { ...first, shards: 1 };
   if (n <= 1) return out;
   const m = file.match(/-(\d{5})-of-(\d{5})\.gguf$/);
-  if (!m || n > 256) return { ...out, splitWarning: `This GGUF is split into ${n} shards, but the shard names are not standard: only the first shard's tensors are counted.` };
+  if (!m || n > 256) return { ...out, splitWarning: msg("This GGUF is split into {n} shards, but the shard names are not standard: only the first shard's tensors are counted.", { n }) };
   for (let k = 2; k <= n; k++) {
     const h = await fetchGGUFHeader(urlOf(file.replace(m[0], `-${String(k).padStart(5, '0')}-of-${m[2]}.gguf`)), opts);
     out.tensors = out.tensors.concat(h.tensors);

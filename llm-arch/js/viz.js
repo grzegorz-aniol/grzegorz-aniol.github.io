@@ -1,6 +1,8 @@
 // Visuals: an architecture schematic (SVG) and stacked bars on a shared scale.
 // Every fact drawn here is also listed as a number in the results table.
 
+import { t } from './i18n.js';
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -37,13 +39,13 @@ export function archDiagram(a) {
   const normBox = (x, w, text) => box(x, w, 30, PARAM_SLOTS.norm, text);
   const normName = a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
 
-  center(y + 12, 'token ids');
+  center(y + 12, t('token ids'));
   y += 16;
   arrow();
-  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.emb, 'Token embedding', [`V × d = ${n(a.V)} × ${n(a.d)}`]);
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.emb, t('Token embedding'), [`V × d = ${n(a.V)} × ${n(a.d)}`]);
   if (a.pos === 'learned') {
     arrow();
-    box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.pos, 'Position embedding (learned)', [`P × d = ${n(a.P)} × ${n(a.d)}`]);
+    box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.pos, t('Position embedding (learned)'), [`P × d = ${n(a.P)} × ${n(a.d)}`]);
   }
   arrow();
 
@@ -51,15 +53,15 @@ export function archDiagram(a) {
   const blockTop = y;
   y += 34;
   const bx = pad + 12;
-  if (a.N_norm >= 1) { normBox(bx, inner, `${normName} (pre-attention)`); y += GAP; }
+  if (a.N_norm >= 1) { normBox(bx, inner, t('{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
-  const type = a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention';
+  const type = t(a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention');
   const qpg = Math.max(1, Math.round(a.n_q / a.n_kv));
   const extras = [];
   if (a.qk_norm !== 'none') extras.push('QK-norm');
-  if (a.L_swa) extras.push(`window ${n(a.W)} in ${a.L_swa}/${a.L} layers`);
-  if (a.qkv_bias || a.o_bias) extras.push('biases');
-  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, `${qpg} query head${qpg > 1 ? 's' : ''} per KV head`];
+  if (a.L_swa) extras.push(t('window {W} in {L_swa}/{L} layers', { W: n(a.W), L_swa: a.L_swa, L: a.L }));
+  if (a.qkv_bias || a.o_bias) extras.push(t('biases'));
+  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, t('query heads per KV head: {q}', { q: qpg })];
   if (extras.length) lines.push(extras.join(' · '));
   // Head glyphs: circles are query heads, the bar under each group is its shared KV head.
   const drawHeads = a.n_q <= 64 && a.n_kv <= a.n_q;
@@ -78,19 +80,19 @@ export function archDiagram(a) {
   }
   y += GAP;
   // Norm placement: 1 = pre-attention; 2 adds pre-MLP; 3 adds post-attention; 4 adds post-MLP.
-  if (a.N_norm >= 3) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
-  if (a.N_norm >= 2) { normBox(bx, inner, `${normName} (pre-MLP)`); y += GAP; }
+  if (a.N_norm >= 3) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
+  if (a.N_norm >= 2) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
-  const mlpName = a.mlp === 'gated' ? 'Gated MLP (SwiGLU / GeGLU)' : 'MLP';
+  const mlpName = a.mlp === 'gated' ? t('Gated MLP (SwiGLU / GeGLU)') : 'MLP';
   // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
   if (a.E > 0 && a.L_moe > 0) {
-    const mLines = [`E = ${a.E} experts, k = ${a.k} active per token`, `each expert: d → ff_e → d = ${n(a.d)} → ${n(a.ff_e)} → ${n(a.d)}`];
-    if (a.S) mLines.push(`+ ${a.S} shared expert${a.S > 1 ? 's' : ''} (ff_s = ${n(a.ff_s)})`);
-    if (a.L_moe < a.L) mLines.push(`MoE in ${a.L_moe} of ${a.L} layers, dense MLP in the rest`);
+    const mLines = [t('E = {E} experts, k = {k} active per token', a), t('each expert: d → ff_e → d = {d} → {ff_e} → {d}', { d: n(a.d), ff_e: n(a.ff_e) })];
+    if (a.S) mLines.push(t('+ shared experts: {S} (ff_s = {ff_s})', { S: a.S, ff_s: n(a.ff_s) }));
+    if (a.L_moe < a.L) mLines.push(t('MoE in {L_moe} of {L} layers, dense MLP in the rest', a));
     const grid = a.E <= 256;
     const cols = Math.floor((inner - 30) / 11);
     const gRows = grid ? Math.ceil(a.E / cols) : 0;
-    const top = box(bx, inner, boxH(mLines.length, gRows ? gRows * 11 + 6 : 0), PARAM_SLOTS.moe, `Mixture of experts (${a.mlp === 'gated' ? 'gated MLP' : 'MLP'})`, mLines);
+    const top = box(bx, inner, boxH(mLines.length, gRows ? gRows * 11 + 6 : 0), PARAM_SLOTS.moe, t(a.mlp === 'gated' ? 'Mixture of experts (gated MLP)' : 'Mixture of experts (MLP)'), mLines);
     const gy0 = top + 30 + mLines.length * LINE + 2;
     for (let e = 0; e < (grid ? a.E : 0); e++) {
       const x = bx + 15 + (e % cols) * 11;
@@ -98,25 +100,25 @@ export function archDiagram(a) {
       parts.push(`<rect x="${x}" y="${yy}" width="8" height="8" rx="1.5" class="${e < a.k ? '' : 'd-off'}" style="${e < a.k ? `fill:var(--c${PARAM_SLOTS.moe})` : `stroke:var(--c${PARAM_SLOTS.moe})`}"/>`);
     }
   } else {
-    box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, `${a.mlp === 'gated' ? 3 : 2} matrices${a.mlp_bias ? ' with biases' : ''}`]);
+    box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, t(a.mlp_bias ? '{n} matrices with biases' : '{n} matrices', { n: a.mlp === 'gated' ? 3 : 2 })]);
   }
-  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, `${normName} (post-MLP)`); }
+  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, t('{norm} (post-MLP)', { norm: normName })); }
   y += 14;
   parts.push(`<rect x="${pad}" y="${blockTop}" width="${W - 2 * pad}" height="${y - blockTop}" rx="9" class="d-block"/>`);
-  label(pad + 12, blockTop + 22, `Transformer block × L = ${a.L}`, 'd-t d-strong');
+  label(pad + 12, blockTop + 22, t('Transformer block × L = {L}', a), 'd-t d-strong');
   arrow();
 
-  normBox(pad, W - 2 * pad, `Final ${normName}`);
+  normBox(pad, W - 2 * pad, t('Final {norm}', { norm: normName }));
   arrow();
-  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? 'LM head (tied to the embedding)' : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
   arrow();
-  center(y + 10, 'next-token logits');
+  center(y + 10, t('next-token logits'));
   y += 18;
 
   // Block frame first so boxes draw on top of it.
   const frameIdx = parts.findIndex((p) => p.includes('d-block'));
   const [frame] = parts.splice(frameIdx, 1);
-  return `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="Architecture schematic of ${esc(a.name)}">${frame}${parts.join('')}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="${esc(t('Architecture schematic of {name}', { name: a.name }))}">${frame}${parts.join('')}</svg>`;
 }
 
 // series: [{ name, total, segments: [[key, label, value], ...] }]; segment order fixes the colors.

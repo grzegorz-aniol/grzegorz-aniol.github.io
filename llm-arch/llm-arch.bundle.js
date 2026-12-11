@@ -493,6 +493,468 @@ window.__LLM_ARCH_PRESETS = [
  }
 ];
 const __m = {};
+__m.i18n_pl = (() => {
+// Polish interface texts, keyed by the English text (see i18n.js). Generated from a reviewed
+// list; symbols, formulas, formal abbreviations and established technical names stay untranslated.
+
+const PL = {
+  "LLM architecture calculator": "Kalkulator architektury LLM",
+  "Failed to start: {m}": "Nie udało się uruchomić: {m}",
+  "Second model": "Drugi model",
+  "Turn on “Compare two models” to add one.": "Włącz „Porównaj dwa modele”, aby go dodać.",
+  "choose a preset…": "wybierz preset…",
+  "Custom (default values)": "Własny (wartości domyślne)",
+  "Custom": "Własny",
+  "Pasted config": "Wklejony config",
+  "Imported": "Zaimportowany",
+  "Preset": "Preset",
+  "Hugging Face owner": "Właściciel na Hugging Face",
+  "choose an owner…": "wybierz właściciela…",
+  "other owner…": "inny właściciel…",
+  "Model": "Model",
+  "choose an owner first": "najpierw wybierz właściciela",
+  "Owner name on Hugging Face": "Nazwa właściciela na Hugging Face",
+  "e.g. meta-llama": "np. meta-llama",
+  "List models": "Pokaż modele",
+  "Text LLMs only": "Tylko tekstowe LLM",
+  "Show": "Pokaż",
+  "top {n}": "top {n}",
+  "all": "wszystkie",
+  "by downloads (30 days)": "wg pobrań (30 dni)",
+  "Or any repo": "Albo dowolne repo",
+  "org/model or a huggingface.co URL": "org/model albo adres huggingface.co",
+  "Load": "Wczytaj",
+  "Paste": "Wklej",
+  "Ctrl+V: an llm-arch model spec or a config.json": "Ctrl+V: spec modelu llm-arch albo config.json",
+  "Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.": "Pola ekspertów (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) pojawiają się, gdy E &gt; 0.",
+  "on": "włączone",
+  "off": "wyłączone",
+  "Changed by hand. Loaded value: {was}. Click, or press Esc in the field, to restore it.": "Zmienione ręcznie. Wartość wczytana: {was}. Kliknij albo naciśnij Esc w polu, aby ją przywrócić.",
+  "changed: {n}": "zmienione: {n}",
+  "Restore this group": "Przywróć tę grupę",
+  "Loaded from a pasted llm-arch model spec.": "Wczytano z wklejonego speca modelu llm-arch.",
+  "Loaded from a pasted config.json.": "Wczytano z wklejonego config.json.",
+  "Pasted text: {reason}.": "Wklejony tekst: {reason}.",
+  "No model loaded": "Brak modelu",
+  "No model loaded.": "Brak modelu.",
+  "no model loaded": "brak modelu",
+  "Loading {repo} failed.": "Nie udało się wczytać {repo}.",
+  "Choose a preset, or a model from the lists below.": "Wybierz preset albo model z list poniżej.",
+  "GGUF tensor count: {n}": "Liczba z tensorów GGUF: {n}",
+  "Hugging Face count: {n}": "Liczba z Hugging Face: {n}",
+  "no reference count": "brak liczby referencyjnej",
+  "modified ({n})": "zmieniony ({n})",
+  "{name} (modified)": "{name} (zmieniony)",
+  "Put every field back to its loaded value": "Przywróć wszystkim polom wartości wczytane",
+  "Restore all": "Przywróć wszystko",
+  "Copy this model as JSON, to paste into a card here or elsewhere": "Skopiuj ten model jako JSON, aby wkleić go do karty tutaj albo gdzie indziej",
+  "Copy spec": "Kopiuj spec",
+  "Empty this card": "Wyczyść tę kartę",
+  "Clear": "Wyczyść",
+  "Copied": "Skopiowano",
+  "Copy failed": "Nie udało się skopiować",
+  "loading…": "wczytywanie…",
+  "Loading the model list…": "Wczytywanie listy modeli…",
+  "choose a model ({n})…": "wybierz model ({n})…",
+  "gated": "z ograniczonym dostępem",
+  "not supported": "nieobsługiwany",
+  "{owner}: the {shown} most downloaded of {matching} full-precision text LLMs, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).": "{owner}: najczęściej pobierane z tekstowych LLM w pełnej precyzji, pokazane {shown} z {matching}, posortowane wg nazwy (repozytoriów łącznie: {total}; kopie skwantyzowane, adaptery i tokenizery ukryte).",
+  "{owner}: the {shown} most downloaded of {matching} full-precision models, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).": "{owner}: najczęściej pobierane z modeli w pełnej precyzji, pokazane {shown} z {matching}, posortowane wg nazwy (repozytoriów łącznie: {total}; kopie skwantyzowane, adaptery i tokenizery ukryte).",
+  "Not supported (MLA, hybrid or non-Transformer): {n}.": "Nieobsługiwane (MLA, hybrydy albo nie-Transformery): {n}.",
+  "Pick one in “Model”.": "Wybierz jeden w polu „Model”.",
+  "could not load the list": "nie udało się wczytać listy",
+  "Give a repo as org/model.": "Podaj repo w postaci org/model.",
+  "Loading…": "Wczytywanie…",
+  "{repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.": "{repo}: nie istnieje, jest prywatne albo ma ograniczony dostęp (wymaga logowania do Hugging Face). Sprawdź nazwę; dla modelu z ograniczonym dostępem wklej jego config.json w polu „Wklej” albo wczytaj publiczną kopię.",
+  "config.json: HTTP {status}": "config.json: HTTP {status}",
+  "Our count differs from Hugging Face by {n} parameters: check the fields.": "Nasza liczba parametrów różni się od Hugging Face o {n}: sprawdź pola.",
+  "No config.json, and the repo info failed: HTTP {status}": "Brak config.json, a informacje o repo nie wczytały się: HTTP {status}",
+  "This repo has no config.json and no .gguf file. Its base model is {base}: try loading that.": "To repo nie ma config.json ani pliku .gguf. Jego model bazowy to {base}: spróbuj wczytać ten.",
+  "This repo has no config.json and no .gguf file.": "To repo nie ma config.json ani pliku .gguf.",
+  "No config.json: reading the header of {file}…": "Brak config.json: czytam nagłówek {file}…",
+  "No config.json in this repo: the architecture was read from the headers of all {n} shards of {file} ({mib} MiB downloaded, no weights).": "To repo nie ma config.json: architekturę odczytano z nagłówków wszystkich części {file} (części: {n}; pobrano {mib} MiB, bez wag).",
+  "No config.json in this repo: the architecture was read from the header of {file} ({mib} MiB downloaded, no weights).": "To repo nie ma config.json: architekturę odczytano z nagłówka {file} (pobrano {mib} MiB, bez wag).",
+  "sum of all tensor sizes in the header": "suma rozmiarów wszystkich tensorów z nagłówka",
+  "sum of all tensor sizes in the header; includes {n} values in tensors the calculator does not model: {list}": "suma rozmiarów wszystkich tensorów z nagłówka; obejmuje {n} wartości w tensorach, których kalkulator nie modeluje: {list}",
+  "{g} ({tensors} tensors, {params} values)": "{g} (tensory: {tensors}, wartości: {params})",
+  "Our count differs from the GGUF tensors by {n} parameters beyond the unmodelled tensors: check the fields.": "Nasza liczba parametrów różni się od tensorów GGUF o {n} ponad niemodelowane tensory: sprawdź pola.",
+  "Unexpected error: {m}": "Nieoczekiwany błąd: {m}",
+  "Hugging Face: HTTP {status}": "Hugging Face: HTTP {status}",
+  "Inference": "Inferencja",
+  "Training": "Trening",
+  "LoRA / QLoRA": "LoRA / QLoRA",
+  "Context tokens (prompt + output)": "Tokeny kontekstu (prompt + odpowiedź)",
+  "Concurrent sequences": "Równoległe sekwencje",
+  "Weight precision": "Precyzja wag",
+  "KV-cache precision": "Precyzja KV cache",
+  "4-bit": "4 bity",
+  "8-bit": "8 bitów",
+  "Method": "Metoda",
+  "Precision (full training)": "Precyzja (pełny trening)",
+  "Optimizer": "Optymalizator",
+  "Micro-batch size": "Rozmiar mikropaczki",
+  "Sequence length": "Długość sekwencji",
+  "Gradient checkpointing": "Gradient checkpointing",
+  "Attention kernel": "Kernel atencji",
+  "FlashAttention / memory-efficient SDPA": "FlashAttention / oszczędne pamięciowo SDPA",
+  "eager (materializes s × s)": "eager (tworzy macierz s × s)",
+  "Cross-entropy": "Entropia krzyżowa",
+  "standard (full logits)": "standardowa (pełne logity)",
+  "fused / chunked (e.g. Liger)": "fused / dzielona na kawałki (np. Liger)",
+  "Framework overhead, %": "Narzut frameworka, %",
+  "LoRA rank": "Rząd LoRA",
+  "Adapt attention (Q, K, V, O)": "Adaptuj atencję (Q, K, V, O)",
+  "Adapt MLP / experts": "Adaptuj MLP / ekspertów",
+  "Double quantization": "Podwójna kwantyzacja",
+  "Default: {d}. Click, or press Esc in the field, to restore it.": "Domyślnie: {d}. Kliknij albo naciśnij Esc w polu, aby przywrócić.",
+  "Reset scenario ({n})": "Resetuj scenariusz ({n})",
+  "Put every scenario field back to its default": "Przywróć wszystkim polom scenariusza wartości domyślne",
+  "differs": "różni się",
+  "approximate estimate": "przybliżone oszacowanie",
+  "B vs A": "B wobec A",
+  "Quantity": "Wielkość",
+  "Higher than {o}: {a} vs {b}": "Więcej niż w {o}: {a} wobec {b}",
+  "Lower than {o}: {a} vs {b}": "Mniej niż w {o}: {a} wobec {b}",
+  "Differs from {o}": "Różni się od {o}",
+  "Training memory, one GPU: {m}": "Pamięć treningu, jedno GPU: {m}",
+  "Architecture properties": "Własności architektury",
+  "Parameters": "Parametry",
+  "Inference memory": "Pamięć inferencji",
+  "Training memory": "Pamięć treningu",
+  "Dimensions": "Wymiary",
+  "Attention": "Atencja",
+  "MLP / MoE": "MLP / MoE",
+  "Other": "Inne",
+  "Vocabulary size": "Rozmiar słownika",
+  "Hidden size": "Wymiar ukryty",
+  "Layers": "Warstwy",
+  "Max context (positions)": "Maks. kontekst (pozycje)",
+  "Query heads": "Głowice zapytań",
+  "KV heads": "Głowice KV",
+  "n_kv = n_q: MHA, n_kv = 1: MQA, otherwise GQA": "n_kv = n_q: MHA, n_kv = 1: MQA, w pozostałych przypadkach GQA",
+  "Head dim": "Wymiar głowicy",
+  "Q/K/V bias": "Bias Q/K/V",
+  "Output proj. bias": "Bias projekcji wyjściowej",
+  "QK-norm": "QK-norm",
+  "none": "brak",
+  "per head (d_h)": "na głowicę (d_h)",
+  "full projection": "cała projekcja",
+  "Sliding window (0 = none)": "Okno przesuwne (0 = brak)",
+  "Sliding-window layers": "Warstwy z oknem przesuwnym",
+  "MLP type": "Typ MLP",
+  "gated (SwiGLU / GeGLU), 3 matrices": "bramkowane (SwiGLU / GeGLU), 3 macierze",
+  "standard, 2 matrices": "standardowe, 2 macierze",
+  "Dense MLP size": "Rozmiar gęstego MLP",
+  "MLP bias": "Bias MLP",
+  "Experts (0 = dense)": "Eksperci (0 = model gęsty)",
+  "Active experts per token": "Aktywni eksperci na token",
+  "Expert MLP size": "Rozmiar MLP eksperta",
+  "Shared experts": "Eksperci współdzieleni",
+  "Shared expert MLP size": "Rozmiar MLP eksperta współdzielonego",
+  "MoE layers": "Warstwy MoE",
+  "Norm type": "Typ normalizacji",
+  "RMSNorm (weight)": "RMSNorm (waga)",
+  "LayerNorm (weight + bias)": "LayerNorm (waga + bias)",
+  "Norms per layer": "Normalizacje na warstwę",
+  "Positions": "Pozycje",
+  "RoPE (no parameters)": "RoPE (bez parametrów)",
+  "learned (P × d)": "uczone (P × d)",
+  "Tied embedding / LM head": "Wspólny embedding / LM head",
+  "{sym} = {v} is below its minimum: {min} is used.": "{sym} = {v} jest poniżej minimum: użyto {min}.",
+  "n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.": "n_kv = {n_kv} jest większe niż n_q = {n_q}: użyto n_kv = n_q.",
+  "n_q = {n_q} is not a multiple of n_kv = {n_kv}: query heads do not split evenly into groups.": "n_q = {n_q} nie jest wielokrotnością n_kv = {n_kv}: głowice zapytań nie dzielą się równo na grupy.",
+  "k = {k} is more than E = {E}: k = E is used.": "k = {k} jest większe niż E = {E}: użyto k = E.",
+  "L_moe = {L_moe} is more than L = {L}: L_moe = L is used.": "L_moe = {L_moe} jest większe niż L = {L}: użyto L_moe = L.",
+  "E > 0 but L_moe = 0: every layer uses the dense MLP.": "E > 0, ale L_moe = 0: każda warstwa używa gęstego MLP.",
+  "k = 0: no expert is active for a token.": "k = 0: dla tokenu nie jest aktywny żaden ekspert.",
+  "ff_e = 0: the experts have no parameters.": "ff_e = 0: eksperci nie mają parametrów.",
+  "W = 0: no sliding window, so L_swa = {L_swa} is ignored.": "W = 0: brak okna przesuwnego, więc L_swa = {L_swa} jest pomijane.",
+  "L_swa = {L_swa} is more than L = {L}: L_swa = L is used.": "L_swa = {L_swa} jest większe niż L = {L}: użyto L_swa = L.",
+  "{mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.": "{mt}: multi-head latent attention (MLA) ani niestandardowa atencja nie są jeszcze obsługiwane.",
+  "{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.": "{mt}: to nie jest czysty Transformer (warstwy hybrydowe, state-space, konwolucyjne albo embeddingi na warstwę), nieobsługiwany.",
+  "Multimodal config: only the text model (text_config) is counted.": "Config multimodalny: liczony jest tylko model tekstowy (text_config).",
+  "{mt}: multi-head latent attention (MLA) is not supported yet.": "{mt}: multi-head latent attention (MLA) nie jest jeszcze obsługiwana.",
+  "{mt}: hybrid layers ({types}) are not supported.": "{mt}: warstwy hybrydowe ({types}) nie są obsługiwane.",
+  "Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.": "W configu brakuje hidden_size, num_hidden_layers, num_attention_heads albo vocab_size.",
+  "OPT: the learned position table has max_position_embeddings + 2 rows, so P = {P}.": "OPT: uczona tablica pozycji ma max_position_embeddings + 2 wiersze, więc P = {P}.",
+  "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.": "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) nie są liczone.",
+  "tie_word_embeddings not set: assumed {tie} (Transformers default).": "Brak tie_word_embeddings: przyjęto {tie} (domyślnie w Transformers).",
+  "Unknown family \"{mt}\": assumed gated MLP (3 matrices). Check the MLP type.": "Nieznana rodzina „{mt}”: przyjęto bramkowane MLP (3 macierze). Sprawdź typ MLP.",
+  "Shared-expert gate (d × 1 per layer) is not counted.": "Bramka eksperta współdzielonego (d × 1 na warstwę) nie jest liczona.",
+  "Router and expert biases are not counted.": "Biasy routera i ekspertów nie są liczone.",
+  "the Hub count covers the whole multimodal model: P_hf − P_total = {gap} parameters sit outside the text model (vision encoder, projector)": "liczba z Huba obejmuje cały model multimodalny: P_hf − P_total = {gap} to parametry poza modelem tekstowym (enkoder obrazu, projektor)",
+  "safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d": "safetensors zapisuje wspólny LM head jako osobny tensor: P_hf = P_total + V · d",
+  "safetensors also stores L causal-mask buffers of P × P values, which are not parameters": "safetensors zapisuje też L buforów maski przyczynowej po P × P wartości, które nie są parametrami",
+  "not an llm-arch model spec": "to nie jest spec modelu llm-arch",
+  "spec version {v} is not supported (expected 1)": "wersja speca {v} nie jest obsługiwana (oczekiwano 1)",
+  "the spec has no \"loaded\" architecture": "spec nie ma architektury „loaded”",
+  "invalid values in {fields}": "niepoprawne wartości w {fields}",
+  "The spec lacks {fields}: defaults are used.": "W specu brakuje {fields}: użyto wartości domyślnych.",
+  "Unknown fields ignored: {n}.": "Pominięto nieznane pola: {n}.",
+  "the clipboard is empty": "schowek jest pusty",
+  "the text is larger than 1 MiB": "tekst jest większy niż 1 MiB",
+  "the text is not valid JSON": "tekst nie jest poprawnym JSON-em",
+  "this is neither an llm-arch model spec nor a Hugging Face config.json": "to nie jest ani spec modelu llm-arch, ani config.json z Hugging Face",
+  "GGUF: unknown value type {t}.": "GGUF: nieznany typ wartości {t}.",
+  "GGUF: nested arrays are not supported.": "GGUF: zagnieżdżone tablice nie są obsługiwane.",
+  "Not a GGUF file (bad magic).": "To nie jest plik GGUF (zła sygnatura).",
+  "GGUF version {version} is too old.": "Wersja GGUF {version} jest za stara.",
+  "{a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.": "{a}: to nie jest czysty Transformer (warstwy state-space, latent attention albo konwolucyjne), nieobsługiwany.",
+  "GGUF has no token_embd.weight tensor.": "GGUF nie ma tensora token_embd.weight.",
+  "GGUF metadata lacks {a}.block_count or {a}.attention.head_count.": "W metadanych GGUF brakuje {a}.block_count albo {a}.attention.head_count.",
+  "Fused QKV tensor is {w} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = {exp}: check the attention fields.": "Połączony tensor QKV ma szerokość {w}, a głowice z metadanych dają (n_q + 2 · n_kv) · d_h = {exp}: sprawdź pola atencji.",
+  "The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.": "GGUF deklaruje okno przesuwne, ale nie podaje, które warstwy go używają: KV cache liczony jest dla pełnej długości.",
+  "GGUF header is truncated: the file ends before the tensor list does.": "Nagłówek GGUF jest ucięty: plik kończy się przed końcem listy tensorów.",
+  "The server ignored the byte-range request; the calculator never downloads whole weight files.": "Serwer zignorował żądanie zakresu bajtów; kalkulator nigdy nie pobiera całych plików z wagami.",
+  "GGUF download: HTTP {status}": "Pobieranie GGUF: HTTP {status}",
+  "GGUF header is larger than 64 MiB.": "Nagłówek GGUF jest większy niż 64 MiB.",
+  "This GGUF is split into {n} shards, but the shard names are not standard: only the first shard's tensors are counted.": "Ten GGUF jest podzielony na części ({n}), ale ich nazwy są niestandardowe: liczone są tylko tensory pierwszej części.",
+  "token ids": "identyfikatory tokenów",
+  "Token embedding": "Embedding tokenów",
+  "Position embedding (learned)": "Embedding pozycji (uczony)",
+  "{norm} (pre-attention)": "{norm} (przed atencją)",
+  "{norm} (post-attention)": "{norm} (po atencji)",
+  "{norm} (pre-MLP)": "{norm} (przed MLP)",
+  "{norm} (post-MLP)": "{norm} (po MLP)",
+  "Multi-head attention": "Multi-head attention",
+  "Multi-query attention": "Multi-query attention",
+  "Grouped-query attention": "Grouped-query attention",
+  "window {W} in {L_swa}/{L} layers": "okno {W} w {L_swa}/{L} warstwach",
+  "biases": "biasy",
+  "query heads per KV head: {q}": "głowice zapytań na głowicę KV: {q}",
+  "E = {E} experts, k = {k} active per token": "eksperci: E = {E}, aktywni na token: k = {k}",
+  "each expert: d → ff_e → d = {d} → {ff_e} → {d}": "każdy ekspert: d → ff_e → d = {d} → {ff_e} → {d}",
+  "+ shared experts: {S} (ff_s = {ff_s})": "+ eksperci współdzieleni: {S} (ff_s = {ff_s})",
+  "MoE in {L_moe} of {L} layers, dense MLP in the rest": "MoE w {L_moe} z {L} warstw, w pozostałych gęste MLP",
+  "Mixture of experts (gated MLP)": "Mixture of experts (bramkowane MLP)",
+  "Mixture of experts (MLP)": "Mixture of experts (MLP)",
+  "Gated MLP (SwiGLU / GeGLU)": "Bramkowane MLP (SwiGLU / GeGLU)",
+  "{n} matrices": "{n} macierze",
+  "{n} matrices with biases": "{n} macierze z biasami",
+  "Transformer block × L = {L}": "Blok Transformera × L = {L}",
+  "Final {norm}": "Końcowa {norm}",
+  "LM head (tied to the embedding)": "LM head (wspólny z embeddingiem)",
+  "next-token logits": "logity następnego tokenu",
+  "Architecture schematic of {name}": "Schemat architektury {name}",
+  "Full training / full fine-tuning": "Pełny trening / pełny fine-tuning",
+  "LoRA (frozen BF16 base)": "LoRA (zamrożona baza BF16)",
+  "QLoRA (frozen 4-bit NF4 base)": "QLoRA (zamrożona 4-bitowa baza NF4)",
+  "FP32": "FP32",
+  "BF16 / FP16": "BF16 / FP16",
+  "INT8 / FP8": "INT8 / FP8",
+  "weights, gradients, optimizer states and activations in FP32": "wagi, gradienty, stany optymalizatora i aktywacje w FP32",
+  "BF16 autocast, FP32 weights": "Autocast BF16, wagi FP32",
+  "FP32 weights and gradients, BF16 activations (HF Trainer with bf16=True)": "wagi i gradienty FP32, aktywacje BF16 (HF Trainer z bf16=True)",
+  "BF16 + FP32 master copy": "BF16 + główna kopia FP32",
+  "BF16 working weights and gradients, FP32 master weights and optimizer states (DeepSpeed, Megatron)": "robocze wagi i gradienty BF16, główne wagi i stany optymalizatora FP32 (DeepSpeed, Megatron)",
+  "Pure BF16": "Czyste BF16",
+  "everything in BF16, no FP32 copy": "wszystko w BF16, bez kopii FP32",
+  "AdamW": "AdamW",
+  "two states per parameter: m and v": "dwa stany na parametr: m i v",
+  "AdamW 8-bit (bitsandbytes)": "AdamW 8-bit (bitsandbytes)",
+  "two 8-bit states; block-wise scales not counted": "dwa stany 8-bitowe; skale bloków nie są liczone",
+  "Lion": "Lion",
+  "one state per parameter: momentum": "jeden stan na parametr: momentum",
+  "SGD with momentum": "SGD z momentum",
+  "SGD": "SGD",
+  "no optimizer state": "brak stanu optymalizatora",
+  "Attention type": "Typ atencji",
+  "MHA (multi-head)": "MHA (multi-head)",
+  "MQA (multi-query)": "MQA (multi-query)",
+  "GQA (grouped-query)": "GQA (grouped-query)",
+  "n_kv = n_q → MHA; n_kv = 1 → MQA; otherwise GQA": "n_kv = n_q → MHA; n_kv = 1 → MQA; w pozostałych przypadkach GQA",
+  "Query heads per KV head": "Głowice zapytań na głowicę KV",
+  "Attention width (Q heads × head dim)": "Szerokość atencji (głowice Q × wymiar głowicy)",
+  "Attention width / hidden size": "Szerokość atencji / wymiar ukryty",
+  "K (or V) width": "Szerokość K (lub V)",
+  "Dense MLP layers": "Warstwy z gęstym MLP",
+  "Full-attention layers": "Warstwy z pełną atencją",
+  "Dense MLP expansion": "Rozszerzenie gęstego MLP",
+  "no dense MLP layers in this model": "ten model nie ma warstw z gęstym MLP",
+  "Expert MLP expansion": "Rozszerzenie MLP eksperta",
+  "—": "—",
+  "{k} of {E} routed experts": "{k} z {E} ekspertów z routingiem",
+  "Sliding window": "Okno przesuwne",
+  "{W} tokens in {L_swa} of {L} layers": "W = {W} w {L_swa} z {L} warstw",
+  "gated, 3 matrices (gate, up, down)": "bramkowane, 3 macierze (gate, up, down)",
+  "standard, 2 matrices (up, down)": "standardowe, 2 macierze (up, down)",
+  "Norms": "Normalizacje",
+  "{n} per layer + 1 final, {norm}": "{n} na warstwę + 1 końcowa, {norm}",
+  "no": "nie",
+  "yes, per head": "tak, na głowicę",
+  "yes, full projection": "tak, na całej projekcji",
+  "Linear biases": "Biasy warstw liniowych",
+  "output": "wyjście",
+  "learned, {P} positions": "uczone, P = {P}",
+  "Embedding and LM head": "Embedding i LM head",
+  "tied (one shared matrix)": "wspólne (jedna macierz)",
+  "separate matrices": "osobne macierze",
+  "Embedding": "Embedding",
+  "Position embedding": "Embedding pozycji",
+  "RoPE has no parameters": "RoPE nie ma parametrów",
+  "Q projection": "projekcja Q",
+  "K and V projections": "projekcje K i V",
+  "output projection": "projekcja wyjściowa",
+  "Q/K/V biases": "biasy Q/K/V",
+  "output bias": "bias wyjścia",
+  "QK-norm weights (one per head dim, shared by heads)": "wagi QK-norm (po jednej na wymiar głowicy, wspólne dla głowic)",
+  "QK-norm weights over full projections": "wagi QK-norm na całych projekcjach",
+  "Attention, one layer": "Atencja, jedna warstwa",
+  "terms: {list}": "składniki: {list}",
+  "Dense MLP, one layer": "Gęste MLP, jedna warstwa",
+  "gate, up and down matrices": "macierze gate, up i down",
+  "gate, up and down matrices with biases": "macierze gate, up i down z biasami",
+  "up and down matrices": "macierze up i down",
+  "up and down matrices with biases": "macierze up i down z biasami",
+  "MoE MLP, one layer": "MLP MoE, jedna warstwa",
+  "E experts + router (d · E)": "E ekspertów + router (d · E)",
+  "E experts + router (d · E) + shared experts": "E ekspertów + router (d · E) + eksperci współdzieleni",
+  "dense model": "model gęsty",
+  "Norms, one layer": "Normalizacje, jedna warstwa",
+  "RMSNorm has a weight vector": "RMSNorm ma wektor wag",
+  "LayerNorm has a weight and a bias vector": "LayerNorm ma wektor wag i wektor biasów",
+  "Attention, all layers": "Atencja, wszystkie warstwy",
+  "Dense MLP, all layers": "Gęste MLP, wszystkie warstwy",
+  "MoE MLP, all layers": "MLP MoE, wszystkie warstwy",
+  "Norms, all layers + final": "Normalizacje, wszystkie warstwy + końcowa",
+  "LM head": "LM head",
+  "tied: reuses the token embedding matrix": "wspólny: używa macierzy embeddingu tokenów",
+  "Total parameters": "Parametry łącznie",
+  "Non-embedding parameters": "Parametry bez embeddingów",
+  "Embedding + LM head share": "Udział embeddingu i LM head",
+  "Active parameters per token": "Parametry aktywne na token",
+  "all experts minus the ones not routed to": "wszyscy eksperci bez tych, do których token nie trafia",
+  "dense: every parameter is active": "model gęsty: każdy parametr jest aktywny",
+  "Active share": "Udział aktywnych",
+  "GGUF tensor list": "lista tensorów GGUF",
+  "Hugging Face safetensors metadata": "metadane safetensors z Hugging Face",
+  "Reference parameter count": "Referencyjna liczba parametrów",
+  "Difference vs reference": "Różnica wobec referencji",
+  "P_hf counts the model as loaded; fields were changed since": "P_hf liczy model w wersji wczytanej; pola zmieniono od tego czasu",
+  "Weights": "Wagi",
+  "all experts resident; quantization scales not counted": "wszyscy eksperci w pamięci; skale kwantyzacji nie są liczone",
+  "KV cache per token (all layers)": "KV cache na token (wszystkie warstwy)",
+  "a key and a value per KV head per layer": "klucz i wartość na głowicę KV na warstwę",
+  "KV cache": "KV cache",
+  "sliding-window layers keep at most W tokens": "warstwy z oknem przesuwnym trzymają co najwyżej W tokenów",
+  "Weights + KV cache": "Wagi + KV cache",
+  "activations, runtime buffers and framework overhead not included": "bez aktywacji, buforów środowiska uruchomieniowego i narzutu frameworka",
+  "FP32 master weights": "Główne wagi FP32",
+  "FP32 copy updated by the optimizer": "kopia FP32 aktualizowana przez optymalizator",
+  "no separate master copy in this mode": "w tym trybie nie ma osobnej kopii głównej",
+  "Gradients": "Gradienty",
+  "Optimizer states": "Stany optymalizatora",
+  "Adapter (weights + grads + states)": "Adapter (wagi + gradienty + stany)",
+  "no adapter in full training": "w pełnym treningu nie ma adaptera",
+  "Trainable parameters": "Parametry trenowane",
+  "Trainable parameters (LoRA)": "Parametry trenowane (LoRA)",
+  "rank r on {what}; each matrix d_in × d_out gets r · (d_in + d_out)": "rząd r na: {what}; każda macierz d_in × d_out dostaje r · (d_in + d_out)",
+  "Q, K, V, O and all MLP / expert matrices": "Q, K, V, O i wszystkich macierzach MLP / ekspertów",
+  "all MLP / expert matrices": "wszystkich macierzach MLP / ekspertów",
+  "no matrices": "żadnych macierzach",
+  "Quantized linear weights": "Skwantyzowane wagi warstw liniowych",
+  "linear layers inside the blocks; embedding, LM head and norms stay BF16": "warstwy liniowe w blokach; embedding, LM head i normalizacje zostają w BF16",
+  "NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16": "NF4 = 4 bity + q_c bitów stałych bloków ({dq}), reszta w BF16",
+  "double quantization: 0.127": "podwójna kwantyzacja: 0.127",
+  "no double quantization: 0.5": "bez podwójnej kwantyzacji: 0.5",
+  "Frozen base weights": "Zamrożone wagi bazowe",
+  "BF16, no gradients": "BF16, bez gradientów",
+  "base is frozen": "baza jest zamrożona",
+  "Gradients (base)": "Gradienty (baza)",
+  "Optimizer states (base)": "Stany optymalizatora (baza)",
+  "FP32 adapter weights and gradients, {opt} states": "wagi i gradienty adaptera w FP32, stany {opt}",
+  "Activations: attention, one layer": "Aktywacje: atencja, jedna warstwa",
+  "norm input and output (2d), Q, K, V and attention output; {kern}": "wejście i wyjście normalizacji (2d), Q, K, V i wyjście atencji; {kern}",
+  "FlashAttention keeps only the FP32 log-sum-exp per head": "FlashAttention trzyma tylko log-sum-exp w FP32 na głowicę",
+  "eager attention keeps the s × s softmax per head": "atencja eager trzyma softmax s × s na głowicę",
+  "Activations: dense MLP, one layer": "Aktywacje: gęste MLP, jedna warstwa",
+  "norm input and output, gate, up, activation and product": "wejście i wyjście normalizacji, gate, up, aktywacja i iloczyn",
+  "norm input and output, up and activation": "wejście i wyjście normalizacji, up i aktywacja",
+  "Activations: MoE MLP, one layer": "Aktywacje: MLP MoE, jedna warstwa",
+  "each token is copied to k experts; FP32 router probabilities": "każdy token jest kopiowany do k ekspertów; prawdopodobieństwa routera w FP32",
+  "Activations: all layers": "Aktywacje: wszystkie warstwy",
+  "gradient checkpointing: each layer input is kept, one layer is recomputed at a time": "gradient checkpointing: zachowane jest wejście każdej warstwy, a przeliczana jest jedna warstwa naraz",
+  "Logits and loss": "Logity i funkcja straty",
+  "fused / chunked cross-entropy never materializes full logits (approximation)": "entropia krzyżowa fused / dzielona na kawałki nigdy nie tworzy pełnych logitów (przybliżenie)",
+  "FP32 logits and their gradient": "logity FP32 i ich gradient",
+  "BF16 logits, FP32 copy for the loss, FP32 gradient": "logity BF16, kopia FP32 dla funkcji straty, gradient FP32",
+  "Subtotal": "Suma częściowa",
+  "Framework overhead": "Narzut frameworka",
+  "CUDA context, allocator fragmentation, temporary buffers": "kontekst CUDA, fragmentacja alokatora, bufory tymczasowe",
+  "Training memory, one GPU": "Pamięć treningu, jedno GPU",
+  "no sharding (ZeRO / FSDP) and no offloading": "bez shardingu (ZeRO / FSDP) i bez offloadingu",
+  "Dense MLP": "Gęste MLP",
+  "MoE experts": "Eksperci MoE",
+  "Master weights": "Wagi główne",
+  "Adapter": "Adapter",
+  "Activations": "Aktywacje",
+  "Logits": "Logity",
+  "Overhead": "Narzut",
+  "html:title": "Kalkulator architektury LLM",
+  "html:intro": "Liczba parametrów, pamięć inferencji i pamięć treningu Transformera typu decoder-only, obliczone z jego architektury.\n    Każda liczba poniżej ma obok wzór, z którego wynika: najpierw w symbolach, potem z podstawionymi wartościami.\n    Zacznij od presetu, wczytaj config z Hugging Face albo wpisz wymiary samodzielnie.",
+  "html:compare": "Porównaj dwa modele",
+  "html:arch": "Architektura",
+  "html:arch-hint": "Kółka to głowice zapytań; pasek pod każdą grupą to wspólna dla nich głowica klucza i wartości. Wypełnione kwadraty to eksperci aktywni dla jednego tokenu.",
+  "html:scenario": "Scenariusz",
+  "html:scenario-hint": "Wspólny dla obu modeli, więc porównanie jest uczciwe. Zmienione pola mają przerywaną obwódkę; ↺ albo Esc przywraca wartość domyślną.",
+  "html:bars-params": "Parametry według komponentów",
+  "html:bars-inf": "Pamięć inferencji: wagi + KV cache",
+  "html:results": "Wyniki",
+  "html:diffonly": "Tylko wiersze, w których A i B się różnią",
+  "html:results-hint": "<span class=\"approx\">≈</span> oznacza przybliżone oszacowanie. Nazwy takie jak <code>P<sub>attn</sub></code> odnoszą się do innych wierszy tabeli.",
+  "html:symbols": "Symbole",
+  "html:symbols-list": "\n        <dt>V</dt><dd>rozmiar słownika</dd>\n        <dt>d</dt><dd>wymiar ukryty</dd>\n        <dt>L</dt><dd>warstwy; L<sub>dense</sub> z gęstym MLP, L<sub>moe</sub> z ekspertami</dd>\n        <dt>P</dt><dd>maksymalna liczba pozycji (długość kontekstu obsługiwana przez model)</dd>\n        <dt>n<sub>q</sub>, n<sub>kv</sub></dt><dd>głowice zapytań, głowice klucza i wartości</dd>\n        <dt>d<sub>h</sub></dt><dd>wymiar głowicy</dd>\n        <dt>ff</dt><dd>wymiar pośredni gęstego MLP</dd>\n        <dt>E, k</dt><dd>eksperci z routingiem, eksperci aktywni na token</dd>\n        <dt>ff<sub>e</sub>, S, ff<sub>s</sub></dt><dd>rozmiar MLP eksperta, eksperci współdzieleni, rozmiar MLP eksperta współdzielonego</dd>\n        <dt>W, L<sub>swa</sub>, L<sub>full</sub></dt><dd>okno przesuwne, warstwy, które go używają, warstwy z pełną atencją</dd>\n        <dt>N<sub>norm</sub></dt><dd>normalizacje na warstwę</dd>\n        <dt>T, B</dt><dd>inferencja: tokeny na sekwencję, równoległe sekwencje</dd>\n        <dt>w<sub>bits</sub>, kv<sub>bits</sub></dt><dd>bity na wagę, bity na element KV cache</dd>\n        <dt>b, s</dt><dd>trening: rozmiar mikropaczki, długość sekwencji</dd>\n        <dt>b<sub>w</sub>, b<sub>g</sub>, b<sub>m</sub></dt><dd>bajty na wagę, na gradient, na główną kopię wagi</dd>\n        <dt>n<sub>st</sub>, b<sub>st</sub></dt><dd>stany optymalizatora na parametr, bajty na stan</dd>\n        <dt>b<sub>a</sub></dt><dd>bajty na element aktywacji</dd>\n        <dt>r, q<sub>c</sub></dt><dd>rząd LoRA; bity stałych kwantyzacji QLoRA na wagę</dd>\n        <dt>ovh</dt><dd>narzut frameworka, w procentach</dd>\n      ",
+  "html:assumptions": "Założenia i źródła",
+  "html:assumptions-list": "\n        <li>Tylko Transformery typu decoder-only. Multi-head latent attention (DeepSeek) oraz hybrydy z atencją liniową i modelami state-space są odrzucane przy imporcie.</li>\n        <li>Liczby parametrów wszystkich presetów zgadzają się dokładnie z liczbą z safetensors na Hugging Face albo różnią się o zapisany bufor, który wyjaśnia notatka w wierszu.</li>\n        <li>Pamięć inferencji to tylko wagi i KV cache: bez aktywacji, buforów środowiska uruchomieniowego i skal kwantyzacji.</li>\n        <li>Pamięć aktywacji liczona jest według Korthikanti et al., <a href=\"https://arxiv.org/abs/2205.05198\">Reducing Activation Recomputation in Large Transformer Models</a> (2022), bez dropoutu, z dostosowaniem do grouped-query attention, bramkowanych MLP i ekspertów. Rzeczywiste kernele i frameworki się różnią, więc traktuj ją jako oszacowanie.</li>\n        <li>LoRA: Hu et al., <a href=\"https://arxiv.org/abs/2106.09685\">LoRA</a> (2021); adaptery w FP32 jak w PEFT. QLoRA: Dettmers et al., <a href=\"https://arxiv.org/abs/2305.14314\">QLoRA</a> (2023), NF4 z blokiem 64 i 0,127 bitu stałych na wagę przy podwójnej kwantyzacji.</li>\n        <li>Pamięć treningu dotyczy jednego GPU bez shardingu (ZeRO, FSDP), bez równoległości tensorowej i potokowej oraz bez offloadingu.</li>\n      "
+};
+
+return { PL };
+})();
+__m.i18n = (() => {
+// Interface language: English (default) or Polish. The key of every string is its English text,
+// with {name} placeholders. Symbols, formulas, formal abbreviations (LoRA, GQA, MoE, KV cache),
+// paper titles and established technical names stay as they are in both languages.
+
+const { PL } = __m.i18n_pl;
+
+let lang = 'en';
+const LANGS = ['en', 'pl'];
+const setLang = (l) => { lang = LANGS.includes(l) ? l : 'en'; };
+const getLang = () => lang;
+
+const fill = (s, p) => (p ? s.replace(/\{(\w+)\}/g, (m, k) => (k in p ? String(p[k]) : m)) : s);
+
+// Keys asked for in Polish but missing from the dictionary (checked by the tests and in the browser).
+const missing = new Set();
+
+// Translate now.
+function t(en, params) {
+  if (lang === 'pl' && !(en in PL)) missing.add(en);
+  return fill(lang === 'pl' ? PL[en] ?? en : en, params);
+}
+
+// Translate when the dictionary has the text, else keep it (formula rules, names).
+const tMaybe = (s) => (lang === 'pl' && s != null && s in PL ? PL[s] : s);
+
+// A message kept in state (warnings, errors, notes): translated each time it is shown, so switching
+// the language also switches messages of models loaded before. JSON and `.en` give the English text.
+function msg(en, params) {
+  return { en: fill(en, params), toString: () => t(en, params), toJSON() { return this.en; } };
+}
+
+// An error whose message is shown translated; `message` stays English (logs, tests).
+class LocError extends Error {
+  constructor(en, params) {
+    super(fill(en, params));
+    this.msg = msg(en, params);
+  }
+}
+
+// What to show for any caught error.
+const errText = (err) => err?.msg ?? msg('Unexpected error: {m}', { m: err?.message ?? String(err) });
+
+return { LANGS, setLang, getLang, missing, t, tMaybe, msg, LocError, errText };
+})();
 __m.expr = (() => {
 // Tiny arithmetic evaluator. Every value on the page is computed by evaluating
 // the same formula string that is displayed, so the shown formula cannot drift
@@ -622,6 +1084,8 @@ function symbolsOf(src) {
 return { evaluate, fmtNum, substitute, symbolsOf };
 })();
 __m.model = (() => {
+const { msg, LocError } = __m.i18n;
+
 // Architecture description used by the calculator, and conversion from a
 // Hugging Face config.json. Only decoder-only Transformers are supported.
 
@@ -705,33 +1169,33 @@ function effectiveArch(a) {
   const notes = [];
   for (const f of FIELDS) {
     if (f.type === 'int' && f.min && e[f.key] < f.min) {
-      notes.push(`${f.sym} = ${e[f.key]} is below its minimum: ${f.min} is used.`);
+      notes.push(msg('{sym} = {v} is below its minimum: {min} is used.', { sym: f.sym, v: e[f.key], min: f.min }));
       e[f.key] = f.min;
     }
   }
   if (e.n_kv > e.n_q) {
-    notes.push(`n_kv = ${e.n_kv} is more than n_q = ${e.n_q}: n_kv = n_q is used.`);
+    notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
   } else if (e.n_q % e.n_kv) {
-    notes.push(`n_q = ${e.n_q} is not a multiple of n_kv = ${e.n_kv}: query heads do not split evenly into groups.`);
+    notes.push(msg('n_q = {n_q} is not a multiple of n_kv = {n_kv}: query heads do not split evenly into groups.', e));
   }
   if (e.E === 0) {
     e.k = 0;
     e.L_moe = 0;
   } else {
-    if (e.k > e.E) { notes.push(`k = ${e.k} is more than E = ${e.E}: k = E is used.`); e.k = e.E; }
-    if (e.L_moe > e.L) { notes.push(`L_moe = ${e.L_moe} is more than L = ${e.L}: L_moe = L is used.`); e.L_moe = e.L; }
-    if (e.L_moe === 0) notes.push('E > 0 but L_moe = 0: every layer uses the dense MLP.');
+    if (e.k > e.E) { notes.push(msg('k = {k} is more than E = {E}: k = E is used.', e)); e.k = e.E; }
+    if (e.L_moe > e.L) { notes.push(msg('L_moe = {L_moe} is more than L = {L}: L_moe = L is used.', e)); e.L_moe = e.L; }
+    if (e.L_moe === 0) notes.push(msg('E > 0 but L_moe = 0: every layer uses the dense MLP.'));
     else {
-      if (e.k === 0) notes.push('k = 0: no expert is active for a token.');
-      if (e.ff_e === 0) notes.push('ff_e = 0: the experts have no parameters.');
+      if (e.k === 0) notes.push(msg('k = 0: no expert is active for a token.'));
+      if (e.ff_e === 0) notes.push(msg('ff_e = 0: the experts have no parameters.'));
     }
   }
   if (e.W === 0) {
-    if (e.L_swa > 0) notes.push(`W = 0: no sliding window, so L_swa = ${e.L_swa} is ignored.`);
+    if (e.L_swa > 0) notes.push(msg('W = 0: no sliding window, so L_swa = {L_swa} is ignored.', e));
     e.L_swa = 0;
   } else if (e.L_swa > e.L) {
-    notes.push(`L_swa = ${e.L_swa} is more than L = ${e.L}: L_swa = L is used.`);
+    notes.push(msg('L_swa = {L_swa} is more than L = {L}: L_swa = L is used.', e));
     e.L_swa = e.L;
   }
   return { arch: e, notes };
@@ -749,8 +1213,8 @@ function unsupportedListing(mt, name) {
 
 function unsupportedReason(mt) {
   if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
-  if (/^(deepseek|kimi|longcat)/.test(mt)) return `${mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.`;
-  return `${mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.`;
+  if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: multi-head latent attention (MLA) or a non-standard attention is not supported yet.', { mt }];
+  return ['{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.', { mt }];
 }
 
 // Families whose HF config class defaults tie_word_embeddings to false.
@@ -769,16 +1233,16 @@ const GATED_MLP = new Set([
 function fromHFConfig(raw, name) {
   const warnings = [];
   const c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
-  if (raw.text_config) warnings.push('Multimodal config: only the text model (text_config) is counted.');
+  if (raw.text_config) warnings.push(msg('Multimodal config: only the text model (text_config) is counted.'));
   // model_type is untrusted text (pasted configs): bounded before it appears in any message.
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
-  if (c.kv_lora_rank != null) throw new Error(`${mt}: multi-head latent attention (MLA) is not supported yet.`);
+  if (c.kv_lora_rank != null) throw new LocError('{mt}: multi-head latent attention (MLA) is not supported yet.', { mt });
   const why = unsupportedReason(mt);
-  if (why) throw new Error(why);
+  if (why) throw new LocError(...why);
   const ATTN_LAYERS = ['full_attention', 'sliding_attention', 'attention'];
   if (Array.isArray(c.layer_types) && c.layer_types.some((t) => !ATTN_LAYERS.includes(t))) {
-    throw new Error(`${mt}: hybrid layers (${[...new Set(c.layer_types)].join(', ')}) are not supported.`);
+    throw new LocError('{mt}: hybrid layers ({types}) are not supported.', { mt, types: cleanText([...new Set(c.layer_types)].join(', '), '?') });
   }
 
   const pick = (...keys) => { for (const k of keys) if (c[k] != null) return c[k]; return undefined; };
@@ -786,7 +1250,7 @@ function fromHFConfig(raw, name) {
   const L = pick('num_hidden_layers', 'n_layer', 'num_layers');
   const n_q = pick('num_attention_heads', 'n_head');
   const V = pick('vocab_size');
-  if (!d || !L || !n_q || !V) throw new Error('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
+  if (!d || !L || !n_q || !V) throw new LocError('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
   // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
   const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
@@ -795,8 +1259,8 @@ function fromHFConfig(raw, name) {
   // OPT's learned position table has two extra rows (an offset of 2).
   if (mt === 'opt') {
     P += 2;
-    warnings.push(`OPT: the learned position table has max_position_embeddings + 2 rows, so P = ${P}.`);
-    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.');
+    warnings.push(msg('OPT: the learned position table has max_position_embeddings + 2 rows, so P = {P}.', { P }));
+    if (c.word_embed_proj_dim && c.word_embed_proj_dim !== d) warnings.push(msg('OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.'));
   }
 
   // A multimodal config may set tie_word_embeddings at the top level only.
@@ -804,13 +1268,13 @@ function fromHFConfig(raw, name) {
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
     if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$/.test(mt)) {
-      warnings.push(`tie_word_embeddings not set: assumed ${tie} (Transformers default).`);
+      warnings.push(msg('tie_word_embeddings not set: assumed {tie} (Transformers default).', { tie }));
     }
   }
 
   let mlp = 'gated';
   if (STANDARD_MLP.has(mt)) mlp = 'standard';
-  else if (!GATED_MLP.has(mt)) warnings.push(`Unknown family "${mt}": assumed gated MLP (3 matrices). Check the MLP type.`);
+  else if (!GATED_MLP.has(mt)) warnings.push(msg('Unknown family "{mt}": assumed gated MLP (3 matrices). Check the MLP type.', { mt }));
 
   const isGpt2 = mt === 'gpt2' || mt === 'gpt_bigcode';
   const isOpt = mt === 'opt';
@@ -875,9 +1339,9 @@ function fromHFConfig(raw, name) {
     if (c.shared_expert_intermediate_size) {
       S = 1;
       ff_s = c.shared_expert_intermediate_size;
-      warnings.push('Shared-expert gate (d × 1 per layer) is not counted.');
+      warnings.push(msg('Shared-expert gate (d × 1 per layer) is not counted.'));
     }
-    if (c.router_bias || mt === 'gpt_oss') warnings.push('Router and expert biases are not counted.');
+    if (c.router_bias || mt === 'gpt_oss') warnings.push(msg('Router and expert biases are not counted.'));
   }
 
   const arch = normalizeArch({
@@ -893,13 +1357,13 @@ function fromHFConfig(raw, name) {
 function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   if (hf == null || hf === ours) return { note: null, unexplained: 0 };
   if (multimodal && hf > ours) {
-    return { note: `the Hub count covers the whole multimodal model: P_hf − P_total = ${hf - ours} parameters sit outside the text model (vision encoder, projector)`, unexplained: 0 };
+    return { note: msg('the Hub count covers the whole multimodal model: P_hf − P_total = {gap} parameters sit outside the text model (vision encoder, projector)', { gap: hf - ours }), unexplained: 0 };
   }
   if (arch.tie && hf - ours === arch.V * arch.d) {
-    return { note: 'safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d', unexplained: 0 };
+    return { note: msg('safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d'), unexplained: 0 };
   }
   if (hf - ours === arch.L * arch.P * arch.P) {
-    return { note: 'safetensors also stores L causal-mask buffers of P × P values, which are not parameters', unexplained: 0 };
+    return { note: msg('safetensors also stores L causal-mask buffers of P × P values, which are not parameters'), unexplained: 0 };
   }
   return { note: null, unexplained: hf - ours };
 }
@@ -911,10 +1375,12 @@ __m.spec = (() => {
 // Everything pasted is untrusted: it is validated here field by field before it reaches the page.
 
 const { FIELDS, SELECT_VALUES, MAX_INT, normalizeArch, cleanText } = __m.model;
+const { msg, LocError } = __m.i18n;
 
 const SPEC_FORMAT = 'llm-arch-model';
 const KINDS = ['preset', 'hf', 'gguf', 'paste', 'spec', 'custom'];
-const REPO = /^[\w.-]{1,96}\/[\w.-]{1,96}$/;
+// Hub ids: org/name, each part starting with a letter or digit (no '.', '..' or '-' segments).
+const REPO = /^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/;
 const MAX_PASTE = 1 << 20;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -932,15 +1398,15 @@ function exportSpec(m) {
   const spec = { format: SPEC_FORMAT, version: 1, name: m.orig.name, source: { kind: m.kind ?? 'custom', ...(m.repo ? { repo: m.repo } : {}) }, loaded };
   if (Object.keys(edited).length) spec.edited = edited;
   if (m.hf_params) {
-    spec.reference = { params: m.hf_params, source: m.count_src === 'gguf' ? 'gguf' : 'safetensors', ...(m.hf_note ? { note: m.hf_note } : {}) };
+    spec.reference = { params: m.hf_params, source: m.count_src === 'gguf' ? 'gguf' : 'safetensors', ...(m.hf_note ? { note: m.hf_note.en ?? String(m.hf_note) } : {}) };
   }
   return spec;
 }
 
 // Spec -> model state. Throws with a short reason on anything malformed.
 function importSpec(o) {
-  if (!isObj(o) || o.format !== SPEC_FORMAT) throw new Error('not an llm-arch model spec');
-  if (o.version !== 1) throw new Error(`spec version ${cleanText(String(o.version), '?', 12)} is not supported (expected 1)`);
+  if (!isObj(o) || o.format !== SPEC_FORMAT) throw new LocError('not an llm-arch model spec');
+  if (o.version !== 1) throw new LocError('spec version {v} is not supported (expected 1)', { v: cleanText(String(o.version), '?', 12) });
   const bad = [];
   let unknown = 0;
   const fields = (obj, where) => {
@@ -955,15 +1421,15 @@ function importSpec(o) {
     }
     return out;
   };
-  if (!isObj(o.loaded)) throw new Error('the spec has no "loaded" architecture');
+  if (!isObj(o.loaded)) throw new LocError('the spec has no "loaded" architecture');
   const loaded = fields(o.loaded, 'loaded');
   const edited = fields(o.edited, 'edited');
-  if (bad.length) throw new Error(`invalid values in ${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}`);
+  if (bad.length) throw new LocError('invalid values in {fields}', { fields: `${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ', …' : ''}` });
 
   const warnings = [];
   const missing = FIELDS.filter((f) => !(f.key in loaded)).map((f) => f.key);
-  if (missing.length) warnings.push(`The spec lacks ${missing.join(', ')}: defaults are used.`);
-  if (unknown) warnings.push(`${unknown} unknown field${unknown > 1 ? 's' : ''} ignored.`);
+  if (missing.length) warnings.push(msg('The spec lacks {fields}: defaults are used.', { fields: missing.join(', ') }));
+  if (unknown) warnings.push(msg('Unknown fields ignored: {n}.', { n: unknown }));
 
   const name = cleanText(o.name, 'Imported');
   const src = isObj(o.source) ? o.source : {};
@@ -983,16 +1449,16 @@ function importSpec(o) {
 
 // Pasted text -> { kind: 'spec', model } or { kind: 'config', config }.
 function readPasted(text) {
-  if (typeof text !== 'string' || !text.trim()) throw new Error('the clipboard is empty');
-  if (text.length > MAX_PASTE) throw new Error('the text is larger than 1 MiB');
+  if (typeof text !== 'string' || !text.trim()) throw new LocError('the clipboard is empty');
+  if (text.length > MAX_PASTE) throw new LocError('the text is larger than 1 MiB');
   let o;
-  try { o = JSON.parse(text); } catch { throw new Error('the text is not valid JSON'); }
+  try { o = JSON.parse(text); } catch { throw new LocError('the text is not valid JSON'); }
   if (isObj(o) && o.format === SPEC_FORMAT) return { kind: 'spec', model: importSpec(o) };
   if (isObj(o) && (o.model_type || o.hidden_size || o.n_embd || o.d_model || isObj(o.text_config))) return { kind: 'config', config: o };
-  throw new Error('this is neither an llm-arch model spec nor a Hugging Face config.json');
+  throw new LocError('this is neither an llm-arch model spec nor a Hugging Face config.json');
 }
 
-return { SPEC_FORMAT, exportSpec, importSpec, readPasted };
+return { SPEC_FORMAT, REPO, exportSpec, importSpec, readPasted };
 })();
 __m.engine = (() => {
 // Calculations. Every quantity is a formula string evaluated with `evaluate`,
@@ -1002,6 +1468,11 @@ __m.engine = (() => {
 
 const { evaluate, substitute } = __m.expr;
 const { effectiveArch } = __m.model;
+const { t, tMaybe } = __m.i18n;
+
+// A message: a dictionary key, [key, params], or an already translated value (msg, lit).
+const tr = (x) => (x == null ? x : typeof x === 'string' ? t(x) : Array.isArray(x) ? t(...x) : String(x));
+const lit = (s) => ({ toString: () => s });
 
 const DEFAULT_SCENARIO = {
   // Inference
@@ -1040,15 +1511,18 @@ const METHODS = {
 class Rows {
   constructor(vars) { this.vars = vars; this.list = []; }
   // Evaluate `formula`, store the result under `id` so later formulas can use it.
+  // Labels, notes and texts are translated here; formulas and symbols never are.
   add(id, label, formula, unit, opts = {}) {
     const value = evaluate(formula, this.vars);
-    const row = { id, label, formula, subst: substitute(formula, this.vars), value, unit, ...opts };
+    const row = { id, label: t(label), formula, subst: substitute(formula, this.vars), value, unit, ...opts };
+    if (row.note != null) row.note = tr(row.note);
     this.vars[id] = value;
     this.list.push(row);
     return value;
   }
   text(id, label, text, rule, opts = {}) {
-    this.list.push({ id, label, text, rule, unit: 'text', ...opts });
+    // Rules are mostly symbols; the few with words are in the dictionary.
+    this.list.push({ id, label: t(label), text: tr(text), rule: tMaybe(rule), unit: 'text', ...opts });
   }
 }
 
@@ -1077,19 +1551,19 @@ function properties(a, vars) {
   r.add('L_moe_p', 'MoE layers', 'L_moe', 'count');
   if (a.E > 0) {
     r.add('expert_ratio', 'Expert MLP expansion', 'ff_e / d', 'ratio');
-    r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: `${a.k} of ${a.E} routed experts` });
+    r.add('active_experts', 'Active experts per token', 'k / E · 100', 'percent', { note: ['{k} of {E} routed experts', a] });
   } else {
     r.text('expert_ratio', 'Expert MLP expansion', '—', 'E = 0');
     r.text('active_experts', 'Active experts per token', '—', 'E = 0');
   }
   r.add('L_full_p', 'Full-attention layers', 'L − L_swa', 'count');
-  r.text('swa', 'Sliding window', a.L_swa ? `${a.W} tokens in ${a.L_swa} of ${a.L} layers` : 'none', 'W, L_swa');
+  r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
   r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? 'gated, 3 matrices (gate, up, down)' : 'standard, 2 matrices (up, down)', 'mlp');
-  r.text('norms', 'Norms', `${a.N_norm} per layer + 1 final, ${a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'}`, 'N_norm');
+  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
-  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && 'output', a.mlp_bias && 'MLP'].filter(Boolean);
-  r.text('biases', 'Linear biases', biases.length ? biases.join(', ') : 'none', 'qkv_bias, o_bias, mlp_bias');
-  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : `learned, ${a.P} positions`, 'pos');
+  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
+  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
+  r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
   r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
   return r.list;
 }
@@ -1107,18 +1581,18 @@ function parameters(a, vars, meta) {
   if (a.o_bias) { attn.push('d'); attnNote.push('output bias'); }
   if (a.qk_norm === 'per_head') { attn.push('2 · d_h'); attnNote.push('QK-norm weights (one per head dim, shared by heads)'); }
   if (a.qk_norm === 'full') { attn.push('n_q · d_h + n_kv · d_h'); attnNote.push('QK-norm weights over full projections'); }
-  r.add('P_attn', 'Attention, one layer', attn.join(' + '), 'params', { note: `terms: ${attnNote.join('; ')}` });
+  r.add('P_attn', 'Attention, one layer', attn.join(' + '), 'params', { note: ['terms: {list}', { list: attnNote.map((x) => t(x)).join('; ') }] });
 
   let mlp = `${m} · d · ff`;
   if (a.mlp_bias) mlp += a.mlp === 'gated' ? ' + 2 · ff + d' : ' + ff + d';
   r.add('P_mlp', 'Dense MLP, one layer', mlp, 'params',
-    { note: `${a.mlp === 'gated' ? 'gate, up and down' : 'up and down'} matrices${a.mlp_bias ? ' with biases' : ''}` });
+    { note: a.mlp === 'gated' ? (a.mlp_bias ? 'gate, up and down matrices with biases' : 'gate, up and down matrices') : (a.mlp_bias ? 'up and down matrices with biases' : 'up and down matrices') });
 
   if (a.E > 0) {
     let moe = `E · ${m} · d · ff_e + d · E`;
     if (a.S > 0) moe += ` + S · ${m} · d · ff_s`;
     r.add('P_moe', 'MoE MLP, one layer', moe, 'params',
-      { note: `E experts + router (d · E)${a.S ? ' + shared experts' : ''}` });
+      { note: a.S ? 'E experts + router (d · E) + shared experts' : 'E experts + router (d · E)' });
   } else {
     r.add('P_moe', 'MoE MLP, one layer', '0', 'params', { note: 'dense model' });
   }
@@ -1146,7 +1620,7 @@ function parameters(a, vars, meta) {
     const gguf = meta.count_src === 'gguf';
     // Neutral labels: A and B can take their reference from different sources; the note names it.
     const src = gguf ? 'GGUF tensor list' : 'Hugging Face safetensors metadata';
-    r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: `${src}${meta.hf_note ? `; ${meta.hf_note}` : ''}` });
+    r.add('P_hf', 'Reference parameter count', 'P_hf', 'params', { note: lit(`${t(src)}${meta.hf_note ? `; ${tMaybe(String(meta.hf_note))}` : ''}`) });
     if (meta.modified) r.text('hf_diff', 'Difference vs reference', '—', 'P_hf counts the model as loaded; fields were changed since');
     else r.add('hf_diff', 'Difference vs reference', '(P_total − P_hf) / P_hf · 100', 'percent');
   }
@@ -1190,7 +1664,7 @@ function training(a, sc, vars) {
     rows.add('M_master', 'FP32 master weights', 'P_total · b_m', 'bytes',
       { note: prec.b_m ? 'FP32 copy updated by the optimizer' : 'no separate master copy in this mode' });
     rows.add('M_g', 'Gradients', 'P_total · b_g', 'bytes');
-    rows.add('M_opt', 'Optimizer states', 'P_total · n_st · b_st', 'bytes', { note: `${opt.label}: ${opt.note}` });
+    rows.add('M_opt', 'Optimizer states', 'P_total · n_st · b_st', 'bytes', { note: lit(`${t(opt.label)}: ${t(opt.note)}`) });
     rows.add('M_adapter', 'Adapter (weights + grads + states)', '0', 'bytes', { note: 'no adapter in full training' });
   } else {
     const terms = [];
@@ -1200,7 +1674,9 @@ function training(a, sc, vars) {
       if (a.E > 0) terms.push(`L_moe · r · (E · ${m} · (d + ff_e)${a.S ? ` + S · ${m} · (d + ff_s)` : ''})`);
     }
     rows.add('P_train', 'Trainable parameters (LoRA)', terms.length ? terms.join(' + ') : '0', 'params', {
-      note: `rank r on ${[sc.lora_attn && 'Q, K, V, O', sc.lora_mlp && 'all MLP / expert matrices'].filter(Boolean).join(' and ') || 'no matrices'}; each matrix d_in × d_out gets r · (d_in + d_out)`,
+      note: ['rank r on {what}; each matrix d_in × d_out gets r · (d_in + d_out)', {
+        what: sc.lora_attn && sc.lora_mlp ? t('Q, K, V, O and all MLP / expert matrices') : sc.lora_attn ? 'Q, K, V, O' : sc.lora_mlp ? t('all MLP / expert matrices') : t('no matrices'),
+      }],
     });
     if (sc.method === 'qlora') {
       vars.q_c = sc.dq ? 0.127 : 0.5;
@@ -1208,7 +1684,7 @@ function training(a, sc, vars) {
       if (a.E > 0) lin += ` + L_moe · (E · ${m} · d · ff_e + d · E${a.S ? ` + S · ${m} · d · ff_s` : ''})`;
       rows.add('P_lin', 'Quantized linear weights', lin, 'params', { note: 'linear layers inside the blocks; embedding, LM head and norms stay BF16' });
       rows.add('M_w', 'Frozen base weights', 'P_lin · (4 + q_c) / 8 + (P_total − P_lin) · 2', 'bytes', {
-        note: `NF4 = 4 bits + q_c bits of block constants (${sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5'}), the rest BF16`,
+        note: ['NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16', { dq: t(sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5') }],
       });
     } else {
       rows.add('M_w', 'Frozen base weights', 'P_total · 2', 'bytes', { note: 'BF16, no gradients' });
@@ -1217,7 +1693,7 @@ function training(a, sc, vars) {
     rows.add('M_g', 'Gradients (base)', '0', 'bytes', { note: 'base is frozen' });
     rows.add('M_opt', 'Optimizer states (base)', '0', 'bytes', { note: 'base is frozen' });
     rows.add('M_adapter', 'Adapter (weights + grads + states)', 'P_train · (4 + 4 + n_st · b_st)', 'bytes',
-      { note: `FP32 adapter weights and gradients, ${opt.label} states` });
+      { note: ['FP32 adapter weights and gradients, {opt} states', { opt: t(opt.label) }] });
   }
 
   // Activations kept for the backward pass, per micro-batch. After Korthikanti et al. (2022),
@@ -1227,7 +1703,7 @@ function training(a, sc, vars) {
   attn += sc.attn === 'flash' ? ' + 4 · b · n_q · s' : ' + b_a · b · n_q · s · s';
   rows.add('A_attn', 'Activations: attention, one layer', attn, 'bytes', {
     ...ap,
-    note: `norm input and output (2d), Q, K, V and attention output; ${sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head'}`,
+    note: ['norm input and output (2d), Q, K, V and attention output; {kern}', { kern: t(sc.attn === 'flash' ? 'FlashAttention keeps only the FP32 log-sum-exp per head' : 'eager attention keeps the s × s softmax per head') }],
   });
   rows.add('A_mlp', 'Activations: dense MLP, one layer',
     a.mlp === 'gated' ? 'b_a · s · b · (2 · d + 4 · ff)' : 'b_a · s · b · (2 · d + 2 · ff)', 'bytes', {
@@ -1282,15 +1758,15 @@ function compute(arch, sc, meta) {
     arch, notes, props, params, inf, train,
     bars: {
       params: [
-        ['emb', 'Embedding', v.P_emb], ['pos', 'Positions', v.P_pos], ['attn', 'Attention', v.P_attn_all],
-        ['mlp', 'Dense MLP', v.P_mlp_all], ['moe', 'MoE experts', v.P_moe_all], ['norm', 'Norms', v.P_norm_all],
+        ['emb', t('Embedding'), v.P_emb], ['pos', t('Positions'), v.P_pos], ['attn', t('Attention'), v.P_attn_all],
+        ['mlp', t('Dense MLP'), v.P_mlp_all], ['moe', t('MoE experts'), v.P_moe_all], ['norm', t('Norms'), v.P_norm_all],
         ['head', 'LM head', v.P_head],
       ],
-      inf: [['w', 'Weights', v.M_w_inf], ['kv', 'KV cache', v.M_kv]],
+      inf: [['w', t('Weights'), v.M_w_inf], ['kv', 'KV cache', v.M_kv]],
       train: [
-        ['w', 'Weights', v.M_w], ['master', 'Master weights', v.M_master], ['g', 'Gradients', v.M_g],
-        ['opt', 'Optimizer', v.M_opt], ['adapter', 'Adapter', v.M_adapter], ['act', 'Activations', v.A_layers],
-        ['logits', 'Logits', v.A_logits], ['ovh', 'Overhead', v.M_ovh],
+        ['w', t('Weights'), v.M_w], ['master', t('Master weights'), v.M_master], ['g', t('Gradients'), v.M_g],
+        ['opt', t('Optimizer'), v.M_opt], ['adapter', t('Adapter'), v.M_adapter], ['act', t('Activations'), v.A_layers],
+        ['logits', t('Logits'), v.A_logits], ['ovh', t('Overhead'), v.M_ovh],
       ],
     },
     totals: { params: v.P_total, inf: v.M_inf, train: v.M_train },
@@ -1302,6 +1778,8 @@ return { DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS, compute };
 __m.viz = (() => {
 // Visuals: an architecture schematic (SVG) and stacked bars on a shared scale.
 // Every fact drawn here is also listed as a number in the results table.
+
+const { t } = __m.i18n;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -1339,13 +1817,13 @@ function archDiagram(a) {
   const normBox = (x, w, text) => box(x, w, 30, PARAM_SLOTS.norm, text);
   const normName = a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
 
-  center(y + 12, 'token ids');
+  center(y + 12, t('token ids'));
   y += 16;
   arrow();
-  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.emb, 'Token embedding', [`V × d = ${n(a.V)} × ${n(a.d)}`]);
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.emb, t('Token embedding'), [`V × d = ${n(a.V)} × ${n(a.d)}`]);
   if (a.pos === 'learned') {
     arrow();
-    box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.pos, 'Position embedding (learned)', [`P × d = ${n(a.P)} × ${n(a.d)}`]);
+    box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.pos, t('Position embedding (learned)'), [`P × d = ${n(a.P)} × ${n(a.d)}`]);
   }
   arrow();
 
@@ -1353,15 +1831,15 @@ function archDiagram(a) {
   const blockTop = y;
   y += 34;
   const bx = pad + 12;
-  if (a.N_norm >= 1) { normBox(bx, inner, `${normName} (pre-attention)`); y += GAP; }
+  if (a.N_norm >= 1) { normBox(bx, inner, t('{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
-  const type = a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention';
+  const type = t(a.n_kv === a.n_q ? 'Multi-head attention' : a.n_kv === 1 ? 'Multi-query attention' : 'Grouped-query attention');
   const qpg = Math.max(1, Math.round(a.n_q / a.n_kv));
   const extras = [];
   if (a.qk_norm !== 'none') extras.push('QK-norm');
-  if (a.L_swa) extras.push(`window ${n(a.W)} in ${a.L_swa}/${a.L} layers`);
-  if (a.qkv_bias || a.o_bias) extras.push('biases');
-  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, `${qpg} query head${qpg > 1 ? 's' : ''} per KV head`];
+  if (a.L_swa) extras.push(t('window {W} in {L_swa}/{L} layers', { W: n(a.W), L_swa: a.L_swa, L: a.L }));
+  if (a.qkv_bias || a.o_bias) extras.push(t('biases'));
+  const lines = [`n_q = ${a.n_q}, n_kv = ${a.n_kv}, d_h = ${a.d_h}`, t('query heads per KV head: {q}', { q: qpg })];
   if (extras.length) lines.push(extras.join(' · '));
   // Head glyphs: circles are query heads, the bar under each group is its shared KV head.
   const drawHeads = a.n_q <= 64 && a.n_kv <= a.n_q;
@@ -1380,19 +1858,19 @@ function archDiagram(a) {
   }
   y += GAP;
   // Norm placement: 1 = pre-attention; 2 adds pre-MLP; 3 adds post-attention; 4 adds post-MLP.
-  if (a.N_norm >= 3) { normBox(bx, inner, `${normName} (post-attention)`); y += GAP; }
-  if (a.N_norm >= 2) { normBox(bx, inner, `${normName} (pre-MLP)`); y += GAP; }
+  if (a.N_norm >= 3) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
+  if (a.N_norm >= 2) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
-  const mlpName = a.mlp === 'gated' ? 'Gated MLP (SwiGLU / GeGLU)' : 'MLP';
+  const mlpName = a.mlp === 'gated' ? t('Gated MLP (SwiGLU / GeGLU)') : 'MLP';
   // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
   if (a.E > 0 && a.L_moe > 0) {
-    const mLines = [`E = ${a.E} experts, k = ${a.k} active per token`, `each expert: d → ff_e → d = ${n(a.d)} → ${n(a.ff_e)} → ${n(a.d)}`];
-    if (a.S) mLines.push(`+ ${a.S} shared expert${a.S > 1 ? 's' : ''} (ff_s = ${n(a.ff_s)})`);
-    if (a.L_moe < a.L) mLines.push(`MoE in ${a.L_moe} of ${a.L} layers, dense MLP in the rest`);
+    const mLines = [t('E = {E} experts, k = {k} active per token', a), t('each expert: d → ff_e → d = {d} → {ff_e} → {d}', { d: n(a.d), ff_e: n(a.ff_e) })];
+    if (a.S) mLines.push(t('+ shared experts: {S} (ff_s = {ff_s})', { S: a.S, ff_s: n(a.ff_s) }));
+    if (a.L_moe < a.L) mLines.push(t('MoE in {L_moe} of {L} layers, dense MLP in the rest', a));
     const grid = a.E <= 256;
     const cols = Math.floor((inner - 30) / 11);
     const gRows = grid ? Math.ceil(a.E / cols) : 0;
-    const top = box(bx, inner, boxH(mLines.length, gRows ? gRows * 11 + 6 : 0), PARAM_SLOTS.moe, `Mixture of experts (${a.mlp === 'gated' ? 'gated MLP' : 'MLP'})`, mLines);
+    const top = box(bx, inner, boxH(mLines.length, gRows ? gRows * 11 + 6 : 0), PARAM_SLOTS.moe, t(a.mlp === 'gated' ? 'Mixture of experts (gated MLP)' : 'Mixture of experts (MLP)'), mLines);
     const gy0 = top + 30 + mLines.length * LINE + 2;
     for (let e = 0; e < (grid ? a.E : 0); e++) {
       const x = bx + 15 + (e % cols) * 11;
@@ -1400,25 +1878,25 @@ function archDiagram(a) {
       parts.push(`<rect x="${x}" y="${yy}" width="8" height="8" rx="1.5" class="${e < a.k ? '' : 'd-off'}" style="${e < a.k ? `fill:var(--c${PARAM_SLOTS.moe})` : `stroke:var(--c${PARAM_SLOTS.moe})`}"/>`);
     }
   } else {
-    box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, `${a.mlp === 'gated' ? 3 : 2} matrices${a.mlp_bias ? ' with biases' : ''}`]);
+    box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, t(a.mlp_bias ? '{n} matrices with biases' : '{n} matrices', { n: a.mlp === 'gated' ? 3 : 2 })]);
   }
-  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, `${normName} (post-MLP)`); }
+  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, t('{norm} (post-MLP)', { norm: normName })); }
   y += 14;
   parts.push(`<rect x="${pad}" y="${blockTop}" width="${W - 2 * pad}" height="${y - blockTop}" rx="9" class="d-block"/>`);
-  label(pad + 12, blockTop + 22, `Transformer block × L = ${a.L}`, 'd-t d-strong');
+  label(pad + 12, blockTop + 22, t('Transformer block × L = {L}', a), 'd-t d-strong');
   arrow();
 
-  normBox(pad, W - 2 * pad, `Final ${normName}`);
+  normBox(pad, W - 2 * pad, t('Final {norm}', { norm: normName }));
   arrow();
-  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? 'LM head (tied to the embedding)' : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
+  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
   arrow();
-  center(y + 10, 'next-token logits');
+  center(y + 10, t('next-token logits'));
   y += 18;
 
   // Block frame first so boxes draw on top of it.
   const frameIdx = parts.findIndex((p) => p.includes('d-block'));
   const [frame] = parts.splice(frameIdx, 1);
-  return `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="Architecture schematic of ${esc(a.name)}">${frame}${parts.join('')}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="${esc(t('Architecture schematic of {name}', { name: a.name }))}">${frame}${parts.join('')}</svg>`;
 }
 
 // series: [{ name, total, segments: [[key, label, value], ...] }]; segment order fixes the colors.
@@ -1444,6 +1922,7 @@ return { PARAM_SLOTS, archDiagram, stackedBars };
 __m.hub = (() => {
 // Hugging Face Hub: list an owner's models and keep only full-precision language models.
 
+const { LocError } = __m.i18n;
 const { UNSUPPORTED_TYPES, unsupportedListing } = __m.model;
 
 // Natural order: numbers inside names compare as numbers (Qwen3-4B < Qwen3-14B), case ignored.
@@ -1497,7 +1976,7 @@ async function fetchOwnerModels(owner) {
   const q = new URLSearchParams({ author: owner, limit: '1000', sort: 'downloads', direction: '-1' });
   for (const f of ['pipeline_tag', 'tags', 'safetensors', 'gated', 'downloads', 'config']) q.append('expand[]', f);
   const res = await fetch(`https://huggingface.co/api/models?${q}`);
-  if (!res.ok) throw new Error(`Hugging Face: HTTP ${res.status}`);
+  if (!res.ok) throw new LocError('Hugging Face: HTTP {status}', { status: res.status });
   const raw = await res.json();
   // The API returns at most `limit` repos: say so instead of presenting it as the total.
   return { total: raw.length, capped: raw.length >= 1000, models: filterOwnerModels(raw) };
@@ -1520,7 +1999,8 @@ __m.gguf = (() => {
 // metadata key/values and the tensor list with shapes, never the weights.
 // Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
 
-const { normalizeArch } = __m.model;
+const { normalizeArch, cleanText } = __m.model;
+const { msg, LocError } = __m.i18n;
 
 class NeedMoreBytes extends Error {}
 
@@ -1555,7 +2035,7 @@ function parseGGUF(buf) {
       case 10: v = Number(dv.getBigUint64(p, true)); break;
       case 11: v = Number(dv.getBigInt64(p, true)); break;
       case 12: v = dv.getFloat64(p, true); break;
-      default: throw new Error(`GGUF: unknown value type ${t}`);
+      default: throw new LocError('GGUF: unknown value type {t}.', { t });
     }
     p += SIZES[t];
     return v;
@@ -1573,7 +2053,7 @@ function parseGGUF(buf) {
         for (let i = 0; i < Math.min(count, 64); i++) head.push(scalar(et));
         p += (count - Math.min(count, 64)) * SIZES[et];
       } else {
-        throw new Error(`GGUF: nested arrays are not supported`);
+        throw new LocError('GGUF: nested arrays are not supported.');
       }
       return { count, head };
     }
@@ -1581,10 +2061,10 @@ function parseGGUF(buf) {
   };
 
   need(4);
-  if (dv.getUint32(0, true) !== 0x46554747) throw new Error('Not a GGUF file (bad magic).');
+  if (dv.getUint32(0, true) !== 0x46554747) throw new LocError('Not a GGUF file (bad magic).');
   p = 4;
   const version = u32();
-  if (version < 2) throw new Error(`GGUF version ${version} is too old.`);
+  if (version < 2) throw new LocError('GGUF version {version} is too old.', { version });
   const nTensors = u64();
   const nKv = u64();
   const kv = {};
@@ -1614,29 +2094,30 @@ const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 // GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
 function archFromGGUF({ kv, tensors }, name) {
   const warnings = [];
-  const a = kv['general.architecture'];
+  // Untrusted text from the file: bounded before it reaches any message.
+  const a = cleanText(kv['general.architecture'], '?', 60);
   const get = (k) => first(kv[`${a}.${k}`]);
   const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
   const has = (n) => n in T;
 
   if (tensors.some((t) => /ssm_|attn_kv_a_mqa|time_mix|shortconv|conv1d/.test(t.name))) {
-    throw new Error(`${a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.`);
+    throw new LocError('{a}: not a pure Transformer (state-space, latent attention or convolution layers), not supported.', { a });
   }
   const emb = T['token_embd.weight'];
-  if (!emb) throw new Error('GGUF has no token_embd.weight tensor.');
+  if (!emb) throw new LocError('GGUF has no token_embd.weight tensor.');
   const d = get('embedding_length') ?? emb.shape[0];
   const V = emb.shape[1];
   const L = get('block_count');
   const n_q = get('attention.head_count');
   const n_kv = get('attention.head_count_kv') ?? n_q;
-  if (!L || !n_q) throw new Error(`GGUF metadata lacks ${a}.block_count or ${a}.attention.head_count.`);
+  if (!L || !n_q) throw new LocError('GGUF metadata lacks {a}.block_count or {a}.attention.head_count.', { a });
   const q = T['blk.0.attn_q.weight'];
   const d_h = get('attention.key_length') ?? (q ? q.shape[1] / n_q : d / n_q);
   // A fused Q/K/V tensor hides the split; it is fine when its width equals (n_q + 2 · n_kv) · d_h.
   const qkv = T['blk.0.attn_qkv.weight'];
   const qkvWidth = (n_q + 2 * n_kv) * (get('attention.key_length') ?? d / n_q);
   if (qkv && qkv.shape[1] !== qkvWidth) {
-    warnings.push(`Fused QKV tensor is ${qkv.shape[1]} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = ${qkvWidth}: check the attention fields.`);
+    warnings.push(msg('Fused QKV tensor is {w} wide, but the metadata heads give (n_q + 2 · n_kv) · d_h = {exp}: check the attention fields.', { w: qkv.shape[1], exp: qkvWidth }));
   }
 
   const qn = T['blk.0.attn_q_norm.weight'];
@@ -1669,17 +2150,17 @@ function archFromGGUF({ kv, tensors }, name) {
     norm, N_norm, pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
   });
-  if (kv[`${a}.attention.sliding_window`]) warnings.push('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.');
+  if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);
   // Tensors the calculator has no formula for (e.g. per-layer scalars of a custom block).
   const groups = {};
   for (const t of tensors.filter((x) => !KNOWN.test(x.name))) {
-    const g = t.name.replace(/^blk\.\d+\./, '').replace(/\.(weight|bias)$/, '');
+    const g = cleanText(t.name.replace(/^blk\.\d+\./, '').replace(/\.(weight|bias)$/, ''), '?', 60);
     groups[g] = groups[g] ?? { tensors: 0, params: 0 };
     groups[g].tensors++;
     groups[g].params += numel(t);
   }
-  const extra = Object.entries(groups).map(([g, x]) => `${g} (${x.tensors} tensor${x.tensors > 1 ? 's' : ''}, ${x.params} values)`);
+  const extra = Object.entries(groups).slice(0, 20).map(([g, x]) => msg('{g} ({tensors} tensors, {params} values)', { g, ...x }));
   const extraParams = Object.values(groups).reduce((s, x) => s + x.params, 0);
   return { arch, warnings, params, extra, extraParams };
 }
@@ -1692,10 +2173,10 @@ async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
   for (let size = 2 ** 21; size <= 2 ** 26; size *= 2) {
     const ctrl = new AbortController();
     const res = await fetchFn(url, { headers: { Range: `bytes=${buf.length}-${size - 1}` }, signal: ctrl.signal });
-    if (res.status === 416) throw new Error('GGUF header is truncated: the file ends before the tensor list does.');
+    if (res.status === 416) throw new LocError('GGUF header is truncated: the file ends before the tensor list does.');
     if (res.status !== 206) {
       ctrl.abort();
-      throw new Error(res.ok ? 'The server ignored the byte-range request; the calculator never downloads whole weight files.' : `GGUF download: HTTP ${res.status}`);
+      throw res.ok ? new LocError('The server ignored the byte-range request; the calculator never downloads whole weight files.') : new LocError('GGUF download: HTTP {status}', { status: res.status });
     }
     const part = new Uint8Array(await res.arrayBuffer());
     const next = new Uint8Array(buf.length + part.length);
@@ -1709,7 +2190,7 @@ async function fetchGGUFHeader(url, { fetchFn = fetch } = {}) {
       if (!(err instanceof NeedMoreBytes) || buf.byteLength < size) throw err;
     }
   }
-  throw new Error('GGUF header is larger than 64 MiB.');
+  throw new LocError('GGUF header is larger than 64 MiB.');
 }
 
 // A model split into shards (name-00001-of-00003.gguf) lists its tensors across all of them:
@@ -1720,7 +2201,7 @@ async function fetchGGUFModel(file, urlOf, opts) {
   const out = { ...first, shards: 1 };
   if (n <= 1) return out;
   const m = file.match(/-(\d{5})-of-(\d{5})\.gguf$/);
-  if (!m || n > 256) return { ...out, splitWarning: `This GGUF is split into ${n} shards, but the shard names are not standard: only the first shard's tensors are counted.` };
+  if (!m || n > 256) return { ...out, splitWarning: msg("This GGUF is split into {n} shards, but the shard names are not standard: only the first shard's tensors are counted.", { n }) };
   for (let k = 2; k <= n; k++) {
     const h = await fetchGGUFHeader(urlOf(file.replace(m[0], `-${String(k).padStart(5, '0')}-of-${m[2]}.gguf`)), opts);
     out.tensors = out.tensors.concat(h.tensors);
@@ -1743,12 +2224,13 @@ return { NeedMoreBytes, parseGGUF, archFromGGUF, fetchGGUFHeader, fetchGGUFModel
 })();
 __m.app = (() => {
 const { FIELDS, DEFAULT_ARCH, normalizeArch, fromHFConfig, explainHFCount } = __m.model;
-const { exportSpec, readPasted } = __m.spec;
+const { exportSpec, readPasted, REPO } = __m.spec;
 const { compute, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } = __m.engine;
 const { fmtNum } = __m.expr;
 const { archDiagram, stackedBars, PARAM_SLOTS } = __m.viz;
 const { OWNERS, fetchOwnerModels, selectModels, naturalCompare } = __m.hub;
 const { fetchGGUFModel, archFromGGUF, pickGGUF } = __m.gguf;
+const { t, msg, errText, setLang, getLang, LocError, missing } = __m.i18n;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1798,12 +2280,19 @@ function makeModel(arch, kind, extra = {}) {
 }
 
 function fromPreset(p) {
-  return makeModel(normalizeArch(p.arch), 'preset', { repo: p.repo, hf_params: p.hf_params, hf_note: p.hf_note, warnings: p.warnings ?? [] });
+  const arch = normalizeArch(p.arch);
+  // The note is derived again, so it follows the interface language.
+  const note = p.hf_params ? explainHFCount(arch, p.hf_params, compute(arch, DEFAULT_SCENARIO).totals.params).note : null;
+  return makeModel(arch, 'preset', { repo: p.repo, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: p.warnings ?? [] });
 }
+
+// Names the page itself gives to a model are translated; real model names never are.
+const OWN_NAMES = new Set(['Custom', 'Pasted config', 'Imported']);
+const nameOf = (m) => (OWN_NAMES.has(m.arch.name) ? t(m.arch.name) : m.arch.name);
 
 // Fields whose value differs from the loaded one.
 const editedKeys = (m) => (m.empty ? [] : FIELDS.filter((f) => m.arch[f.key] !== m.orig[f.key]).map((f) => f.key));
-const displayName = (m) => (m.empty ? 'no model loaded' : `${m.arch.name}${editedKeys(m).length ? ' (modified)' : ''}`);
+const displayName = (m) => (m.empty ? t('no model loaded') : editedKeys(m).length ? t('{name} (modified)', { name: nameOf(m) }) : nameOf(m));
 
 // A card whose last load failed: no architecture, empty fields, no results.
 function emptyModel(owner, error, attempted) {
@@ -1817,7 +2306,7 @@ function renderCard(i) {
   const m = state.models[i];
   const tag = i === 0 ? 'A' : 'B';
   if (i === 1 && !state.compare) {
-    root.innerHTML = `<h2><span class="tag tag-1">B</span> Second model</h2><p class="muted">Turn on “Compare two models” to add one.</p>`;
+    root.innerHTML = `<h2><span class="tag tag-1">B</span> ${esc(t('Second model'))}</h2><p class="muted">${esc(t('Turn on “Compare two models” to add one.'))}</p>`;
     return;
   }
   const groups = [...new Set(FIELDS.map((f) => f.group))];
@@ -1827,43 +2316,43 @@ function renderCard(i) {
     const v = m.empty ? '' : m.arch[f.key];
     const id = `f${i}-${f.key}`;
     const sym = f.sym ? ` <code>${formulaHTML(f.sym)}</code>` : '';
-    const lab = `<span class="lab"><label for="${id}">${esc(f.label)}${sym}</label><em class="cmp"></em><button type="button" class="reset" data-reset="${f.key}" hidden>↺</button></span>`;
+    const lab = `<span class="lab"><label for="${id}">${esc(t(f.label))}${sym}</label><em class="cmp"></em><button type="button" class="reset" data-reset="${f.key}" hidden>↺</button></span>`;
     let input;
     if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}>`;
-    else if (f.type === 'select') input = `<select id="${id}" data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
+    else if (f.type === 'select') input = `<select id="${id}" data-k="${f.key}">${m.empty ? '<option value="" selected>—</option>' : ''}${f.options.map(([val, lbl]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${esc(t(lbl))}</option>`).join('')}</select>`;
     else input = `<input type="number" id="${id}" min="${f.min ?? 0}" step="1" data-k="${f.key}" value="${esc(v)}">`;
     const moe = ['k', 'ff_e', 'S', 'ff_s', 'L_moe'].includes(f.key) ? ' data-moe' : '';
-    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}"${moe} title="${esc(f.help ?? '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
+    return `<div class="fld${f.type === 'bool' ? ' chk' : ''}" data-f="${f.key}"${moe} title="${esc(f.help ? t(f.help) : '')}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
   const isPreset = (p) => !m.empty && m.kind === 'preset' && p.name === m.orig.name;
   const presetOpts = presets.map((p, j) => [p, j]).sort(([a], [b]) => naturalCompare(a.name, b.name))
     .map(([p, j]) => `<option value="${j}" ${isPreset(p) ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const custom = !m.empty && m.kind === 'custom';
   // The placeholder is not selectable, so picking "Custom" or any preset always fires a change.
-  const presetHead = `<option value="" disabled hidden ${!custom && !presets.some(isPreset) ? 'selected' : ''}>choose a preset…</option><option value="custom" ${custom ? 'selected' : ''}>Custom (default values)</option>`;
+  const presetHead = `<option value="" disabled hidden ${!custom && !presets.some(isPreset) ? 'selected' : ''}>${esc(t('choose a preset…'))}</option><option value="custom" ${custom ? 'selected' : ''}>${esc(t('Custom (default values)'))}</option>`;
   root.innerHTML = `
     <div class="head"></div>
     <div class="load">
-      <label><span>Preset</span><select data-act="preset">${presetHead}${presetOpts}</select></label>
+      <label><span>${esc(t('Preset'))}</span><select data-act="preset">${presetHead}${presetOpts}</select></label>
       <div class="row2">
-        <label><span>Hugging Face owner</span><select data-act="owner-sel">
-          <option value="">choose an owner…</option>
+        <label><span>${esc(t('Hugging Face owner'))}</span><select data-act="owner-sel">
+          <option value="">${esc(t('choose an owner…'))}</option>
           ${OWNERS.map((o) => `<option value="${esc(o)}" ${o === m.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-          <option value="__other" ${m.owner && !OWNERS.includes(m.owner) ? 'selected' : ''}>other owner…</option>
+          <option value="__other" ${m.owner && !OWNERS.includes(m.owner) ? 'selected' : ''}>${esc(t('other owner…'))}</option>
         </select></label>
-        <label><span>Model</span><select data-act="model-sel" disabled><option value="">choose an owner first</option></select></label>
+        <label><span>${esc(t('Model'))}</span><select data-act="model-sel" disabled><option value="">${esc(t('choose an owner first'))}</option></select></label>
       </div>
-      <label class="other-owner" ${m.owner && !OWNERS.includes(m.owner) ? '' : 'hidden'}><span>Owner name on Hugging Face</span><span class="row"><input type="text" data-act="owner" placeholder="e.g. meta-llama" value="${esc(m.owner && !OWNERS.includes(m.owner) ? m.owner : '')}"><button data-act="owner-go">List models</button></span></label>
+      <label class="other-owner" ${m.owner && !OWNERS.includes(m.owner) ? '' : 'hidden'}><span>${esc(t('Owner name on Hugging Face'))}</span><span class="row"><input type="text" data-act="owner" placeholder="${esc(t('e.g. meta-llama'))}" value="${esc(m.owner && !OWNERS.includes(m.owner) ? m.owner : '')}"><button data-act="owner-go">${esc(t('List models'))}</button></span></label>
       <div class="hubopts">
-        <label class="chk"><span>Text LLMs only</span><input type="checkbox" data-act="llmonly" ${state.hub.llmOnly ? 'checked' : ''}></label>
-        <label class="inline"><span>Show</span><select data-act="top">${[[10, 'top 10'], [30, 'top 30'], [100, 'top 100'], [0, 'all']].map(([v, l]) => `<option value="${v}" ${v === state.hub.top ? 'selected' : ''}>${l}</option>`).join('')}</select><span>by downloads (30 days)</span></label>
+        <label class="chk"><span>${esc(t('Text LLMs only'))}</span><input type="checkbox" data-act="llmonly" ${state.hub.llmOnly ? 'checked' : ''}></label>
+        <label class="inline"><span>${esc(t('Show'))}</span><select data-act="top">${[[10, t('top {n}', { n: 10 })], [30, t('top {n}', { n: 30 })], [100, t('top {n}', { n: 100 })], [0, t('all')]].map(([v, l]) => `<option value="${v}" ${v === state.hub.top ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span>${esc(t('by downloads (30 days)'))}</span></label>
       </div>
-      <label><span>Or any repo</span><span class="row"><input type="text" data-act="repo" placeholder="org/model or a huggingface.co URL"><button data-act="load">Load</button></span></label>
-      <label><span>Paste</span><input type="text" data-act="paste" autocomplete="off" spellcheck="false" placeholder="Ctrl+V: an llm-arch model spec or a config.json"></label>
+      <label><span>${esc(t('Or any repo'))}</span><span class="row"><input type="text" data-act="repo" placeholder="${esc(t('org/model or a huggingface.co URL'))}"><button data-act="load">${esc(t('Load'))}</button></span></label>
+      <label><span>${esc(t('Paste'))}</span><input type="text" data-act="paste" autocomplete="off" spellcheck="false" placeholder="${esc(t('Ctrl+V: an llm-arch model spec or a config.json'))}"></label>
       <div class="status" data-act="status">${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${(m.info ?? []).map((w) => `<div class="muted">${esc(w)}</div>`).join('')}${m.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}</div>
       <div class="status" data-act="adjust"></div>
     </div>
-    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(g)}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div>${g === 'MLP / MoE' ? '<p class="hint muted">Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.</p>' : ''}</fieldset>`).join('')}`;
+    ${groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}" data-g="${esc(g)}" ${m.empty ? 'disabled' : ''}><legend>${esc(t(g))}<span class="gmod"></span></legend><div class="grid">${FIELDS.filter((f) => f.group === g).map(field).join('')}</div>${g === 'MLP / MoE' ? `<p class="hint muted">${t('Expert fields (k, ff<sub>e</sub>, S, ff<sub>s</sub>, L<sub>moe</sub>) appear when E &gt; 0.')}</p>` : ''}</fieldset>`).join('')}`;
 
   renderCardHead(i);
   // Edits update the state and the results only: the inputs are never re-rendered,
@@ -1943,8 +2432,8 @@ function markEdits(i) {
     const btn = el.querySelector('.reset');
     btn.hidden = !on;
     if (on) {
-      const was = f.type === 'int' ? fmtNum(m.orig[f.key]) : f.type === 'bool' ? (m.orig[f.key] ? 'on' : 'off') : f.options.find(([v]) => v === m.orig[f.key])[1];
-      btn.title = `Changed by hand. Loaded value: ${was}. Click, or press Esc in the field, to restore it.`;
+      const was = f.type === 'int' ? fmtNum(m.orig[f.key]) : f.type === 'bool' ? t(m.orig[f.key] ? 'on' : 'off') : t(f.options.find(([v]) => v === m.orig[f.key])[1]);
+      btn.title = t('Changed by hand. Loaded value: {was}. Click, or press Esc in the field, to restore it.', { was });
     }
   }
   // A dense model (E = 0) hides the expert fields; typing E > 0 shows them.
@@ -1952,7 +2441,7 @@ function markEdits(i) {
   card.querySelectorAll('fieldset[data-g]').forEach((fs) => {
     const keys = FIELDS.filter((f) => f.group === fs.dataset.g && edited.has(f.key)).map((f) => f.key);
     const span = fs.querySelector('.gmod');
-    span.innerHTML = keys.length ? ` · ${keys.length} changed <button type="button" class="reset" title="Restore this group">↺</button>` : '';
+    span.innerHTML = keys.length ? ` · ${esc(t('changed: {n}', { n: keys.length }))} <button type="button" class="reset" title="${esc(t('Restore this group'))}">↺</button>` : '';
     span.querySelector('button')?.addEventListener('click', () => restoreFields(i, keys));
   });
 }
@@ -1963,14 +2452,14 @@ function applyPasted(i, text) {
   try {
     const got = readPasted(text);
     if (got.kind === 'spec') {
-      state.models[i] = { ...got.model, owner, info: ['Loaded from a pasted llm-arch model spec.'] };
+      state.models[i] = { ...got.model, owner, info: [msg('Loaded from a pasted llm-arch model spec.')] };
     } else {
       const { arch, warnings } = fromHFConfig(got.config, 'Pasted config');
-      state.models[i] = makeModel(arch, 'paste', { warnings, owner, info: ['Loaded from a pasted config.json.'] });
+      state.models[i] = makeModel(arch, 'paste', { warnings, owner, info: [msg('Loaded from a pasted config.json.')] });
     }
   } catch (err) {
     // A failed load never leaves the previous model's fields on screen.
-    state.models[i] = emptyModel(owner, `Pasted text: ${err.message}.`);
+    state.models[i] = emptyModel(owner, msg('Pasted text: {reason}.', { reason: errText(err) }));
   }
   renderCard(i);
   update();
@@ -1999,26 +2488,26 @@ function renderCardHead(i) {
   const tag = `<span class="tag tag-${i}">${i === 0 ? 'A' : 'B'}</span>`;
   if (m.empty) {
     head.innerHTML = `
-      <h2>${tag} No model loaded</h2>
-      <p class="muted small">${m.attempted ? `Loading ${esc(m.attempted)} failed. ` : ''}Choose a preset, or a model from the lists below.</p>`;
+      <h2>${tag} ${esc(t('No model loaded'))}</h2>
+      <p class="muted small">${m.attempted ? `${esc(t('Loading {repo} failed.', { repo: m.attempted }))} ` : ''}${esc(t('Choose a preset, or a model from the lists below.'))}</p>`;
     return;
   }
   const n = editedKeys(m).length;
-  const hf = m.hf_params ? `${m.count_src === 'gguf' ? 'GGUF tensor count' : 'Hugging Face count'}: ${human(m.hf_params, 'params')}` : 'no reference count';
+  const hf = m.hf_params ? t(m.count_src === 'gguf' ? 'GGUF tensor count: {n}' : 'Hugging Face count: {n}', { n: human(m.hf_params, 'params') }) : t('no reference count');
   head.innerHTML = `
     <div class="head-row">
-      <h2>${tag} ${esc(m.arch.name)}${n ? ` <span class="modified">modified (${n})</span>` : ''}</h2>
+      <h2>${tag} ${esc(nameOf(m))}${n ? ` <span class="modified">${esc(t('modified ({n})', { n }))}</span>` : ''}</h2>
       <span class="acts">
-        ${n ? '<button class="plain" data-act="restore-all" title="Put every field back to its loaded value">Restore all</button>' : ''}
-        <button class="plain" data-act="copy" title="Copy this model as JSON, to paste into a card here or elsewhere">Copy spec</button>
-        <button class="plain" data-act="clear" title="Empty this card">Clear</button>
+        ${n ? `<button class="plain" data-act="restore-all" title="${esc(t('Put every field back to its loaded value'))}">${esc(t('Restore all'))}</button>` : ''}
+        <button class="plain" data-act="copy" title="${esc(t('Copy this model as JSON, to paste into a card here or elsewhere'))}">${esc(t('Copy spec'))}</button>
+        <button class="plain" data-act="clear" title="${esc(t('Empty this card'))}">${esc(t('Clear'))}</button>
       </span>
     </div>
-    <p class="muted small">${m.repo ? `<a href="https://huggingface.co/${esc(m.repo)}" target="_blank" rel="noopener">${esc(m.repo)}</a> · ` : ''}${hf}</p>`;
+    <p class="muted small">${m.repo ? `<a href="https://huggingface.co/${esc(m.repo)}" target="_blank" rel="noopener">${esc(m.repo)}</a> · ` : ''}${esc(hf)}</p>`;
   $('[data-act=copy]', head).addEventListener('click', async (e) => {
     const ok = await copyText(JSON.stringify(exportSpec(state.models[i]), null, 2));
-    e.target.textContent = ok ? 'Copied' : 'Copy failed';
-    setTimeout(() => { e.target.textContent = 'Copy spec'; }, 2000);
+    e.target.textContent = t(ok ? 'Copied' : 'Copy failed');
+    setTimeout(() => { e.target.textContent = t('Copy spec'); }, 2000);
   });
   $('[data-act=restore-all]', head)?.addEventListener('click', () => {
     state.models[i].arch = { ...state.models[i].orig };
@@ -2049,9 +2538,9 @@ async function listOwner(i, owner, { quiet = false } = {}) {
   const status = $(`#card-${i} [data-act=status]`);
   const list = $(`#card-${i} [data-act=model-sel]`);
   list.disabled = true;
-  list.innerHTML = `<option value="">${owner ? 'loading…' : 'choose an owner first'}</option>`;
+  list.innerHTML = `<option value="">${esc(t(owner ? 'loading…' : 'choose an owner first'))}</option>`;
   if (!owner) return;
-  if (!quiet) status.innerHTML = '<div class="muted">Loading the model list…</div>';
+  if (!quiet) status.innerHTML = `<div class="muted"><span class="spin"></span>${esc(t('Loading the model list…'))}</div>`;
   try {
     if (!ownerLists.has(owner)) {
       const fetched = await fetchOwnerModels(owner);
@@ -2062,19 +2551,23 @@ async function listOwner(i, owner, { quiet = false } = {}) {
     state.models[i].owner = owner;
     const { matching, shown } = selectModels(models, state.hub);
     const current = state.models[i].repo;
-    list.innerHTML = `<option value="">choose a model (${shown.length})…</option>` + shown.map((x) => {
-      const text = [x.name, x.params ? human(x.params, 'params') : '', x.gated ? '· gated' : '', x.unsupported ? '· not supported' : ''].filter(Boolean).join(' ');
+    list.innerHTML = `<option value="">${esc(t('choose a model ({n})…', { n: shown.length }))}</option>` + shown.map((x) => {
+      const text = [x.name, x.params ? human(x.params, 'params') : '', x.gated ? `· ${t('gated')}` : '', x.unsupported ? `· ${t('not supported')}` : ''].filter(Boolean).join(' ');
       // Unsupported architectures stay visible but cannot be picked.
       return `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''} ${x.unsupported ? 'disabled' : ''}>${esc(text)}</option>`;
     }).join('');
     list.disabled = false;
     const unsupported = shown.filter((x) => x.unsupported).length;
-    const kind = state.hub.llmOnly ? 'full-precision text LLMs' : 'full-precision models';
-    if (!quiet) status.innerHTML = `<div class="muted">${esc(owner)}: showing the ${shown.length} most downloaded of ${matching} ${kind}, sorted by name (${total}${capped ? '+' : ''} repos in total; quantized copies, adapters and tokenizers hidden)${unsupported ? `; ${unsupported} not supported (MLA, hybrid or non-Transformer)` : ''}. Pick one in “Model”.</div>`;
+    const line = t(state.hub.llmOnly
+      ? '{owner}: the {shown} most downloaded of {matching} full-precision text LLMs, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).'
+      : '{owner}: the {shown} most downloaded of {matching} full-precision models, sorted by name ({total} repos in total; quantized copies, adapters and tokenizers hidden).',
+    { owner, shown: shown.length, matching, total: `${total}${capped ? '+' : ''}` });
+    const uns = unsupported ? ` ${t('Not supported (MLA, hybrid or non-Transformer): {n}.', { n: unsupported })}` : '';
+    if (!quiet) status.innerHTML = `<div class="muted">${esc(line + uns)} ${esc(t('Pick one in “Model”.'))}</div>`;
   } catch (err) {
     if (my !== listSeq[i]) return;
-    list.innerHTML = '<option value="">could not load the list</option>';
-    status.innerHTML = `<div class="err">${esc(err.message)}</div>`;
+    list.innerHTML = `<option value="">${esc(t('could not load the list'))}</option>`;
+    status.innerHTML = `<div class="err">${esc(errText(err))}</div>`;
   }
 }
 
@@ -2092,23 +2585,23 @@ function relistOwners() {
 async function loadRepo(i, input) {
   const status = $(`#card-${i} [data-act=status]`);
   const repo = input.trim().replace(/^https?:\/\/huggingface\.co\//, '').split('/').slice(0, 2).join('/');
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    status.innerHTML = '<div class="err">Give a repo as org/model.</div>';
+  if (!REPO.test(repo)) {
+    status.innerHTML = `<div class="err">${esc(t('Give a repo as org/model.'))}</div>`;
     return;
   }
   const my = newLoad(i);
   const alive = () => my === loadSeq[i];
-  status.innerHTML = '<div class="muted"><span class="spin"></span>Loading…</div>';
+  status.innerHTML = `<div class="muted"><span class="spin"></span>${esc(t('Loading…'))}</div>`;
   const btn = $(`#card-${i} [data-act=load]`);
   btn.disabled = true;
-  btn.textContent = 'Loading…';
+  btn.textContent = t('Loading…');
   try {
     const res = await fetch(`https://huggingface.co/${repo}/resolve/main/config.json`);
     if (!alive()) return;
     // The Hub answers 401 alike for missing, private and gated repos.
-    if (res.status === 401 || res.status === 403) throw new Error(`${repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.`);
+    if (res.status === 401 || res.status === 403) throw new LocError('{repo}: not found, private, or gated (needs a Hugging Face login). Check the name; for a gated model paste its config.json into Paste, or load a public mirror.', { repo });
     if (res.status === 404) { await loadGGUF(i, repo, alive); return; }
-    if (!res.ok) throw new Error(`config.json: HTTP ${res.status}`);
+    if (!res.ok) throw new LocError('config.json: HTTP {status}', { status: res.status });
     const { arch, warnings, multimodal } = fromHFConfig(await res.json(), repo.split('/')[1]);
     if (!alive()) return;
     let hf = null;
@@ -2119,14 +2612,14 @@ async function loadRepo(i, input) {
     if (!alive()) return;
     const ours = compute(arch, state.sc).totals.params;
     const { note, unexplained } = explainHFCount(arch, hf, ours, { multimodal });
-    if (unexplained) warnings.push(`Our count differs from Hugging Face by ${fmtNum(unexplained)} parameters: check the fields.`);
+    if (unexplained) warnings.push(msg('Our count differs from Hugging Face by {n} parameters: check the fields.', { n: fmtNum(unexplained) }));
     state.models[i] = makeModel(arch, 'hf', { repo, hf_params: hf, hf_note: note, warnings, owner: state.models[i].owner });
     renderCard(i);
     update();
   } catch (err) {
     if (!alive()) return;
     // A failed load never leaves the previous model's fields on screen.
-    state.models[i] = emptyModel(state.models[i].owner, err.message, repo);
+    state.models[i] = emptyModel(state.models[i].owner, errText(err), repo);
     renderCard(i);
     update();
   }
@@ -2137,25 +2630,29 @@ async function loadGGUF(i, repo, alive) {
   const status = $(`#card-${i} [data-act=status]`);
   const infoRes = await fetch(`https://huggingface.co/api/models/${repo}`);
   if (!alive()) return;
-  if (!infoRes.ok) throw new Error(`No config.json, and the repo info failed: HTTP ${infoRes.status}`);
+  if (!infoRes.ok) throw new LocError('No config.json, and the repo info failed: HTTP {status}', { status: infoRes.status });
   const info = await infoRes.json();
   const file = pickGGUF((info.siblings ?? []).map((s) => s.rfilename));
   if (!file) {
     const base = [].concat(info.cardData?.base_model ?? [])[0];
-    throw new Error(`This repo has no config.json and no .gguf file${base ? `. Its base model is ${base}: try loading that.` : '.'}`);
+    if (base) throw new LocError('This repo has no config.json and no .gguf file. Its base model is {base}: try loading that.', { base: String(base).slice(0, 120) });
+    throw new LocError('This repo has no config.json and no .gguf file.');
   }
-  status.innerHTML = `<div class="muted"><span class="spin"></span>No config.json: reading the header of ${esc(file)}…</div>`;
+  status.innerHTML = `<div class="muted"><span class="spin"></span>${esc(t('No config.json: reading the header of {file}…', { file }))}</div>`;
   const urlOf = (f) => `https://huggingface.co/${repo}/resolve/main/${f.split('/').map(encodeURIComponent).join('/')}`;
   const header = await fetchGGUFModel(file, urlOf);
   if (!alive()) return;
   const { arch, warnings, params, extra, extraParams } = archFromGGUF(header, repo.split('/')[1].replace(/-GGUF$/i, ''));
-  const where = header.shards > 1 ? `the headers of all ${header.shards} shards of ${file}` : `the header of ${file}`;
-  const notes = [`No config.json in this repo: the architecture was read from ${where} (${(header.fetched / 2 ** 20).toFixed(0)} MiB downloaded, no weights).`];
+  const mib = (header.fetched / 2 ** 20).toFixed(0);
+  const notes = [header.shards > 1
+    ? msg('No config.json in this repo: the architecture was read from the headers of all {n} shards of {file} ({mib} MiB downloaded, no weights).', { n: header.shards, file, mib })
+    : msg('No config.json in this repo: the architecture was read from the header of {file} ({mib} MiB downloaded, no weights).', { file, mib })];
   if (header.splitWarning) warnings.push(header.splitWarning);
   const ours = compute(arch, state.sc).totals.params;
-  let note = 'sum of all tensor sizes in the header';
-  if (extra.length) note += `; includes ${fmtNum(extraParams)} values in tensors the calculator does not model: ${extra.join(', ')}`;
-  if (params - ours !== extraParams) warnings.push(`Our count differs from the GGUF tensors by ${fmtNum(params - ours - extraParams)} parameters beyond the unmodelled tensors: check the fields.`);
+  const note = extra.length
+    ? msg('sum of all tensor sizes in the header; includes {n} values in tensors the calculator does not model: {list}', { n: fmtNum(extraParams), list: { toString: () => extra.map(String).join(', ') } })
+    : msg('sum of all tensor sizes in the header');
+  if (params - ours !== extraParams) warnings.push(msg('Our count differs from the GGUF tensors by {n} parameters beyond the unmodelled tensors: check the fields.', { n: fmtNum(params - ours - extraParams) }));
   state.models[i] = makeModel(arch, 'gguf', { repo, hf_params: params, hf_note: note, count_src: 'gguf', warnings, info: notes, owner: state.models[i].owner });
   renderCard(i);
   update();
@@ -2196,14 +2693,14 @@ function renderScenario() {
     const id = `s-${f.key}`;
     const dis = f.only && !f.only(state.sc) ? 'disabled' : '';
     const sym = f.sym ? ` <code>${formulaHTML(f.sym)}</code>` : '';
-    const lab = `<span class="lab"><label for="${id}">${esc(f.label)}${sym}</label><button type="button" class="reset" data-sreset="${f.key}" hidden>↺</button></span>`;
+    const lab = `<span class="lab"><label for="${id}">${esc(t(f.label))}${sym}</label><button type="button" class="reset" data-sreset="${f.key}" hidden>↺</button></span>`;
     let input;
     if (f.type === 'bool') input = `<input type="checkbox" id="${id}" data-s="${f.key}" ${v ? 'checked' : ''} ${dis}>`;
-    else if (f.type === 'select') input = `<select id="${id}" data-s="${f.key}" ${dis}>${f.options.map(([val, lbl]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>`;
+    else if (f.type === 'select') input = `<select id="${id}" data-s="${f.key}" ${dis}>${f.options.map(([val, lbl]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(t(lbl))}</option>`).join('')}</select>`;
     else input = `<input type="number" id="${id}" min="0" step="1" data-s="${f.key}" value="${esc(v)}" ${dis}>`;
     return `<div class="fld${f.type === 'bool' ? ' chk' : ''}${dis ? ' off' : ''}" data-sf="${f.key}">${f.type === 'bool' ? input + lab : lab + input}</div>`;
   };
-  root.innerHTML = groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}"><legend>${esc(g)}</legend><div class="grid">${SC_FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('');
+  root.innerHTML = groups.map((g) => `<fieldset class="g-${g.replace(/\W+/g, '').toLowerCase()}"><legend>${esc(t(g))}</legend><div class="grid">${SC_FIELDS.filter((f) => f.group === g).map(field).join('')}</div></fieldset>`).join('');
   root.querySelectorAll('[data-s]').forEach((el) => {
     const f = SC_FIELDS.find((x) => x.key === el.dataset.s);
     el.addEventListener(f.type === 'int' ? 'input' : 'change', () => {
@@ -2241,12 +2738,14 @@ function markScenario() {
     btn.hidden = !on;
     if (on) {
       const d = DEFAULT_SCENARIO[f.key];
-      btn.title = `Default: ${f.type === 'bool' ? (d ? 'on' : 'off') : f.options ? f.options.find(([v]) => String(v) === String(d))[1] : fmtNum(d)}. Click, or press Esc in the field, to restore it.`;
+      const def = f.type === 'bool' ? t(d ? 'on' : 'off') : f.options ? t(f.options.find(([v]) => String(v) === String(d))[1]) : fmtNum(d);
+      btn.title = t('Default: {d}. Click, or press Esc in the field, to restore it.', { d: def });
     }
   }
   const btn = $('#sc-reset');
   btn.hidden = n === 0;
-  btn.textContent = `Reset scenario (${n})`;
+  btn.textContent = t('Reset scenario ({n})', { n });
+  btn.title = t('Put every scenario field back to its default');
 }
 
 // Enable or disable fields that only apply to some training methods.
@@ -2277,8 +2776,8 @@ function cell(row) {
 function ratioCell(a, b) {
   if (!a || !b) return '<td class="ratio"></td>';
   // A number on one side and a text on the other (e.g. MoE vs dense): no ratio, just "differs".
-  if ((a.unit === 'text') !== (b.unit === 'text')) return '<td class="ratio">differs</td>';
-  if (a.unit === 'text') return `<td class="ratio">${a.text === b.text ? '' : 'differs'}</td>`;
+  if ((a.unit === 'text') !== (b.unit === 'text')) return `<td class="ratio">${esc(t('differs'))}</td>`;
+  if (a.unit === 'text') return `<td class="ratio">${a.text === b.text ? '' : esc(t('differs'))}</td>`;
   if (a.value === b.value) return '<td class="ratio">=</td>';
   if (a.unit === 'percent' || a.unit === 'ratio') return `<td class="ratio">${(b.value - a.value >= 0 ? '+' : '') + human(b.value - a.value, a.unit)}</td>`;
   if (a.value === 0 || b.value === 0) return '<td class="ratio">≠</td>';
@@ -2293,7 +2792,7 @@ const differs = (a, b) => a && b && ((a.unit === 'text') !== (b.unit === 'text')
 function section(title, key, results, two) {
   const [ra, rb] = results;
   const ids = [...new Set([...(ra?.[key] ?? []), ...(rb?.[key] ?? [])].map((x) => x.id))];
-  if (!ids.length) return `<h3>${esc(title)}</h3><p class="muted small">No model loaded.</p>`;
+  if (!ids.length) return `<h3>${esc(title)}</h3><p class="muted small">${esc(t('No model loaded.'))}</p>`;
   const rows = ids.map((id) => {
     const a = ra?.[key].find((x) => x.id === id);
     const b = rb?.[key].find((x) => x.id === id);
@@ -2304,12 +2803,12 @@ function section(title, key, results, two) {
     // Ids of numeric rows are symbols other formulas use; property rows are never referenced.
     const idLine = key === 'props' ? '' : `<div class="id">${formulaHTML(id)}</div>`;
     return `<tr class="${h.strong ? 'strong' : ''} ${diff ? 'diff' : ''}">
-      <th>${esc(h.label)}${h.approx ? ' <span class="approx" title="approximate estimate">≈</span>' : ''}${idLine}</th>
+      <th>${esc(h.label)}${h.approx ? ` <span class="approx" title="${esc(t('approximate estimate'))}">≈</span>` : ''}${idLine}</th>
       ${cell(a)}${two ? cell(b) + ratioCell(a, b) : ''}</tr>`;
   }).join('');
   const nm = (i) => esc(displayName(state.models[i]));
-  const head = two ? `<th class="col-a">A: ${nm(0)}</th><th class="col-b">B: ${nm(1)}</th><th>B vs A</th>` : `<th class="col-a">A: ${nm(0)}</th>`;
-  return `<h3>${esc(title)}</h3><table class="res ${two ? 'two' : 'one'}"><thead><tr><th>Quantity</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  const head = two ? `<th class="col-a">A: ${nm(0)}</th><th class="col-b">B: ${nm(1)}</th><th>${esc(t('B vs A'))}</th>` : `<th class="col-a">A: ${nm(0)}</th>`;
+  return `<h3>${esc(title)}</h3><table class="res ${two ? 'two' : 'one'}"><thead><tr><th>${esc(t('Quantity'))}</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 // Mark fields where A and B differ: a violet glow on both sides, and a chip with ▲/▼ and the
@@ -2341,10 +2840,10 @@ function markDiffs() {
         const pct = other !== 0 ? (100 * (mine - other)) / other : null;
         const p = pct === null ? '' : Math.abs(pct) >= 10 ? ` ${pct > 0 ? '+' : '−'}${Math.round(Math.abs(pct))} %` : ` ${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)} %`;
         em.textContent = `${up ? '▲' : '▼'}${p}`;
-        em.title = `${up ? 'Higher' : 'Lower'} than ${otherTag}: ${fmtNum(mine)} vs ${fmtNum(other)}`;
+        em.title = t(up ? 'Higher than {o}: {a} vs {b}' : 'Lower than {o}: {a} vs {b}', { o: otherTag, a: fmtNum(mine), b: fmtNum(other) });
       } else {
         em.textContent = '≠';
-        em.title = `Differs from ${otherTag}`;
+        em.title = t('Differs from {o}', { o: otherTag });
       }
     });
   }
@@ -2357,7 +2856,7 @@ function update() {
   const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${displayName(m)}`);
 
   $('#diagrams').innerHTML = models.map((m, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${
-    m.empty ? '<p class="muted small">No model loaded.</p>' : archDiagram(results[k].arch)}</figure>`).join('');
+    m.empty ? `<p class="muted small">${esc(t('No model loaded.'))}</p>` : archDiagram(results[k].arch)}</figure>`).join('');
   // Limits applied by the formulas (e.g. L_moe > L), shown live in the card.
   idx.forEach((i, k) => {
     const el = $(`#card-${i} [data-act=adjust]`);
@@ -2366,7 +2865,7 @@ function update() {
 
   const bars = (key, fmtUnit, slotOf) => {
     const series = results.map((r, k) => r && { name: names[k], total: r.totals[key], segments: r.bars[key] }).filter(Boolean);
-    return series.length ? stackedBars(series, (v) => human(v, fmtUnit), slotOf) : '<p class="muted small">No model loaded.</p>';
+    return series.length ? stackedBars(series, (v) => human(v, fmtUnit), slotOf) : `<p class="muted small">${esc(t('No model loaded.'))}</p>`;
   };
   $('#bars-params').innerHTML = bars('params', 'params', (i, k) => PARAM_SLOTS[k]);
   $('#bars-inf').innerHTML = bars('inf', 'bytes');
@@ -2374,14 +2873,14 @@ function update() {
   markDiffs();
   idx.forEach(markEdits);
   markScenario();
-  $('#train-title').textContent = `Training memory, one GPU: ${METHODS[state.sc.method]}`;
+  $('#train-title').textContent = t('Training memory, one GPU: {m}', { m: t(METHODS[state.sc.method]) });
 
   const pair = state.compare ? results : [results[0], null];
   $('#results').innerHTML = [
-    section('Architecture properties', 'props', pair, state.compare),
-    section('Parameters', 'params', pair, state.compare),
-    section('Inference memory', 'inf', pair, state.compare),
-    section('Training memory', 'train', pair, state.compare),
+    section(t('Architecture properties'), 'props', pair, state.compare),
+    section(t('Parameters'), 'params', pair, state.compare),
+    section(t('Inference memory'), 'inf', pair, state.compare),
+    section(t('Training memory'), 'train', pair, state.compare),
   ].join('');
 }
 
@@ -2389,18 +2888,18 @@ function update() {
 function tooltip() {
   const tip = $('#tip');
   document.addEventListener('mouseover', (e) => {
-    const t = e.target.closest('[data-tip]');
-    if (!t) { tip.hidden = true; return; }
-    tip.textContent = t.dataset.tip;
+    const el = e.target.closest('[data-tip]');
+    if (!el) { tip.hidden = true; return; }
+    tip.textContent = el.dataset.tip;
     tip.hidden = false;
   });
   // Keyboard: bar segments are focusable and show the same tip next to themselves.
   document.addEventListener('focusin', (e) => {
-    const t = e.target.closest('[data-tip]');
-    if (!t) return;
-    tip.textContent = t.dataset.tip;
+    const el = e.target.closest('[data-tip]');
+    if (!el) return;
+    tip.textContent = el.dataset.tip;
     tip.hidden = false;
-    const r = t.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
     tip.style.left = `${Math.min(r.left, window.innerWidth - tip.offsetWidth - 8)}px`;
     tip.style.top = `${r.bottom + 6}px`;
   });
@@ -2412,8 +2911,39 @@ function tooltip() {
   });
 }
 
+// ---------- language ----------
+
+// Static texts carry data-i18n="key": their English is read from the page once, the Polish comes
+// from the dictionary under the same key (prefixed "html:" when the text holds markup).
+const staticEn = new Map();
+function translateStatic() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    if (!staticEn.has(el)) staticEn.set(el, el.innerHTML);
+    el.innerHTML = getLang() === 'en' ? staticEn.get(el) : t(`html:${el.dataset.i18n}`);
+  });
+  document.documentElement.lang = getLang();
+  document.title = t('LLM architecture calculator');
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === getLang())));
+}
+
+function switchLang(l) {
+  setLang(l);
+  try { localStorage.setItem('llm-arch:lang', getLang()); } catch { /* storage may be off on file:// */ }
+  translateStatic();
+  renderCard(0);
+  renderCard(1);
+  renderScenario();
+  update();
+}
+
 async function main() {
   window.__llmArchStarted = true;
+  window.__llmArchMissingPL = () => [...missing]; // checked by the browser tests
+  let saved = null;
+  try { saved = localStorage.getItem('llm-arch:lang'); } catch { /* storage may be off */ }
+  setLang(saved ?? 'en');
+  translateStatic();
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => switchLang(b.dataset.lang)));
   // The bundle embeds the presets, so the page also works when opened as a file.
   presets = window.__LLM_ARCH_PRESETS ?? await (await fetch('data/presets.json')).json();
   state.models = [fromPreset(presets.find((p) => p.name === 'Qwen3 8B')), fromPreset(presets.find((p) => p.name === 'Llama 3.1 8B'))];
@@ -2435,7 +2965,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  document.body.insertAdjacentHTML('afterbegin', `<div class="err">Failed to start: ${esc(err.message)}</div>`);
+  document.body.insertAdjacentHTML('afterbegin', `<div class="err">${esc(t('Failed to start: {m}', { m: err.message }))}</div>`);
 });
 
 return {  };
