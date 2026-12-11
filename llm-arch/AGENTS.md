@@ -78,7 +78,10 @@ This file is the contract: a change that breaks a requirement below is a regress
   each request fetching only the missing bytes; any answer but 206 is cancelled, so weights are never
   downloaded), with the tensor-list sum as the reference count and unmodelled tensors named. A split
   GGUF (`-00001-of-0000N`) reads every shard's header and counts all tensors.
-- R12. Owner list: LiquidAI, Qwen, SlayerLab, speakleash, unsloth, plus "other owner…" with a text field.
+- R12. Owner list: LiquidAI, Qwen, SlayerLab, speakleash, unsloth, plus every other owner in use this page
+  view (typed, or from a preset, repo or spec), shown by name in both cards, never as "other owner…".
+  "other owner…" turns the field in place into a text input with "List models"; Enter lists, Esc or
+  leaving it empty returns to the list.
   Real `<select>` dropdowns, not datalists. Model list shows full-precision models only (no GGUF,
   GPTQ, AWQ, MLX, bnb, FP8 and similar copies, no adapters or tokenizers); "Text LLMs only" on by
   default and also hides speculative-decoding drafters (DFlash, draft, EAGLE); top 10 / 30 / 100 / all
@@ -87,7 +90,7 @@ This file is the contract: a change that breaks a requirement below is a regress
   repos, shown as "1000+".
 - R28. The owner and model lists show where the card's model comes from. After a preset, a load from a repo
   (model list, `org/model` or URL, GGUF included) or a pasted spec with a repo, the owner field holds the
-  repo's owner (a listed owner matched case-insensitively, any other under "other owner…") and the model
+  repo's owner (a listed owner matched case-insensitively, any other added by name, R12) and the model
   list selects the repo, adding it when it is outside the top N or the filter. "Custom", a pasted config
   and a spec without a repo keep the owner list as it was. The default cards fill their lists on page
   start; a list that fails then says so in the list only. Preset options read "owner / name size"

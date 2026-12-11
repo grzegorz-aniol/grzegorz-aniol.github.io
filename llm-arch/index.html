@@ -58,7 +58,9 @@
   .g-dimensions { --gc: var(--c1); } .g-attention { --gc: var(--c3); } .g-mlpmoe { --gc: var(--c4); } .g-other { --gc: var(--c6); }
   .g-inference { --gc: var(--c1); } .g-training { --gc: var(--c7); } .g-loraqlora { --gc: var(--c5); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem .9rem; align-items: end; }
-  label { display: flex; flex-direction: column; gap: .15rem; font-size: 13px; }
+  label, .lbl { display: flex; flex-direction: column; gap: .15rem; font-size: 13px; }
+  .lbl > label { display: block; }
+  .lbl .row input { min-width: 0; flex: 1; }
   label.chk { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: .5rem; }
   label.chk input { width: 15px; height: 15px; accent-color: var(--a); }
   /* One form field: label row (label, diff chip, restore button), then the input. */

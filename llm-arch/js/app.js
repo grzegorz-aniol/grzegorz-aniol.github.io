@@ -118,14 +118,10 @@ function renderCard(i) {
     <div class="load">
       <label><span>${esc(t('Preset'))}</span><select data-act="preset">${presetHead}${presetOpts}</select></label>
       <div class="row2">
-        <label><span>${esc(t('Hugging Face owner'))}</span><select data-act="owner-sel">
-          <option value="">${esc(t('choose an owner…'))}</option>
-          ${OWNERS.map((o) => `<option value="${esc(o)}" ${o === m.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-          <option value="__other" ${m.owner && !OWNERS.includes(m.owner) ? 'selected' : ''}>${esc(t('other owner…'))}</option>
-        </select></label>
+        <div class="lbl"><label for="own-${i}">${esc(t('Hugging Face owner'))}</label><select id="own-${i}" data-act="owner-sel"></select>
+          <span class="row" data-act="owner-edit" hidden><input type="text" data-act="owner" aria-label="${esc(t('Owner name on Hugging Face'))}" placeholder="${esc(t('e.g. meta-llama'))}" autocomplete="off" spellcheck="false"><button data-act="owner-go">${esc(t('List models'))}</button></span></div>
         <label><span>${esc(t('Model'))}</span><select data-act="model-sel" disabled><option value="">${esc(t('choose an owner first'))}</option></select></label>
       </div>
-      <label class="other-owner" ${m.owner && !OWNERS.includes(m.owner) ? '' : 'hidden'}><span>${esc(t('Owner name on Hugging Face'))}</span><span class="row"><input type="text" data-act="owner" placeholder="${esc(t('e.g. meta-llama'))}" value="${esc(m.owner && !OWNERS.includes(m.owner) ? m.owner : '')}"><button data-act="owner-go">${esc(t('List models'))}</button></span></label>
       <div class="hubopts">
         <label class="chk"><span>${esc(t('Text LLMs only'))}</span><input type="checkbox" data-act="llmonly" ${state.hub.llmOnly ? 'checked' : ''}></label>
         <label class="inline"><span>${esc(t('Show'))}</span><select data-act="top">${[[10, t('top {n}', { n: 10 })], [30, t('top {n}', { n: 30 })], [100, t('top {n}', { n: 100 })], [0, t('all')]].map(([v, l]) => `<option value="${v}" ${v === state.hub.top ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span>${esc(t('by downloads (30 days)'))}</span></label>
@@ -169,14 +165,33 @@ function renderCard(i) {
   $('[data-act=repo]', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') loadRepo(i, e.target.value); });
   const ownerSel = $('[data-act=owner-sel]', root);
   const ownerEl = $('[data-act=owner]', root);
+  const goBtn = $('[data-act=owner-go]', root);
+  fillOwners(i);
+  // "other owner…" turns the field into a text input in place; Enter or the button lists that owner,
+  // Esc (or leaving it empty) goes back to the list.
   ownerSel.addEventListener('change', () => {
-    const other = ownerSel.value === '__other';
-    $('.other-owner', root).hidden = !other;
-    if (other) ownerEl.focus();
-    else listOwner(i, ownerSel.value);
+    if (ownerSel.value !== '__other') { listOwner(i, ownerSel.value); return; }
+    ownerSel.hidden = true;
+    $('[data-act=owner-edit]', root).hidden = false;
+    ownerEl.value = '';
+    ownerEl.focus();
   });
-  $('[data-act=owner-go]', root).addEventListener('click', () => listOwner(i, ownerEl.value));
-  ownerEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') listOwner(i, ownerEl.value); });
+  const typed = () => {
+    const v = ownerEl.value.trim();
+    if (!/^[A-Za-z0-9][\w.-]{0,95}$/.test(v)) { fillOwners(i); return; }
+    const owner = ownerOf(`${v}/x`);
+    if (!OWNERS.includes(owner)) extraOwners.add(owner);
+    state.models[i].owner = owner;
+    fillOwners(0);
+    fillOwners(1);
+    listOwner(i, owner);
+  };
+  goBtn.addEventListener('click', typed);
+  ownerEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') typed();
+    if (e.key === 'Escape') { e.preventDefault(); fillOwners(i); ownerSel.focus(); }
+  });
+  ownerEl.addEventListener('blur', (e) => { if (e.relatedTarget !== goBtn && !ownerEl.value.trim()) fillOwners(i); });
   // Picking a model from the owner's list loads it at once.
   $('[data-act=model-sel]', root).addEventListener('change', (e) => { if (e.target.value) loadRepo(i, e.target.value); });
   $('[data-act=llmonly]', root).addEventListener('change', (e) => { state.hub.llmOnly = e.target.checked; relistOwners(); });
@@ -307,6 +322,25 @@ function renderCardHead(i) {
 
 // Owner -> { total, models }, fetched once per page view.
 const ownerLists = new Map();
+
+// Owners in use that are not in OWNERS (typed, or from a preset, repo or spec), offered in both cards.
+const extraOwners = new Set();
+
+// The owner <select>: listed and extra owners in natural order, the card's owner selected, then
+// "other owner…". Also leaves the in-place text input.
+function fillOwners(i) {
+  const card = $(`#card-${i}`);
+  const sel = card?.querySelector('[data-act=owner-sel]');
+  if (!sel) return;
+  const own = state.models[i].owner;
+  if (own && !OWNERS.includes(own)) extraOwners.add(own);
+  const all = [...OWNERS, ...extraOwners].sort(naturalCompare);
+  sel.innerHTML = `<option value="" ${own ? '' : 'selected'}>${esc(t('choose an owner…'))}</option>`
+    + all.map((o) => `<option value="${esc(o)}" ${o === own ? 'selected' : ''}>${esc(o)}</option>`).join('')
+    + `<option value="__other">${esc(t('other owner…'))}</option>`;
+  sel.hidden = false;
+  card.querySelector('[data-act=owner-edit]').hidden = true;
+}
 
 // Per card: the latest owner-list request and the latest model load. A slower, earlier request
 // that finishes after a newer one is dropped, so the user's last choice always wins.
