@@ -1329,6 +1329,9 @@ const PL = {
   "the LM head has its own V × d matrix, separate from the token embedding": "LM head ma własną macierz V × d, osobną od embeddingu tokenów",
   "the LM head reuses the token embedding matrix": "LM head używa tej samej macierzy co embedding tokenów",
   "{o} has here: {list}": "{o} ma tu: {list}",
+  "BF16, no gradients; MTP modules not loaded": "BF16, bez gradientów; moduły MTP niewczytane",
+  "NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16; MTP modules not loaded": "NF4 = 4 bity + q_c bitów stałych bloków ({dq}), reszta w BF16; moduły MTP niewczytane",
+  "without the MTP modules, which HF Transformers does not load": "bez modułów MTP, których HF Transformers nie wczytuje",
   "html:title": "Kalkulator architektury LLM",
   "html:intro": "Liczba parametrów, pamięć inferencji i pamięć treningu Transformera typu decoder-only, obliczone z jego architektury.\n    Każda liczba poniżej ma obok wzór, z którego wynika: najpierw w symbolach, potem z podstawionymi wartościami.\n    Zacznij od presetu, wczytaj config z Hugging Face albo wpisz wymiary samodzielnie.",
   "html:compare": "Porównaj dwa modele",
@@ -2231,13 +2234,16 @@ function training(a, sc, vars) {
   });
   const rows = new Rows(vars);
 
+  // MTP modules are not loaded for fine-tuning (HF Transformers skips them), as in inference.
+  const base = a.n_mtp > 0 ? '(P_total − P_mtp)' : 'P_total';
   if (full) {
-    rows.add('P_train', 'Trainable parameters', 'P_total', 'params');
-    rows.add('M_w', 'Weights', 'P_total · b_w', 'bytes', { note: prec.note });
-    rows.add('M_master', 'FP32 master weights', 'P_total · b_m', 'bytes',
+    rows.add('P_train', 'Trainable parameters', a.n_mtp > 0 ? 'P_total − P_mtp' : 'P_total', 'params',
+      a.n_mtp > 0 ? { note: 'without the MTP modules, which HF Transformers does not load' } : {});
+    rows.add('M_w', 'Weights', `${base} · b_w`, 'bytes', { note: prec.note });
+    rows.add('M_master', 'FP32 master weights', `${base} · b_m`, 'bytes',
       { note: prec.b_m ? 'FP32 copy updated by the optimizer' : 'no separate master copy in this mode' });
-    rows.add('M_g', 'Gradients', 'P_total · b_g', 'bytes');
-    rows.add('M_opt', 'Optimizer states', 'P_total · n_st · b_st', 'bytes', { note: lit(`${t(opt.label)}: ${t(opt.note)}`) });
+    rows.add('M_g', 'Gradients', `${base} · b_g`, 'bytes');
+    rows.add('M_opt', 'Optimizer states', `${base} · n_st · b_st`, 'bytes', { note: lit(`${t(opt.label)}: ${t(opt.note)}`) });
     rows.add('M_adapter', 'Adapter (weights + grads + states)', '0', 'bytes', { note: 'no adapter in full training' });
   } else {
     const terms = [];
@@ -2263,11 +2269,11 @@ function training(a, sc, vars) {
       if (a.L_conv > 0) lin += ' + L_conv · 4 · d · d';
       if (a.E > 0) lin += ` + L_moe · (E · ${m} · d · ff_e + d · E${a.S ? ` + S · ${m} · d · ff_s` : ''})`;
       rows.add('P_lin', 'Quantized linear weights', lin, 'params', { note: 'linear layers inside the blocks; embedding, LM head and norms stay BF16' });
-      rows.add('M_w', 'Frozen base weights', 'P_lin · (4 + q_c) / 8 + (P_total − P_lin) · 2', 'bytes', {
-        note: ['NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16', { dq: t(sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5') }],
+      rows.add('M_w', 'Frozen base weights', `P_lin · (4 + q_c) / 8 + (${a.n_mtp > 0 ? 'P_total − P_mtp' : 'P_total'} − P_lin) · 2`, 'bytes', {
+        note: [a.n_mtp > 0 ? 'NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16; MTP modules not loaded' : 'NF4 = 4 bits + q_c bits of block constants ({dq}), the rest BF16', { dq: t(sc.dq ? 'double quantization: 0.127' : 'no double quantization: 0.5') }],
       });
     } else {
-      rows.add('M_w', 'Frozen base weights', 'P_total · 2', 'bytes', { note: 'BF16, no gradients' });
+      rows.add('M_w', 'Frozen base weights', `${base} · 2`, 'bytes', { note: a.n_mtp > 0 ? 'BF16, no gradients; MTP modules not loaded' : 'BF16, no gradients' });
     }
     rows.add('M_master', 'FP32 master weights', '0', 'bytes', { note: 'base is frozen' });
     rows.add('M_g', 'Gradients (base)', '0', 'bytes', { note: 'base is frozen' });

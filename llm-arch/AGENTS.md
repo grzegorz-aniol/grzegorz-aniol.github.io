@@ -88,8 +88,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   MoE layers: the first `first_k_dense_replace` are dense, then every `moe_layer_freq`-th; shared experts
   `n_shared_experts` × `moe_intermediate_size`; `topk_method = noaux_tc` adds a stored router bias (E per
   MoE layer). MTP (`num_nextn_predict_layers`): each module is one block, a 2d → d projection, three
-  norms and its own embedding and LM head copies; counted in P_total, not in P_active nor in inference
-  weights. GGUF has no MTP; newer conversions split kv_b into k_b / v_b and name head sizes `*_mla`.
+  norms and its own embedding and LM head copies; counted in P_total, not in P_active, inference weights
+  or training memory (HF Transformers does not load them for fine-tuning). GGUF has no MTP; newer conversions split kv_b into k_b / v_b and name head sizes `*_mla`.
 - R30. Short convolutions (`lfm2`, `lfm2_moe`, GGUF `lfm2` / `lfm2moe`): L_conv of the L layers mix
   tokens with a gated depthwise convolution instead of attention, P_conv = 4 · d · d + d · k_conv per
   layer. Layer types from `layer_types` or `full_attn_idxs`; the MLP width from `block_ff_dim` (2/3,

@@ -419,6 +419,12 @@ test('MLA (DeepSeek-V3): latent KV cache, MTP counted in the total but not in ac
   assert.equal(r.totals.params - mtp, 671026419200); // the GGUF total, which has no MTP module
   assert.equal(row(r.inf, 'M_w_inf').value, (r.totals.params - mtp) * 2);
   assert.ok(row(r.params, 'P_active').value < 38e9);
+  // Fine-tuning does not load MTP either (verifier round 1): full, LoRA and QLoRA weights exclude it.
+  const served = r.totals.params - mtp;
+  assert.equal(row(compute(a, sc({ method: 'full' })).train, 'P_train').value, served);
+  assert.equal(row(compute(a, sc({ method: 'lora' })).train, 'M_w').value, served * 2);
+  const q = compute(a, sc({ method: 'qlora' })).train;
+  assert.equal(row(q, 'M_w').value, row(q, 'P_lin').value * (4 + 0.127) / 8 + (served - row(q, 'P_lin').value) * 2);
   // first_k_dense_replace and moe_layer_freq give the MoE layer count without a loop over L.
   const t0 = Date.now();
   const { arch } = fromHFConfig({ model_type: 'deepseek_v3', vocab_size: 10, hidden_size: 8, num_hidden_layers: 1e12, num_attention_heads: 2,
