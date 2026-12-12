@@ -175,6 +175,10 @@ export function archFromGGUF({ kv, tensors }, name) {
     norm, N_norm, norm_pos: N_norm === 2 && !has('blk.0.attn_norm.weight') && has('blk.0.post_attention_norm.weight') ? 'post' : 'pre',
     pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
+    // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
+    scaling: a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
+    q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
+    L_norope: a === 'smollm3' ? Math.floor(L / 4) : 0,
   });
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);

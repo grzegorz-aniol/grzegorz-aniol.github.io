@@ -11,6 +11,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "learned",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 768,
    "L": 12,
    "norm": "layernorm",
@@ -28,6 +29,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": true,
    "o_bias": true,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -58,6 +61,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 16,
    "norm": "rmsnorm",
@@ -75,6 +79,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -105,6 +111,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 4096,
    "L": 32,
    "norm": "rmsnorm",
@@ -122,6 +129,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -152,6 +161,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 4096,
    "L": 32,
    "norm": "rmsnorm",
@@ -169,6 +179,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 4096,
    "L_swa": 32,
    "L_conv": 0,
@@ -199,6 +211,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 4096,
    "L": 32,
    "norm": "rmsnorm",
@@ -216,6 +229,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -246,6 +261,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 3584,
    "L": 28,
    "norm": "rmsnorm",
@@ -263,6 +279,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": true,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -293,6 +311,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 1024,
    "L": 28,
    "norm": "rmsnorm",
@@ -310,6 +329,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -340,6 +361,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 4096,
    "L": 36,
    "norm": "rmsnorm",
@@ -357,6 +379,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -387,6 +411,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 48,
    "norm": "rmsnorm",
@@ -404,6 +429,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -434,6 +461,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "caps",
    "d": 3584,
    "L": 42,
    "norm": "rmsnorm",
@@ -451,6 +479,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 4096,
    "L_swa": 21,
    "L_conv": 0,
@@ -481,6 +511,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "emb",
    "d": 1152,
    "L": 26,
    "norm": "rmsnorm",
@@ -498,6 +529,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 512,
    "L_swa": 22,
    "L_conv": 0,
@@ -528,6 +561,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 5120,
    "L": 40,
    "norm": "rmsnorm",
@@ -545,6 +579,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -575,6 +611,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 4096,
    "L": 32,
    "norm": "rmsnorm",
@@ -592,6 +629,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "full",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -622,6 +661,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 36,
    "norm": "rmsnorm",
@@ -639,6 +679,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 9,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -669,6 +711,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 16,
    "norm": "rmsnorm",
@@ -686,6 +729,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 10,
@@ -716,6 +761,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": true,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 24,
    "norm": "rmsnorm",
@@ -733,6 +779,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "per_head",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 18,
@@ -763,6 +811,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 0,
+   "scaling": "none",
    "d": 2048,
    "L": 27,
    "norm": "rmsnorm",
@@ -780,6 +829,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -798,7 +849,9 @@ window.__LLM_ARCH_PRESETS = [
   },
   "hf_params": 15706484224,
   "hf_note": null,
-  "warnings": []
+  "warnings": [
+   "YaRN also multiplies the attention scores by a constant, which the operation graph does not draw."
+  ]
  },
  {
   "name": "DeepSeek-V3 671B",
@@ -810,6 +863,7 @@ window.__LLM_ARCH_PRESETS = [
    "pos": "rope",
    "tie": false,
    "n_mtp": 1,
+   "scaling": "none",
    "d": 7168,
    "L": 61,
    "norm": "rmsnorm",
@@ -827,6 +881,8 @@ window.__LLM_ARCH_PRESETS = [
    "qkv_bias": false,
    "o_bias": false,
    "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -845,7 +901,9 @@ window.__LLM_ARCH_PRESETS = [
   },
   "hf_params": 684489845504,
   "hf_note": null,
-  "warnings": []
+  "warnings": [
+   "YaRN also multiplies the attention scores by a constant, which the operation graph does not draw."
+  ]
  }
 ];
 const __m = {};
@@ -1313,7 +1371,7 @@ const PL = {
   "safetensors also stores a RoPE inv_freq buffer of d_rope values per layer, which is not a parameter": "safetensors przechowuje też bufor RoPE inv_freq z d_rope wartościami na warstwę, który nie jest parametrem",
   "sandwich norm": "sandwich norm",
   "shared experts": "wspólni eksperci",
-  "the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers eager keeps full K and V": "skompresowany latent i wspólny klucz RoPE, tak jak trzymają je vLLM, SGLang i llama.cpp; HF Transformers w trybie eager trzyma pełne K i V",
+  "the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers 4 keeps full K and V": "skompresowany latent i wspólny klucz RoPE, tak jak trzymają je vLLM, SGLang i llama.cpp; HF Transformers 4 trzyma pełne K i V",
   "the last k_conv inputs per channel, per sequence: does not grow with T": "ostatnie k_conv wejść na kanał, na sekwencję: nie rośnie z T",
   "tied": "wspólne",
   "untied": "osobne",
@@ -1365,7 +1423,7 @@ const PL = {
   "html:symbols": "Symbole",
   "html:symbols-list": "\n        <dt>V</dt><dd>rozmiar słownika</dd>\n        <dt>d</dt><dd>wymiar ukryty</dd>\n        <dt>L</dt><dd>warstwy; L<sub>dense</sub> z gęstym MLP, L<sub>moe</sub> z ekspertami</dd>\n        <dt>P</dt><dd>maksymalna liczba pozycji (długość kontekstu obsługiwana przez model)</dd>\n        <dt>n<sub>q</sub>, n<sub>kv</sub></dt><dd>głowice zapytań, głowice klucza i wartości</dd>\n        <dt>d<sub>h</sub></dt><dd>wymiar głowicy</dd>\n        <dt>ff</dt><dd>wymiar pośredni gęstego MLP</dd>\n        <dt>E, k</dt><dd>eksperci z routingiem, eksperci aktywni na token</dd>\n        <dt>ff<sub>e</sub>, S, ff<sub>s</sub></dt><dd>rozmiar MLP eksperta, eksperci współdzieleni, rozmiar MLP eksperta współdzielonego</dd>\n        <dt>W, L<sub>swa</sub>, L<sub>full</sub></dt><dd>okno przesuwne, warstwy, które go używają, warstwy z pełną atencją</dd>\n        <dt>N<sub>norm</sub></dt><dd>normalizacje na warstwę</dd>\n        <dt>T, B</dt><dd>inferencja: tokeny na sekwencję, równoległe sekwencje</dd>\n        <dt>w<sub>bits</sub>, kv<sub>bits</sub></dt><dd>bity na wagę, bity na element KV cache</dd>\n        <dt>b, s</dt><dd>trening: rozmiar mikropaczki, długość sekwencji (na grafie operacji s to dowolna liczba tokenów)</dd>\n        <dt>b<sub>w</sub>, b<sub>g</sub>, b<sub>m</sub></dt><dd>bajty na wagę, na gradient, na główną kopię wagi</dd>\n        <dt>n<sub>st</sub>, b<sub>st</sub></dt><dd>stany optymalizatora na parametr, bajty na stan</dd>\n        <dt>b<sub>a</sub></dt><dd>bajty na element aktywacji</dd>\n        <dt>r, q<sub>c</sub></dt><dd>rząd LoRA; bity stałych kwantyzacji QLoRA na wagę</dd>\n        <dt>ovh</dt><dd>narzut frameworka, w procentach</dd>\n      ",
   "html:assumptions": "Założenia i źródła",
-  "html:assumptions-list": "\n        <li>Tylko Transformery typu decoder-only, z dwoma rozszerzeniami: multi-head latent attention z multi-token prediction (DeepSeek-V2, DeepSeek-V3, Kimi K2) oraz hybrydy z krótkimi konwolucjami (LFM2). Hybrydy z atencją liniową i modelami state-space oraz rzadka atencja DeepSeek-V3.2 są odrzucane przy imporcie.</li>\n        <li>KV cache dla MLA liczony jest jako skompresowany latent plus wspólny klucz RoPE (kv_lora + d_rope wartości na token na warstwę), tak jak trzymają go vLLM, SGLang i llama.cpp; HF Transformers w trybie eager trzyma zamiast tego pełne K i V. Moduły MTP wliczają się do sumy parametrów, ale nie do parametrów aktywnych ani do wag serwowanych.</li>\n        <li>Liczby parametrów wszystkich presetów zgadzają się dokładnie z liczbą z safetensors na Hugging Face albo różnią się o zapisany bufor, który wyjaśnia notatka w wierszu.</li>\n        <li>Pamięć inferencji to tylko wagi i KV cache: bez aktywacji, buforów środowiska uruchomieniowego i skal kwantyzacji.</li>\n        <li>Pamięć aktywacji liczona jest według Korthikanti et al., <a href=\"https://arxiv.org/abs/2205.05198\">Reducing Activation Recomputation in Large Transformer Models</a> (2022), bez dropoutu, z dostosowaniem do grouped-query attention, bramkowanych MLP i ekspertów. Rzeczywiste kernele i frameworki się różnią, więc traktuj ją jako oszacowanie.</li>\n        <li>LoRA: Hu et al., <a href=\"https://arxiv.org/abs/2106.09685\">LoRA</a> (2021); adaptery w FP32 jak w PEFT. QLoRA: Dettmers et al., <a href=\"https://arxiv.org/abs/2305.14314\">QLoRA</a> (2023), NF4 z blokiem 64 i 0.127 bitu stałych na wagę przy podwójnej kwantyzacji.</li>\n        <li>Pamięć treningu dotyczy jednego GPU bez shardingu (ZeRO, FSDP), bez równoległości tensorowej i potokowej oraz bez offloadingu.</li>\n      ",
+  "html:assumptions-list": "\n        <li>Tylko Transformery typu decoder-only, z dwoma rozszerzeniami: multi-head latent attention z multi-token prediction (DeepSeek-V2, DeepSeek-V3, Kimi K2) oraz hybrydy z krótkimi konwolucjami (LFM2). Hybrydy z atencją liniową i modelami state-space oraz rzadka atencja DeepSeek-V3.2 są odrzucane przy imporcie.</li>\n        <li>KV cache dla MLA liczony jest jako skompresowany latent plus wspólny klucz RoPE (kv_lora + d_rope wartości na token na warstwę), tak jak trzymają go vLLM, SGLang i llama.cpp; HF Transformers 4 trzyma zamiast tego pełne K i V. Moduły MTP wliczają się do sumy parametrów, ale nie do parametrów aktywnych ani do wag serwowanych.</li>\n        <li>Liczby parametrów wszystkich presetów zgadzają się dokładnie z liczbą z safetensors na Hugging Face albo różnią się o zapisany bufor, który wyjaśnia notatka w wierszu.</li>\n        <li>Pamięć inferencji to tylko wagi i KV cache: bez aktywacji, buforów środowiska uruchomieniowego i skal kwantyzacji.</li>\n        <li>Pamięć aktywacji liczona jest według Korthikanti et al., <a href=\"https://arxiv.org/abs/2205.05198\">Reducing Activation Recomputation in Large Transformer Models</a> (2022), bez dropoutu, z dostosowaniem do grouped-query attention, bramkowanych MLP i ekspertów. Rzeczywiste kernele i frameworki się różnią, więc traktuj ją jako oszacowanie.</li>\n        <li>LoRA: Hu et al., <a href=\"https://arxiv.org/abs/2106.09685\">LoRA</a> (2021); adaptery w FP32 jak w PEFT. QLoRA: Dettmers et al., <a href=\"https://arxiv.org/abs/2305.14314\">QLoRA</a> (2023), NF4 z blokiem 64 i 0.127 bitu stałych na wagę przy podwójnej kwantyzacji.</li>\n        <li>Pamięć treningu dotyczy jednego GPU bez shardingu (ZeRO, FSDP), bez równoległości tensorowej i potokowej oraz bez offloadingu.</li>\n      ",
   "parameters": "parametrów",
   "bias": "bias",
   "no parameters of its own": "bez własnych parametrów",
@@ -1385,7 +1443,7 @@ const PL = {
   "or, depending on the layer": "albo, zależnie od warstwy",
   "KV groups, {n} query heads each": "grupy KV, głowice zapytań w grupie: {n}",
   "query heads, one shared K and V": "głowice zapytań, wspólne K i V",
-  "causal mask: −∞ for later tokens, so token i sees tokens up to i": "maska przyczynowa: −∞ dla późniejszych tokenów, więc token i widzi tokeny do i włącznie",
+  "causal mask: −∞ for later tokens, so token i sees tokens up to i": "maska przyczynowa: −∞ dla późniejszych tokenów, więc token nr i widzi tokeny od pierwszego do i-tego włącznie",
   "in {n} of {L} layers only the last W = {W} tokens (sliding window)": "w {n} z {L} warstw tylko ostatnie tokeny, W = {W} (sliding window)",
   "softmax over each row: weights of 0 to 1 that sum to 1 for every query token": "softmax po każdym wierszu: wagi od 0 do 1, które dla każdego tokenu zapytania sumują się do 1",
   "scaled dot-product attention, in every head": "scaled dot-product attention, w każdej głowicy",
@@ -1441,7 +1499,6 @@ const PL = {
   "router: one score per expert": "router: jeden wynik na eksperta",
   "router scores of the E experts, for every token": "wyniki routera dla E ekspertów, osobno dla każdego tokenu",
   "keeps the k = {k} best of E = {E} experts for every token; the others do not run": "dla każdego tokenu zostawia k = {k} najlepszych z E = {E} ekspertów; pozostali nie biorą udziału",
-  "the router bias is added only to choose the experts": "bias routera służy tylko do wyboru ekspertów",
   "expert ids": "wybór",
   "which experts run for each token": "którzy eksperci działają dla danego tokenu",
   "in each of the E = {E} experts": "w każdym z E = {E} ekspertów",
@@ -1483,7 +1540,31 @@ const PL = {
   "html:ops-close": "Zamknij wszystkie grupy",
   "html:ops-hint": "Czytaj od góry do dołu. Gruba linia to strumień rezydualny: każda podwarstwa go czyta i dodaje do niego swój wynik przy +. Każda linia ma podpisany kształt tensora, a s to liczba tokenów. Kliknij grupę z +, żeby zobaczyć jej operacje; najedź na dowolny element, żeby zobaczyć pełne kształty i liczby parametrów.",
   "html:ops-legend": "<span class=\"lg\"><b class=\"k-mat\"></b>macierz wag (wysokość = wejście, szerokość = wyjście)</span><span class=\"lg\"><b class=\"k-pill\"></b>krok bez wag</span><span class=\"lg\"><b class=\"k-nl\"></b>krok nieliniowy</span><span class=\"lg\"><b class=\"k-store\"></b>zostaje między tokenami</span><span class=\"lg\"><b class=\"k-group\"></b>powtarzana grupa</span>",
-  "This family runs attention and MLP in parallel; the diagrams draw them one after the other. The counts are not affected.": "Ta rodzina liczy atencję i MLP równolegle; diagramy rysują je po kolei. Na liczby to nie wpływa.",
+  "View": "Widok",
+  "This family runs attention and MLP in parallel; the diagrams draw them one after the other.": "Ta rodzina liczy atencję i MLP równolegle; diagramy rysują je po kolei.",
+  "The LM head bias (V values) is not counted.": "Bias w LM head (V wartości) nie jest liczony.",
+  "YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.": "YaRN mnoży też wyniki atencji przez stałą, której graf operacji nie rysuje.",
+  "Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.": "Granite mnoży embedding, wyniki atencji, dodawanie do strumienia i logity przez stałe, których graf operacji nie rysuje.",
+  "N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.": "N_norm = {N_norm}: diagramy mają miejsce na najwyżej 4 normy w warstwie.",
+  "L_norope = {L_norope} is more than the {n} attention layers: L_norope = {n} is used.": "L_norope = {L_norope} to więcej niż liczba warstw atencji ({n}): użyto L_norope = {n}.",
+  "Constant scaling": "Stałe skalowanie",
+  "embedding × √d (Gemma)": "embedding × √d (Gemma)",
+  "embedding × √d and soft caps (Gemma 2)": "embedding × √d i soft cap (Gemma 2)",
+  "Scores divided by √ of (0 = head dim)": "Wyniki dzielone przez √ z (0 = wymiar głowicy)",
+  "Attention layers without RoPE": "Warstwy atencji bez RoPE",
+  "Attention scores divided by": "Wyniki atencji dzielone przez",
+  "embedding × √d": "embedding × √d",
+  "embedding × √d, soft caps on attention scores (50) and logits (30)": "embedding × √d, soft cap na wynikach atencji (50) i logitach (30)",
+  "attention layers that skip RoPE: {n} of {L}": "warstwy atencji, które pomijają RoPE: {n} z {L}",
+  "attention scores and logits pass through cap · tanh(x / cap)": "wyniki atencji i logity przechodzą przez cap · tanh(x / cap)",
+  "the embedding is multiplied by a constant": "embedding jest mnożony przez stałą",
+  "soft cap: keeps the scores between −{c} and {c}": "soft cap: utrzymuje wyniki między −{c} a {c}",
+  "YaRN models also multiply the scores by a constant, not drawn here": "modele z YaRN mnożą też wyniki przez stałą, której tu nie widać",
+  "only in {n} of {L} attention layers; the others skip it": "tylko w {n} z {L} warstw atencji; pozostałe go pomijają",
+  "a bias per expert is added to the scores only for this choice": "bias eksperta jest dodawany do wyników tylko na potrzeby tego wyboru",
+  "DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts": "DeepSeek-V3 najpierw zawęża wybór do 4 z 8 grup ekspertów",
+  "most models first rescale them to sum to 1": "większość modeli najpierw skaluje je tak, żeby sumowały się do 1",
+  "dense: every parameter is active, without the MTP modules": "model gęsty: każdy parametr jest aktywny, bez modułów MTP",
 };
 
 return { PL };
@@ -1684,6 +1765,9 @@ const FIELDS = [
   { key: 'n_mtp', sym: 'n_mtp', label: 'MTP modules', group: 'Embedding and LM head', type: 'int', min: 0, optional: true,
     help: 'Multi-token prediction modules (DeepSeek-V3): extra blocks that predict tokens further ahead' },
 
+  { key: 'scaling', label: 'Constant scaling', group: 'Embedding and LM head', type: 'select', optional: true,
+    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)']] },
+
   { key: 'd', sym: 'd', label: 'Hidden size', group: 'Block × L', type: 'int', min: 1 },
   { key: 'L', sym: 'L', label: 'Layers', group: 'Block × L', type: 'int', min: 1 },
   { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
@@ -1707,6 +1791,8 @@ const FIELDS = [
   { key: 'o_bias', label: 'Output proj. bias', group: 'Attention', type: 'bool' },
   { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select', show: STD,
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
+  { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
+  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -1733,6 +1819,7 @@ const DEFAULT_ARCH = {
   qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
   mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
   norm: 'rmsnorm', N_norm: 2, norm_pos: 'pre', pos: 'rope', tie: false, n_mtp: 0,
+  scaling: 'none', q_scale: 0, L_norope: 0,
 };
 
 const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -1781,6 +1868,7 @@ function effectiveArch(a) {
     e.d_h = e.d_nope + e.d_rope;
     e.qkv_bias = false;
     e.qk_norm = 'none';
+    e.q_scale = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -1804,6 +1892,12 @@ function effectiveArch(a) {
     e.L_conv = e.L;
   }
   if (e.E === 0) e.router_bias = false;
+  if (e.N_norm > 4) notes.push(msg('N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.', e));
+  if (e.pos !== 'rope') e.L_norope = 0;
+  else if (e.L_norope > e.L - e.L_conv) {
+    notes.push(msg('L_norope = {L_norope} is more than the {n} attention layers: L_norope = {n} is used.', { ...e, n: e.L - e.L_conv }));
+    e.L_norope = e.L - e.L_conv;
+  }
   if (e.W === 0) {
     if (e.L_swa > 0) notes.push(msg('W = 0: no sliding window, so L_swa = {L_swa} is ignored.', e));
     e.L_swa = 0;
@@ -1818,7 +1912,7 @@ function effectiveArch(a) {
 // (hub.js, which also matches repo tags) and the loader: hybrid linear-attention or state-space
 // layers, per-layer embeddings, MLA variants with extra modules. Supported on purpose: MLA (deepseek_v2,
 // deepseek_v3, kimi_k2) and short convolutions (lfm2, lfm2_moe).
-const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma(?:3n|4)\w*|longcat\w*)$/;
 const MLA_TYPES = new Set(['deepseek_v2', 'deepseek_v3', 'kimi_k2']);
 const CONV_TYPES = new Set(['lfm2', 'lfm2_moe']);
 // Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
@@ -1835,12 +1929,14 @@ function unsupportedReason(mt) {
 
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
-  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
+  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
   'smollm3', 'gpt_neox', 'granite', 'starcoder2',
 ]);
+// Attention and MLP side by side on one input. GPT-NeoX can switch it off.
+const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?)$/;
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
-  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
+  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
   'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
 ]);
 
@@ -1920,21 +2016,39 @@ function fromHFConfig(raw, name) {
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
+  if (mt === 'gptj') mlp_bias = true;
   if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
   // Norms.
-  const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
-  const N_norm = /^gemma[23]/.test(mt) ? 4 : 2;
+  const norm = isGpt2 || isNeox || isOpt || mt === 'gptj' ? 'layernorm' : 'rmsnorm';
+  const N_norm = /^gemma[23]/.test(mt) ? 4 : mt === 'gptj' ? 1 : 2;
   // OLMo 2/3 and EXAONE 4 normalize the output of attention and MLP instead of their input.
   const norm_pos = /^(olmo[23]|exaone4)/.test(mt) ? 'post' : 'pre';
-  if (mt === 'gptj' || (isNeox && c.use_parallel_residual !== false)) {
-    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other. The counts are not affected.'));
+  if (PARALLEL.test(mt) && c.use_parallel_residual !== false && c.parallel_attn !== false) {
+    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other.'));
   }
+  if (mt === 'gptj') warnings.push(msg('The LM head bias (V values) is not counted.'));
   let qk_norm = 'none';
-  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || isConv) qk_norm = 'per_head';
-  if (mt === 'olmo2') qk_norm = 'full';
+  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
+  if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
 
   const pos = isGpt2 || isOpt ? 'learned' : 'rope';
+
+  // SmolLM3 skips RoPE in some layers: a 0 in no_rope_layers, by default every 4th layer.
+  let L_norope = 0;
+  if (mt === 'smollm3') {
+    L_norope = Array.isArray(c.no_rope_layers) ? c.no_rope_layers.filter((x) => !x).length
+      : Math.floor(L / (posInt(c.no_rope_layer_interval) || 4)) || 0;
+  }
+
+  // Constant multipliers: no parameters, but they are steps of the forward pass.
+  const scaling = mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
+  const q_scale = /^gemma[23]/.test(mt) && posInt(c.query_pre_attn_scalar) !== d_h ? posInt(c.query_pre_attn_scalar) : 0;
+  const rs = c.rope_scaling ?? c.rope_parameters;
+  if (isMla && Number(rs?.mscale_all_dim) > 0 && Number(rs.factor) > 1) {
+    warnings.push(msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'));
+  }
+  if (/^granite/.test(mt)) warnings.push(msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'));
 
   // Sliding-window attention.
   let W = 0;
@@ -2018,7 +2132,7 @@ function fromHFConfig(raw, name) {
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
-    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
@@ -2208,6 +2322,7 @@ function archVars(a) {
     N_norm: a.N_norm, W: a.W, L_conv: a.L_conv, k_conv: a.k_conv, L_att: a.L - a.L_conv,
     L_swa: a.L_swa, L_full: a.L - a.L_conv - a.L_swa,
     q_lora: a.q_lora, kv_lora: a.kv_lora, d_nope: a.d_nope, d_rope: a.d_rope, d_v: a.d_v, n_mtp: a.n_mtp,
+    L_norope: a.L_norope, q_scale: a.q_scale,
   };
 }
 
@@ -2227,6 +2342,10 @@ function normSlots(a) {
 const mlaQ = (a) => (a.q_lora ? 'd · q_lora + q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 
+// Constant steps without parameters; CAP holds the two soft caps of Gemma 2 (cap · tanh(x / cap)).
+const CAP = { scores: 50, logits: 30 };
+const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)' };
+
 // Number of matrices in one MLP: gated (gate, up, down) = 3, standard (up, down) = 2.
 const nMat = (a) => (a.mlp === 'gated' ? 3 : 2);
 
@@ -2242,7 +2361,7 @@ function properties(a, vars) {
   if (mla) r.text('kv_width', 'K (or V) width', '—', 'MLA');
   else r.add('kv_width', 'K (or V) width', 'n_kv · d_h', 'count');
   r.add('kv_w', 'KV cache values per token, one layer', mla ? 'kv_lora + d_rope' : '2 · n_kv · d_h', 'count',
-    { note: mla ? 'the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers eager keeps full K and V' : 'a key and a value per KV head' });
+    { note: mla ? 'the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers 4 keeps full K and V' : 'a key and a value per KV head' });
   r.add('L_att', 'Attention layers', 'L − L_conv', 'count');
   r.add('L_conv_p', 'Short-conv layers', 'L_conv', 'count');
   r.add('L_dense', 'Dense MLP layers', 'L − L_moe', 'count');
@@ -2267,6 +2386,9 @@ function properties(a, vars) {
   const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
   r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
   r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
+  r.add('L_norope_p', 'Attention layers without RoPE', 'L_norope', 'count');
+  r.text('scale_p', 'Attention scores divided by', mla ? lit('√(d_nope + d_rope)') : lit(a.q_scale ? `√${a.q_scale}` : '√d_h'), 'q_scale');
+  r.text('scaling_p', 'Constant scaling', SCALING[a.scaling], 'scaling');
   r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
   r.add('mtp_p', 'Multi-token prediction (MTP) modules', 'n_mtp', 'count');
   return r.list;
@@ -2536,6 +2658,8 @@ function archTags(arch) {
     else if (a.n_kv === 1) attn.push(tag('MQA', 'multi-query attention: all query heads share one K and V head'));
     else attn.push(tag(a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`, 'grouped-query attention: {n} query heads share one K and V head', { n: a.n_q % a.n_kv ? `${a.n_q}/${a.n_kv}` : a.n_q / a.n_kv }));
     if (a.qk_norm !== 'none') attn.push(tag('QK-norm', 'a norm on queries and keys before their dot product'));
+    if (a.L_norope > 0) attn.push(tag(`NoPE ×${a.L_norope}`, 'attention layers that skip RoPE: {n} of {L}', { n: a.L_norope, L: a.L }));
+    if (a.scaling === 'caps') attn.push(tag('soft cap', 'attention scores and logits pass through cap · tanh(x / cap)'));
     if (a.qkv_bias) attn.push(tag('QKV bias', 'biases on the Q, K and V projections'));
     if (a.L_swa > 0) attn.push(tag(`SWA ${a.W} ×${a.L_swa}`, 'sliding-window attention: {n} layers attend only to the last {W} tokens', { n: a.L_swa, W: a.W }));
   }
@@ -2555,7 +2679,7 @@ function archTags(arch) {
   return { 'Embedding and LM head': emb, 'Block × L': block, Attention: attn, 'MLP / MoE': mlp };
 }
 
-return { DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS, mlpName, normSlots, compute, archTags };
+return { DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS, mlpName, normSlots, CAP, compute, archTags };
 })();
 __m.viz = (() => {
 // Visuals: an architecture schematic (SVG) and stacked bars on a shared scale.
@@ -2737,7 +2861,7 @@ __m.opgraph = (() => {
 
 const { t } = __m.i18n;
 const { fmtNum } = __m.expr;
-const { mlpName, normSlots } = __m.engine;
+const { mlpName, normSlots, CAP } = __m.engine;
 const { PARAM_SLOTS: C } = __m.viz;
 
 // Groups that open on click, in drawing order.
@@ -2797,6 +2921,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const normName = rms ? 'RMSNorm' : 'LayerNorm';
   const act = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' }[a.act];
   const at = normSlots(a);
+  const L_att = a.L - a.L_conv;
   const weigh = (slot, params, scope = 'layer') => weights.push({ slot, params, scope });
 
   // ---------- drawing primitives ----------
@@ -2903,6 +3028,10 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   } else {
     text(CX - side(d.v) / 2 - 7, y + 20 + side(V.v) / 2 + 3, t('pick rows'), 'o-muted', 'end');
   }
+  if (a.scaling !== 'none') {
+    wire([[CX, bottom], [CX, bottom + 18]], { label: shape('s', d) });
+    bottom = pill(CX, bottom + 20, sym ? '× √d' : `× √${fmtNum(a.d)}`, '', `${t('the embedding is multiplied by a constant')}: √d = √${fmtNum(a.d)}`);
+  }
   const blockTop = bottom + 26;
   wire([[CX, bottom], [CX, bottom + 12], [SX, bottom + 12], [SX, blockTop + 34]], {
     cls: 'o-stream', arrow: false, label: `x ${shape('s', d)}`, lx: SX + 8, ly: bottom + 7,
@@ -2947,7 +3076,10 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     const per = type === 'gqa' ? dim('n_q/n_kv', a.n_q / a.n_kv) : null;
     const perText = per ? fmtNum(Math.round(per.v * 100) / 100) : '';
     const head = { gqa: [count('n_kv', a.n_kv), t('KV groups, {n} query heads each', { n: perText })], mqa: [count('n_q', a.n_q), t('query heads, one shared K and V')], mha: [count('n_q', a.n_q), t('heads')] }[type];
-    const root = sym ? (/\+/.test(dq.s) ? `√(${dq.s})` : `√${dq.s}`) : `√${fmtNum(dq.v)}`;
+    const div = a.q_scale > 0 ? dim('q_scale', a.q_scale) : dq;
+    const root = sym ? (/\+/.test(div.s) ? `√(${div.s})` : `√${div.s}`) : `√${fmtNum(div.v)}`;
+    const caps = a.scaling === 'caps';
+    const capTip = `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.scores })}: ${CAP.scores} · tanh(x / ${CAP.scores})`;
     const swa = a.L_swa > 0 ? [sym ? 'W' : fmtNum(a.W), sym ? `L_swa = ${fmtNum(a.L_swa)}` : fmtNum(a.L_swa)] : null;
     const maskTip = `${t('causal mask: −∞ for later tokens, so token i sees tokens up to i')}${swa ? `\n${t('in {n} of {L} layers only the last W = {W} tokens (sliding window)', { n: fmtNum(a.L_swa), L: fmtNum(a.L), W: fmtNum(a.W) })}` : ''}`;
     const softTip = t('softmax over each row: weights of 0 to 1 that sum to 1 for every query token');
@@ -2955,8 +3087,8 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     const named = (x) => (sub ? `${x}_${sub}` : x);
     if (!open.has('core')) {
       for (const x of [QX, KX, VX]) wire([[x, from], [x, top + 30]]);
-      const b = summary(gx + 12, top + 32, gw - 24, `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
-        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]\n${maskTip}\n${softTip}\n· ${named('V')}: [s, s] × ${symShape('s', dv)} → ${symShape('s', dv)}`);
+      const b = summary(gx + 12, top + 32, gw - 24, caps ? `softmax(cap(Q·Kᵀ / ${root}) + mask) · V` : `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
+        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: [s, s] × ${symShape('s', dv)} → ${symShape('s', dv)}`);
       let end = b + 10;
       if (swa) { text(gx + gw / 2, b + 13, t('mask: last {W} tokens in {n} of {L} layers', { W: swa[0], n: swa[1], L: fmtNum(a.L) }), 'o-mono', 'middle'); end += 12; }
       group(gx, top, gw, end - top, ...head, { key: 'core', slot: C.attn, x0: QX + 10 - gx });
@@ -2964,15 +3096,19 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     }
     const ix = gx + 10;
     const iw = 174;
-    const QH = ix + iw / 2;
+    const QH = per ? ix + iw / 2 : 128;
     let r = top + (per ? 92 : 66);
     wire([[QX, from], [QX, top + 33], [QH, top + 33], [QH, r - 10]], { label: `Q_h ${shape('s', dq)}`, lx: QH + 6, ly: r - 17, tip: `${t('one query head')}: ${both('s', dq)}` });
     const shared = per ? t('shared by the query heads of the group') : type === 'mqa' ? t('shared by all query heads') : t('one head');
     wire([[KX, from], [KX, r], [QH + 11, r]], { label: `${named('K')}ᵀ ${shape(dq, 's')}`, lx: KX + 6, ly: r - 3, tip: `${named('K')} ${both('s', dq)}, ${shared}` });
     circle(QH, r, '×', `Q_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]\n${t('score of every query token against every key token')}`);
     wire([[QH, r + 9], [QH, r + 26]], { label: '[s, s]', tip: t('attention scores of one head: grow with the square of the sequence') });
-    r = pill(QH, r + 28, `÷ ${root}`, '', `${t('scaling, so the softmax does not saturate')}: √${fmtNum(dq.v)}`);
+    r = pill(QH, r + 28, `÷ ${root}`, '', `${t('scaling, so the softmax does not saturate')}: √${fmtNum(div.v)}${a.attn === 'mla' ? `\n${t('YaRN models also multiply the scores by a constant, not drawn here')}` : ''}`);
     wire([[QH, r], [QH, r + 10]]);
+    if (caps) {
+      r = pill(QH, r + 12, 'soft cap', '', capTip);
+      wire([[QH, r], [QH, r + 10]]);
+    }
     if (swa) {
       text(264, r + 22, t('last {W} tokens', { W: swa[0] }), 'o-mono');
       text(264, r + 34, t('in {n} of {L} layers', sym ? { n: 'L_swa', L: 'L' } : { n: swa[1], L: fmtNum(a.L) }), 'o-mono');
@@ -3024,7 +3160,10 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       const per = a.qk_norm === 'per_head';
       steps.push((x, s) => norm(x, s, t(per ? 'norm per head' : 'norm'), 'QK-norm', per ? dh : x === QX ? q : kv, { slot: C.attn }));
     }
-    if (a.pos === 'rope') steps.push((x, s) => pill(x, s, 'RoPE', '', t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')));
+    if (a.pos === 'rope') steps.push((x, s) => {
+      if (a.L_norope > 0) text(x + 32, s + 14, `${L_att - a.L_norope} / ${L_att}`, 'o-mono');
+      return pill(x, s, 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}`);
+    });
     const drop = yy + 18;
     wire([[QX, yy], [QX, drop]], { label: shape('s', q), tip: `Q ${both('s', q)}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
     wire([[KX, yy], [KX, drop]], { label: shape('s', kv), tip: `K ${both('s', kv)}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
@@ -3066,7 +3205,9 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     wire([[KX, split], [KX, row]], { label: shape('s', dr), tip: `${t('RoPE part of the key, shared by all heads')}: ${both('s', dr)}`, ly: split + 15 });
     wire([[VX, split], [VX, row]], { label: shape('s', kl), tip: `${t('compressed latent of K and V')}: ${both('s', kl)}`, ly: split + 15 });
     const ropeTip = t('RoPE: rotates Q and K by an angle that grows with the position; no parameters');
-    const r1 = pill(KX, row + 2, 'RoPE', '', ropeTip);
+    const rope = a.pos === 'rope';
+    const r1 = row + 22;
+    if (rope) pill(KX, row + 2, 'RoPE', '', ropeTip); else line(`M${KX} ${row} V${r1}`);
     norm(VX, row + 2, 'RMSNorm', 'kv_lora', kl, { slot: C.attn });
     const cache = r1 + 12;
     wire([[KX, r1], [KX, cache]]);
@@ -3095,9 +3236,11 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       wire([[QX, qy], [QX, qy + 10]]);
       qy = matrix(QX, qy + 12, 'W_q_b', ql, q, C.attn, t('from the compressed Q to every head'), { room: 60 });
     }
-    const rope = Math.max(qy + 26, join - 12);
-    wire([[QX, qy], [QX, rope]], { label: shape('s', q), ly: qy + 16, tip: `Q ${both('s', q)}` });
-    const ry = pill(QX, rope + 2, 'RoPE (d_rope)', '', `${ropeTip}\n${t('only on the last d_rope values of each head')}`);
+    const turn = Math.max(qy + 26, join - 12);
+    wire([[QX, qy], [QX, turn]], { label: shape('s', q), ly: qy + 16, tip: `Q ${both('s', q)}` });
+    const ry = turn + 22;
+    if (!rope) line(`M${QX} ${turn} V${ry}`);
+    else pill(QX, turn + 2, 'RoPE (d_rope)', '', `${ropeTip}\n${t('only on the last d_rope values of each head')}`);
     const from = Math.max(end, ry);
     line(`M${QX} ${ry} V${from} M${KX} ${end} V${from} M${VX} ${end} V${from}`);
     return project(core({ QX, KX, VX, from, dq, dv, type: 'mha' }), vn);
@@ -3204,17 +3347,18 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       const k = dim('k', a.k);
       const ffe = dim('ff_e', a.ff_e);
       const start = fan(CX, top, a.S > 0 ? [SH, RX, EX] : [RX, EX], [SH, EX]);
-      let r = matrix(RX, start, 'W_router', d, E, C.moe, t('router: one score per expert'), { bias: a.router_bias, room: 60 });
+      let r = matrix(RX, start, 'W_router', d, E, C.moe, t('router: one score per expert'), { room: 60 });
+      if (a.router_bias) weigh(C.moe, a.E);
       wire([[RX, r], [RX, r + 18]], { label: shape('s', E) });
       // Routers with a per-expert bias (DeepSeek-V3) and LFM2's score with a sigmoid, the others with a softmax.
       const sig = a.router_bias || a.L_conv > 0;
       r = pill(RX, r + 20, sig ? 'sigmoid' : 'softmax', 'o-nl', t('router scores of the E experts, for every token'));
       wire([[RX, r], [RX, r + 10]]);
-      r = pill(RX, r + 12, `top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${a.router_bias ? `\n${t('the router bias is added only to choose the experts')}` : ''}`);
+      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
       const route = r - 10;
       const et = start + 6;
       line(`M${EX} ${start - 2} V${et}`);
-      wire([[RX + 32, route], [bx, route]], { cls: 'o-w o-dash', label: t('expert ids'), lx: RX + 31, ly: route - 5, tip: t('which experts run for each token') });
+      wire([[RX + (a.router_bias ? 44 : 32), route], [bx, route]], { cls: 'o-w o-dash', label: t('expert ids'), lx: bx - 4, anchor: 'end', ly: route - (a.router_bias ? 14 : 5), tip: t('which experts run for each token') });
       const times = t('in each of the E = {E} experts', { E: a.E });
       let eb;
       if (open.has('exp')) {
@@ -3247,7 +3391,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       group(bx, et, bw, eb - et, sym ? `k = ${a.k} / E = ${a.E}` : `${a.k} / ${a.E}`, t('experts'), { key: 'exp', depth: 1, slot: C.moe });
       const sum = eb + 34;
       wire([[EX, eb], [EX, sum - 9]], { label: `${sym ? 'k' : a.k} × ${shape('s', d)}`, ly: eb + 18, tip: t('one output from every active expert') });
-      wire([[RX, r], [RX, sum], [EX - 10, sum]], { label: shape('s', k), lx: RX + 6, ly: sum - 6, tip: t('router weights of the active experts') });
+      wire([[RX, r], [RX, sum], [EX - 10, sum]], { label: shape('s', k), lx: RX + 6, ly: sum - 6, tip: `${t('router weights of the active experts')}\n${t('most models first rescale them to sum to 1')}` });
       circle(EX, sum, 'Σ', `${t('sum of the active experts, weighted by the router')}: ${both('s', d)}`);
       let end = sum + 9;
       if (a.S > 0) {
@@ -3271,7 +3415,6 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
 
   // ---------- the block ----------
 
-  const L_att = a.L - a.L_conv;
   if (a.L_conv > 0 && L_att > 0) {
     kind('L_conv', a.L_conv, t('short conv'), conv);
     orLine();
@@ -3298,6 +3441,10 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   y = matrix(CX, y + 20, a.tie ? 'W_embᵀ' : 'W_head', d, V, a.tie ? C.emb : C.head,
     a.tie ? t('LM head (tied to the embedding)') : 'LM head', { dashed: a.tie, record: !a.tie, scope: 'model' });
   wire([[CX, y], [CX, y + 18]], { label: shape('s', V), tip: `logits ${both('s', V)}` });
+  if (a.scaling === 'caps') {
+    y = pill(CX, y + 20, 'soft cap', '', `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.logits })}: ${CAP.logits} · tanh(x / ${CAP.logits})`);
+    wire([[CX, y], [CX, y + 18]]);
+  }
   y = pill(CX, y + 20, 'softmax', 'o-nl', t('probability of every token in the vocabulary; when generating, only the last position is used'));
   wire([[CX, y], [CX, y + 14]]);
   text(CX, y + 27, t('next token'), 'o-strong', 'middle');
@@ -3608,6 +3755,10 @@ function archFromGGUF({ kv, tensors }, name) {
     norm, N_norm, norm_pos: N_norm === 2 && !has('blk.0.attn_norm.weight') && has('blk.0.post_attention_norm.weight') ? 'post' : 'pre',
     pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
+    // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
+    scaling: a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
+    q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
+    L_norope: a === 'smollm3' ? Math.floor(L / 4) : 0,
   });
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);
@@ -3746,7 +3897,7 @@ function fromPreset(p) {
   const arch = normalizeArch(p.arch);
   // The note is derived again, so it follows the interface language.
   const note = p.hf_params ? explainHFCount(arch, p.hf_params, compute(arch, DEFAULT_SCENARIO).totals.params).note : null;
-  return makeModel(arch, 'preset', { repo: p.repo, owner: p.repo ? ownerOf(p.repo) : null, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: p.warnings ?? [] });
+  return makeModel(arch, 'preset', { repo: p.repo, owner: p.repo ? ownerOf(p.repo) : null, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: (p.warnings ?? []).map((w) => msg(w)) });
 }
 
 // Names the page itself gives to a model are translated; real model names never are.
@@ -4400,6 +4551,8 @@ function renderDiagrams() {
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   document.querySelectorAll('[data-dims]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.dims === 'sym') === sym)));
   document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== view; });
+  $('.arch-bar .sw').setAttribute('aria-label', t('View'));
+  $('.arch-bar .dims .sw').setAttribute('aria-label', t('Dimensions'));
   const groups = new Set(results.flatMap((r) => (r ? groupsOf(r.arch) : [])));
   $('#ops-open').disabled = [...groups].every((g) => open.has(g));
   $('#ops-close').disabled = ![...groups].some((g) => open.has(g));

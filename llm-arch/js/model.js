@@ -19,6 +19,9 @@ export const FIELDS = [
   { key: 'n_mtp', sym: 'n_mtp', label: 'MTP modules', group: 'Embedding and LM head', type: 'int', min: 0, optional: true,
     help: 'Multi-token prediction modules (DeepSeek-V3): extra blocks that predict tokens further ahead' },
 
+  { key: 'scaling', label: 'Constant scaling', group: 'Embedding and LM head', type: 'select', optional: true,
+    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)']] },
+
   { key: 'd', sym: 'd', label: 'Hidden size', group: 'Block × L', type: 'int', min: 1 },
   { key: 'L', sym: 'L', label: 'Layers', group: 'Block × L', type: 'int', min: 1 },
   { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
@@ -42,6 +45,8 @@ export const FIELDS = [
   { key: 'o_bias', label: 'Output proj. bias', group: 'Attention', type: 'bool' },
   { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select', show: STD,
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
+  { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
+  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -68,6 +73,7 @@ export const DEFAULT_ARCH = {
   qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
   mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
   norm: 'rmsnorm', N_norm: 2, norm_pos: 'pre', pos: 'rope', tie: false, n_mtp: 0,
+  scaling: 'none', q_scale: 0, L_norope: 0,
 };
 
 export const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -116,6 +122,7 @@ export function effectiveArch(a) {
     e.d_h = e.d_nope + e.d_rope;
     e.qkv_bias = false;
     e.qk_norm = 'none';
+    e.q_scale = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -139,6 +146,12 @@ export function effectiveArch(a) {
     e.L_conv = e.L;
   }
   if (e.E === 0) e.router_bias = false;
+  if (e.N_norm > 4) notes.push(msg('N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.', e));
+  if (e.pos !== 'rope') e.L_norope = 0;
+  else if (e.L_norope > e.L - e.L_conv) {
+    notes.push(msg('L_norope = {L_norope} is more than the {n} attention layers: L_norope = {n} is used.', { ...e, n: e.L - e.L_conv }));
+    e.L_norope = e.L - e.L_conv;
+  }
   if (e.W === 0) {
     if (e.L_swa > 0) notes.push(msg('W = 0: no sliding window, so L_swa = {L_swa} is ignored.', e));
     e.L_swa = 0;
@@ -153,7 +166,7 @@ export function effectiveArch(a) {
 // (hub.js, which also matches repo tags) and the loader: hybrid linear-attention or state-space
 // layers, per-layer embeddings, MLA variants with extra modules. Supported on purpose: MLA (deepseek_v2,
 // deepseek_v3, kimi_k2) and short convolutions (lfm2, lfm2_moe).
-export const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma3n\w*|longcat\w*)$/;
+export const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma(?:3n|4)\w*|longcat\w*)$/;
 const MLA_TYPES = new Set(['deepseek_v2', 'deepseek_v3', 'kimi_k2']);
 const CONV_TYPES = new Set(['lfm2', 'lfm2_moe']);
 // Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
@@ -170,12 +183,14 @@ export function unsupportedReason(mt) {
 
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
-  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
+  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
   'smollm3', 'gpt_neox', 'granite', 'starcoder2',
 ]);
+// Attention and MLP side by side on one input. GPT-NeoX can switch it off.
+const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?)$/;
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
-  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2',
+  'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
   'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
 ]);
 
@@ -255,21 +270,39 @@ export function fromHFConfig(raw, name) {
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
+  if (mt === 'gptj') mlp_bias = true;
   if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
   // Norms.
-  const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
-  const N_norm = /^gemma[23]/.test(mt) ? 4 : 2;
+  const norm = isGpt2 || isNeox || isOpt || mt === 'gptj' ? 'layernorm' : 'rmsnorm';
+  const N_norm = /^gemma[23]/.test(mt) ? 4 : mt === 'gptj' ? 1 : 2;
   // OLMo 2/3 and EXAONE 4 normalize the output of attention and MLP instead of their input.
   const norm_pos = /^(olmo[23]|exaone4)/.test(mt) ? 'post' : 'pre';
-  if (mt === 'gptj' || (isNeox && c.use_parallel_residual !== false)) {
-    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other. The counts are not affected.'));
+  if (PARALLEL.test(mt) && c.use_parallel_residual !== false && c.parallel_attn !== false) {
+    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other.'));
   }
+  if (mt === 'gptj') warnings.push(msg('The LM head bias (V values) is not counted.'));
   let qk_norm = 'none';
-  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || isConv) qk_norm = 'per_head';
-  if (mt === 'olmo2') qk_norm = 'full';
+  if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
+  if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
 
   const pos = isGpt2 || isOpt ? 'learned' : 'rope';
+
+  // SmolLM3 skips RoPE in some layers: a 0 in no_rope_layers, by default every 4th layer.
+  let L_norope = 0;
+  if (mt === 'smollm3') {
+    L_norope = Array.isArray(c.no_rope_layers) ? c.no_rope_layers.filter((x) => !x).length
+      : Math.floor(L / (posInt(c.no_rope_layer_interval) || 4)) || 0;
+  }
+
+  // Constant multipliers: no parameters, but they are steps of the forward pass.
+  const scaling = mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
+  const q_scale = /^gemma[23]/.test(mt) && posInt(c.query_pre_attn_scalar) !== d_h ? posInt(c.query_pre_attn_scalar) : 0;
+  const rs = c.rope_scaling ?? c.rope_parameters;
+  if (isMla && Number(rs?.mscale_all_dim) > 0 && Number(rs.factor) > 1) {
+    warnings.push(msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'));
+  }
+  if (/^granite/.test(mt)) warnings.push(msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'));
 
   // Sliding-window attention.
   let W = 0;
@@ -353,7 +386,7 @@ export function fromHFConfig(raw, name) {
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
-    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }

@@ -8,7 +8,7 @@
 
 import { t } from './i18n.js';
 import { fmtNum } from './expr.js';
-import { mlpName, normSlots } from './engine.js';
+import { mlpName, normSlots, CAP } from './engine.js';
 import { PARAM_SLOTS as C } from './viz.js';
 
 // Groups that open on click, in drawing order.
@@ -68,6 +68,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   const normName = rms ? 'RMSNorm' : 'LayerNorm';
   const act = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' }[a.act];
   const at = normSlots(a);
+  const L_att = a.L - a.L_conv;
   const weigh = (slot, params, scope = 'layer') => weights.push({ slot, params, scope });
 
   // ---------- drawing primitives ----------
@@ -174,6 +175,10 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   } else {
     text(CX - side(d.v) / 2 - 7, y + 20 + side(V.v) / 2 + 3, t('pick rows'), 'o-muted', 'end');
   }
+  if (a.scaling !== 'none') {
+    wire([[CX, bottom], [CX, bottom + 18]], { label: shape('s', d) });
+    bottom = pill(CX, bottom + 20, sym ? '× √d' : `× √${fmtNum(a.d)}`, '', `${t('the embedding is multiplied by a constant')}: √d = √${fmtNum(a.d)}`);
+  }
   const blockTop = bottom + 26;
   wire([[CX, bottom], [CX, bottom + 12], [SX, bottom + 12], [SX, blockTop + 34]], {
     cls: 'o-stream', arrow: false, label: `x ${shape('s', d)}`, lx: SX + 8, ly: bottom + 7,
@@ -218,7 +223,10 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     const per = type === 'gqa' ? dim('n_q/n_kv', a.n_q / a.n_kv) : null;
     const perText = per ? fmtNum(Math.round(per.v * 100) / 100) : '';
     const head = { gqa: [count('n_kv', a.n_kv), t('KV groups, {n} query heads each', { n: perText })], mqa: [count('n_q', a.n_q), t('query heads, one shared K and V')], mha: [count('n_q', a.n_q), t('heads')] }[type];
-    const root = sym ? (/\+/.test(dq.s) ? `√(${dq.s})` : `√${dq.s}`) : `√${fmtNum(dq.v)}`;
+    const div = a.q_scale > 0 ? dim('q_scale', a.q_scale) : dq;
+    const root = sym ? (/\+/.test(div.s) ? `√(${div.s})` : `√${div.s}`) : `√${fmtNum(div.v)}`;
+    const caps = a.scaling === 'caps';
+    const capTip = `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.scores })}: ${CAP.scores} · tanh(x / ${CAP.scores})`;
     const swa = a.L_swa > 0 ? [sym ? 'W' : fmtNum(a.W), sym ? `L_swa = ${fmtNum(a.L_swa)}` : fmtNum(a.L_swa)] : null;
     const maskTip = `${t('causal mask: −∞ for later tokens, so token i sees tokens up to i')}${swa ? `\n${t('in {n} of {L} layers only the last W = {W} tokens (sliding window)', { n: fmtNum(a.L_swa), L: fmtNum(a.L), W: fmtNum(a.W) })}` : ''}`;
     const softTip = t('softmax over each row: weights of 0 to 1 that sum to 1 for every query token');
@@ -226,8 +234,8 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     const named = (x) => (sub ? `${x}_${sub}` : x);
     if (!open.has('core')) {
       for (const x of [QX, KX, VX]) wire([[x, from], [x, top + 30]]);
-      const b = summary(gx + 12, top + 32, gw - 24, `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
-        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]\n${maskTip}\n${softTip}\n· ${named('V')}: [s, s] × ${symShape('s', dv)} → ${symShape('s', dv)}`);
+      const b = summary(gx + 12, top + 32, gw - 24, caps ? `softmax(cap(Q·Kᵀ / ${root}) + mask) · V` : `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
+        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: [s, s] × ${symShape('s', dv)} → ${symShape('s', dv)}`);
       let end = b + 10;
       if (swa) { text(gx + gw / 2, b + 13, t('mask: last {W} tokens in {n} of {L} layers', { W: swa[0], n: swa[1], L: fmtNum(a.L) }), 'o-mono', 'middle'); end += 12; }
       group(gx, top, gw, end - top, ...head, { key: 'core', slot: C.attn, x0: QX + 10 - gx });
@@ -235,15 +243,19 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     }
     const ix = gx + 10;
     const iw = 174;
-    const QH = ix + iw / 2;
+    const QH = per ? ix + iw / 2 : 128;
     let r = top + (per ? 92 : 66);
     wire([[QX, from], [QX, top + 33], [QH, top + 33], [QH, r - 10]], { label: `Q_h ${shape('s', dq)}`, lx: QH + 6, ly: r - 17, tip: `${t('one query head')}: ${both('s', dq)}` });
     const shared = per ? t('shared by the query heads of the group') : type === 'mqa' ? t('shared by all query heads') : t('one head');
     wire([[KX, from], [KX, r], [QH + 11, r]], { label: `${named('K')}ᵀ ${shape(dq, 's')}`, lx: KX + 6, ly: r - 3, tip: `${named('K')} ${both('s', dq)}, ${shared}` });
     circle(QH, r, '×', `Q_h·${named('K')}ᵀ: ${symShape('s', dq)} × ${symShape(dq, 's')} → [s, s]\n${t('score of every query token against every key token')}`);
     wire([[QH, r + 9], [QH, r + 26]], { label: '[s, s]', tip: t('attention scores of one head: grow with the square of the sequence') });
-    r = pill(QH, r + 28, `÷ ${root}`, '', `${t('scaling, so the softmax does not saturate')}: √${fmtNum(dq.v)}`);
+    r = pill(QH, r + 28, `÷ ${root}`, '', `${t('scaling, so the softmax does not saturate')}: √${fmtNum(div.v)}${a.attn === 'mla' ? `\n${t('YaRN models also multiply the scores by a constant, not drawn here')}` : ''}`);
     wire([[QH, r], [QH, r + 10]]);
+    if (caps) {
+      r = pill(QH, r + 12, 'soft cap', '', capTip);
+      wire([[QH, r], [QH, r + 10]]);
+    }
     if (swa) {
       text(264, r + 22, t('last {W} tokens', { W: swa[0] }), 'o-mono');
       text(264, r + 34, t('in {n} of {L} layers', sym ? { n: 'L_swa', L: 'L' } : { n: swa[1], L: fmtNum(a.L) }), 'o-mono');
@@ -295,7 +307,10 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       const per = a.qk_norm === 'per_head';
       steps.push((x, s) => norm(x, s, t(per ? 'norm per head' : 'norm'), 'QK-norm', per ? dh : x === QX ? q : kv, { slot: C.attn }));
     }
-    if (a.pos === 'rope') steps.push((x, s) => pill(x, s, 'RoPE', '', t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')));
+    if (a.pos === 'rope') steps.push((x, s) => {
+      if (a.L_norope > 0) text(x + 32, s + 14, `${L_att - a.L_norope} / ${L_att}`, 'o-mono');
+      return pill(x, s, 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}`);
+    });
     const drop = yy + 18;
     wire([[QX, yy], [QX, drop]], { label: shape('s', q), tip: `Q ${both('s', q)}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
     wire([[KX, yy], [KX, drop]], { label: shape('s', kv), tip: `K ${both('s', kv)}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
@@ -337,7 +352,9 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     wire([[KX, split], [KX, row]], { label: shape('s', dr), tip: `${t('RoPE part of the key, shared by all heads')}: ${both('s', dr)}`, ly: split + 15 });
     wire([[VX, split], [VX, row]], { label: shape('s', kl), tip: `${t('compressed latent of K and V')}: ${both('s', kl)}`, ly: split + 15 });
     const ropeTip = t('RoPE: rotates Q and K by an angle that grows with the position; no parameters');
-    const r1 = pill(KX, row + 2, 'RoPE', '', ropeTip);
+    const rope = a.pos === 'rope';
+    const r1 = row + 22;
+    if (rope) pill(KX, row + 2, 'RoPE', '', ropeTip); else line(`M${KX} ${row} V${r1}`);
     norm(VX, row + 2, 'RMSNorm', 'kv_lora', kl, { slot: C.attn });
     const cache = r1 + 12;
     wire([[KX, r1], [KX, cache]]);
@@ -366,9 +383,11 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       wire([[QX, qy], [QX, qy + 10]]);
       qy = matrix(QX, qy + 12, 'W_q_b', ql, q, C.attn, t('from the compressed Q to every head'), { room: 60 });
     }
-    const rope = Math.max(qy + 26, join - 12);
-    wire([[QX, qy], [QX, rope]], { label: shape('s', q), ly: qy + 16, tip: `Q ${both('s', q)}` });
-    const ry = pill(QX, rope + 2, 'RoPE (d_rope)', '', `${ropeTip}\n${t('only on the last d_rope values of each head')}`);
+    const turn = Math.max(qy + 26, join - 12);
+    wire([[QX, qy], [QX, turn]], { label: shape('s', q), ly: qy + 16, tip: `Q ${both('s', q)}` });
+    const ry = turn + 22;
+    if (!rope) line(`M${QX} ${turn} V${ry}`);
+    else pill(QX, turn + 2, 'RoPE (d_rope)', '', `${ropeTip}\n${t('only on the last d_rope values of each head')}`);
     const from = Math.max(end, ry);
     line(`M${QX} ${ry} V${from} M${KX} ${end} V${from} M${VX} ${end} V${from}`);
     return project(core({ QX, KX, VX, from, dq, dv, type: 'mha' }), vn);
@@ -475,17 +494,18 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       const k = dim('k', a.k);
       const ffe = dim('ff_e', a.ff_e);
       const start = fan(CX, top, a.S > 0 ? [SH, RX, EX] : [RX, EX], [SH, EX]);
-      let r = matrix(RX, start, 'W_router', d, E, C.moe, t('router: one score per expert'), { bias: a.router_bias, room: 60 });
+      let r = matrix(RX, start, 'W_router', d, E, C.moe, t('router: one score per expert'), { room: 60 });
+      if (a.router_bias) weigh(C.moe, a.E);
       wire([[RX, r], [RX, r + 18]], { label: shape('s', E) });
       // Routers with a per-expert bias (DeepSeek-V3) and LFM2's score with a sigmoid, the others with a softmax.
       const sig = a.router_bias || a.L_conv > 0;
       r = pill(RX, r + 20, sig ? 'sigmoid' : 'softmax', 'o-nl', t('router scores of the E experts, for every token'));
       wire([[RX, r], [RX, r + 10]]);
-      r = pill(RX, r + 12, `top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${a.router_bias ? `\n${t('the router bias is added only to choose the experts')}` : ''}`);
+      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
       const route = r - 10;
       const et = start + 6;
       line(`M${EX} ${start - 2} V${et}`);
-      wire([[RX + 32, route], [bx, route]], { cls: 'o-w o-dash', label: t('expert ids'), lx: RX + 31, ly: route - 5, tip: t('which experts run for each token') });
+      wire([[RX + (a.router_bias ? 44 : 32), route], [bx, route]], { cls: 'o-w o-dash', label: t('expert ids'), lx: bx - 4, anchor: 'end', ly: route - (a.router_bias ? 14 : 5), tip: t('which experts run for each token') });
       const times = t('in each of the E = {E} experts', { E: a.E });
       let eb;
       if (open.has('exp')) {
@@ -518,7 +538,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       group(bx, et, bw, eb - et, sym ? `k = ${a.k} / E = ${a.E}` : `${a.k} / ${a.E}`, t('experts'), { key: 'exp', depth: 1, slot: C.moe });
       const sum = eb + 34;
       wire([[EX, eb], [EX, sum - 9]], { label: `${sym ? 'k' : a.k} × ${shape('s', d)}`, ly: eb + 18, tip: t('one output from every active expert') });
-      wire([[RX, r], [RX, sum], [EX - 10, sum]], { label: shape('s', k), lx: RX + 6, ly: sum - 6, tip: t('router weights of the active experts') });
+      wire([[RX, r], [RX, sum], [EX - 10, sum]], { label: shape('s', k), lx: RX + 6, ly: sum - 6, tip: `${t('router weights of the active experts')}\n${t('most models first rescale them to sum to 1')}` });
       circle(EX, sum, 'Σ', `${t('sum of the active experts, weighted by the router')}: ${both('s', d)}`);
       let end = sum + 9;
       if (a.S > 0) {
@@ -542,7 +562,6 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
 
   // ---------- the block ----------
 
-  const L_att = a.L - a.L_conv;
   if (a.L_conv > 0 && L_att > 0) {
     kind('L_conv', a.L_conv, t('short conv'), conv);
     orLine();
@@ -569,6 +588,10 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   y = matrix(CX, y + 20, a.tie ? 'W_embᵀ' : 'W_head', d, V, a.tie ? C.emb : C.head,
     a.tie ? t('LM head (tied to the embedding)') : 'LM head', { dashed: a.tie, record: !a.tie, scope: 'model' });
   wire([[CX, y], [CX, y + 18]], { label: shape('s', V), tip: `logits ${both('s', V)}` });
+  if (a.scaling === 'caps') {
+    y = pill(CX, y + 20, 'soft cap', '', `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.logits })}: ${CAP.logits} · tanh(x / ${CAP.logits})`);
+    wire([[CX, y], [CX, y + 18]]);
+  }
   y = pill(CX, y + 20, 'softmax', 'o-nl', t('probability of every token in the vocabulary; when generating, only the last position is used'));
   wire([[CX, y], [CX, y + 14]]);
   text(CX, y + 27, t('next token'), 'o-strong', 'middle');

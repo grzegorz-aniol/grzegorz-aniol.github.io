@@ -156,6 +156,7 @@
   .o-hit { fill: none; stroke: transparent; stroke-width: 12; }
   .o-hit:hover + path { stroke: var(--fg); stroke-width: 2.2; }
   .o-hit:hover + .o-stream { stroke-width: 4; }
+  .o-w, .o-stream, .o-ah { pointer-events: none; } /* hovers belong to the wide transparent path */
   .o-ah { fill: var(--muted); }
   .o-pill { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2; }
   .o-norm { stroke-width: 1.6; }
@@ -250,7 +251,9 @@
     .row2 { grid-template-columns: 1fr; }
   }
   /* Two operation graphs side by side need the room for their labels. */
-  @media (max-width: 960px) { #diagrams.ops { grid-template-columns: 1fr; row-gap: 1rem; } }
+  @media (max-width: 1200px) { #diagrams.ops { grid-template-columns: 1fr; row-gap: 1rem; } }
+  /* On a phone the graph keeps readable labels and scrolls inside its own frame. */
+  @media (max-width: 560px) { #diagrams.ops figure { align-items: flex-start; overflow-x: auto; } #diagrams svg.ops { width: 500px; max-width: none; } }
   @media (max-width: 760px) {
     .cards, #diagrams { grid-template-columns: 1fr; }
     #diagrams { row-gap: 1rem; }
@@ -348,7 +351,7 @@
       <h2 data-i18n="assumptions">Assumptions and sources</h2>
       <ul class="small" data-i18n="assumptions-list">
         <li>Decoder-only Transformers only, with two extensions: multi-head latent attention with multi-token prediction (DeepSeek-V2, DeepSeek-V3, Kimi K2) and short-convolution hybrids (LFM2). Linear-attention and state-space hybrids, and DeepSeek-V3.2 sparse attention, are rejected on import.</li>
-        <li>MLA KV cache is counted as the compressed latent plus the shared RoPE key (kv_lora + d_rope values per token per layer), as vLLM, SGLang and llama.cpp keep it; HF Transformers in eager mode keeps full K and V instead. MTP modules count in the total but not in active parameters or served weights.</li>
+        <li>MLA KV cache is counted as the compressed latent plus the shared RoPE key (kv_lora + d_rope values per token per layer), as vLLM, SGLang and llama.cpp keep it; HF Transformers 4 keeps full K and V instead. MTP modules count in the total but not in active parameters or served weights.</li>
         <li>Parameter counts of all presets match the Hugging Face safetensors count exactly, or differ by a stored buffer that the row note explains.</li>
         <li>Inference memory is weights plus KV cache only: no activations, runtime buffers or quantization scales.</li>
         <li>Activation memory follows Korthikanti et al., <a href="https://arxiv.org/abs/2205.05198">Reducing Activation Recomputation in Large Transformer Models</a> (2022), without dropout and adapted to grouped-query attention, gated MLPs and experts. Real kernels and frameworks differ, so treat it as an estimate.</li>

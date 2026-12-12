@@ -359,6 +359,7 @@ test('Polish interface: no missing keys, formulas untouched, messages follow the
       for (const open of [new Set(), new Set(GROUPS)]) opGraph(r.arch, { open, kvTok: 1 });
     }
     for (const f of FIELDS) [f.label, f.group, ...(f.options ?? []).map((o) => o[1])].forEach((k) => t(k));
+    presets.flatMap((p) => p.warnings).forEach((w) => t(w));
     assert.deepEqual([...missing], []);
     const r = compute(base, sc());
     // Labels are Polish, formulas and ids stay as in English.
@@ -532,4 +533,39 @@ test('norm position: OLMo 2 normalizes after attention and after the MLP', () =>
   const neox = (over) => fromHFConfig({ model_type: 'gpt_neox', vocab_size: 10, hidden_size: 8, num_hidden_layers: 2, num_attention_heads: 2, intermediate_size: 16, ...over }).warnings.map(String);
   assert.ok(neox({}).some((w) => /in parallel/.test(w)));
   assert.ok(!neox({ use_parallel_residual: false }).some((w) => /in parallel/.test(w)));
+});
+
+test('steps without parameters: layers without RoPE, Gemma scaling and soft caps, post-norm families with QK-norm', async () => {
+  const { opGraph, GROUPS } = await import('../js/opgraph.js');
+  const { unsupportedReason } = await import('../js/model.js');
+  const base = { vocab_size: 10, hidden_size: 16, num_hidden_layers: 8, num_attention_heads: 2, intermediate_size: 16 };
+  const cfg = (over) => fromHFConfig({ ...base, ...over }).arch;
+  const draw = (a, o = {}) => opGraph(effectiveArch(a).arch, { open: new Set(GROUPS), ...o }).svg;
+  // SmolLM3: a 0 in no_rope_layers means no RoPE; by default every 4th layer.
+  assert.equal(normalizeArch(preset('SmolLM3 3B')).L_norope, 9);
+  assert.equal(cfg({ model_type: 'smollm3' }).L_norope, 2);
+  assert.equal(cfg({ model_type: 'smollm3', no_rope_layers: [1, 1, 1, 0, 1, 1, 1, 1] }).L_norope, 1);
+  assert.match(draw(preset('SmolLM3 3B')), /27 \/ 36/);
+  // Gemma 2: embedding × √d, soft caps; the 27B models divide by √144 instead of √d_h.
+  const g2 = cfg({ model_type: 'gemma2', head_dim: 8, query_pre_attn_scalar: 144 });
+  assert.deepEqual([g2.scaling, g2.q_scale], ['caps', 144]);
+  assert.equal((draw(g2).match(/>soft cap</g) ?? []).length, 2);
+  assert.match(draw(g2, { sym: false }), /÷ √144/);
+  const g3 = normalizeArch(preset('Gemma 3 1B'));
+  assert.deepEqual([g3.scaling, g3.q_scale], ['emb', 0]);
+  assert.match(draw(g3), /× √d</);
+  assert.ok(!/soft cap</.test(draw(g3)));
+  // Post-norm families also have QK-norm.
+  for (const [mt, qk] of [['olmo2', 'full'], ['olmo3', 'full'], ['exaone4', 'per_head']]) {
+    const { arch, warnings } = fromHFConfig({ ...base, model_type: mt });
+    assert.deepEqual([arch.norm_pos, arch.qk_norm, warnings.length], ['post', qk, 0], mt);
+  }
+  // Gemma 4: per-layer embeddings and other changes, not supported.
+  assert.ok(unsupportedReason('gemma4') && unsupportedReason('gemma4_text') && !unsupportedReason('gemma3_text'));
+  // GPT-J 6B: one LayerNorm per layer, MLP biases; only the LM head bias (V) stays out.
+  const j = fromHFConfig({ model_type: 'gptj', vocab_size: 50400, n_embd: 4096, n_layer: 28, n_head: 16, n_positions: 2048, rotary_dim: 64, tie_word_embeddings: false });
+  assert.equal(compute(j.arch, sc()).totals.params + 50400, 6050882784);
+  // The router bias is drawn at the choice of experts, not on the router matrix.
+  assert.match(draw(preset('DeepSeek-V3 671B')), /\+ b, top-k/);
+  assert.equal(effectiveArch(normalizeArch({ ...preset('Qwen3 8B'), L_norope: 99, N_norm: 5 })).notes.length, 2);
 });

@@ -62,7 +62,9 @@ This file is the contract: a change that breaks a requirement below is a regress
   loader and the model list): MLA variants with extra modules or linear attention (DeepSeek-V3.2 and
   later, Kimi Linear, LongCat), linear-attention or hybrid layers (Qwen3-Next, Qwen3.5, Granite 4.0 -h-,
   Nemotron-H), state-space models (Mamba), Liquid families other than `lfm2` / `lfm2_moe`, per-layer
-  embeddings (Gemma 3n).
+  embeddings (Gemma 3n, Gemma 4). OLMo 3 and EXAONE 4 also have QK-norm (full / per head): their counts
+  match the Hub exactly. GPT-J has one LayerNorm per layer and MLP biases; its LM head bias is not counted,
+  with a warning.
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a
   documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers; MLA RoPE
   `inv_freq` buffers of d_rope values per layer, as in Moonlight). Tested. Presets: GPT-2, Llama 3.2 1B,
@@ -91,6 +93,12 @@ This file is the contract: a change that breaks a requirement below is a regress
   where `normSlots` puts them, and layer kinds that alternate (conv / attention, dense / MoE) in their own
   frames with their share of the layers. Parallel attention + MLP (GPT-NeoX, GPT-J) is drawn in sequence,
   with a warning in the card.
+  - Steps without weights that change the result are drawn too, from three fields without effect on any
+    count: `scaling` (Gemma: embedding × √d; Gemma 2 also soft caps, 50 on attention scores and 30 on
+    logits), `q_scale` (scores divided by √q_scale instead of √d_h: Gemma 2 27B 144, Gemma 3 27B 168) and
+    `L_norope` (SmolLM3: 9 of 36 layers skip RoPE). The router bias is drawn at top-k, after the sigmoid,
+    because it only affects the choice. Not drawn, with a warning: the YaRN score constant (DeepSeek) and the
+    Granite multipliers.
   - Every wire is labelled with its tensor shape (s = tokens, batch left out), every matrix with input ×
     output; matrix glyph sides follow the two sizes on a log scale. Labels show symbols by default, a switch
     shows numbers; hover always gives both, the multiplication and the parameter count.
@@ -108,7 +116,7 @@ This file is the contract: a change that breaks a requirement below is a regress
   attention type (standard / MLA), q_lora (0 = none), kv_lora, d_nope, d_rope, d_v. Q goes d → n_q ·
   (d_nope + d_rope), or through a q_lora bottleneck with its norm; KV goes d → kv_lora + d_rope (with a
   kv_lora norm) → n_q · (d_nope + d_v); output n_q · d_v → d. KV cache counts the latent form, kv_lora +
-  d_rope values per token per attention layer, noting that HF Transformers eager keeps full K and V.
+  d_rope values per token per attention layer, noting that HF Transformers 4 keeps full K and V.
   MoE layers: the first `first_k_dense_replace` are dense, then every `moe_layer_freq`-th; shared experts
   `n_shared_experts` × `moe_intermediate_size`; `topk_method = noaux_tc` adds a stored router bias (E per
   MoE layer). MTP (`num_nextn_predict_layers`): each module is one block, a 2d → d projection, three
@@ -209,7 +217,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   Scenario fields work the same against the defaults, with "Reset scenario (n)" next to the heading.
 - R18. Page order: model cards, Architecture, Scenario, charts, Results, Symbols and Assumptions, footer.
   Diagrams sit in the same two columns as the cards and are not cramped vertically; two operation graphs
-  stack below 960 px, where their labels would get too small.
+  stack below 1200 px, where their labels would get too small. Below 560 px a graph keeps its 500 px width
+  and scrolls inside its own frame; the page itself never scrolls sideways.
 - R19. Base font 15px (larger was rejected). Number inputs are right-aligned and narrower than their
   grid cell (about 9rem), which keeps its width for the long labels. Field-group colors match component
   colors in schematics and bars (the MLP / MoE group takes c4, the dense MLP colour; experts are c5); the

@@ -62,7 +62,7 @@ function fromPreset(p) {
   const arch = normalizeArch(p.arch);
   // The note is derived again, so it follows the interface language.
   const note = p.hf_params ? explainHFCount(arch, p.hf_params, compute(arch, DEFAULT_SCENARIO).totals.params).note : null;
-  return makeModel(arch, 'preset', { repo: p.repo, owner: p.repo ? ownerOf(p.repo) : null, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: p.warnings ?? [] });
+  return makeModel(arch, 'preset', { repo: p.repo, owner: p.repo ? ownerOf(p.repo) : null, hf_params: p.hf_params, hf_note: note ?? p.hf_note, warnings: (p.warnings ?? []).map((w) => msg(w)) });
 }
 
 // Names the page itself gives to a model are translated; real model names never are.
@@ -716,6 +716,8 @@ function renderDiagrams() {
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   document.querySelectorAll('[data-dims]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.dims === 'sym') === sym)));
   document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== view; });
+  $('.arch-bar .sw').setAttribute('aria-label', t('View'));
+  $('.arch-bar .dims .sw').setAttribute('aria-label', t('Dimensions'));
   const groups = new Set(results.flatMap((r) => (r ? groupsOf(r.arch) : [])));
   $('#ops-open').disabled = [...groups].every((g) => open.has(g));
   $('#ops-close').disabled = ![...groups].some((g) => open.has(g));

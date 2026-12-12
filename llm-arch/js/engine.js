@@ -70,6 +70,7 @@ function archVars(a) {
     N_norm: a.N_norm, W: a.W, L_conv: a.L_conv, k_conv: a.k_conv, L_att: a.L - a.L_conv,
     L_swa: a.L_swa, L_full: a.L - a.L_conv - a.L_swa,
     q_lora: a.q_lora, kv_lora: a.kv_lora, d_nope: a.d_nope, d_rope: a.d_rope, d_v: a.d_v, n_mtp: a.n_mtp,
+    L_norope: a.L_norope, q_scale: a.q_scale,
   };
 }
 
@@ -89,6 +90,10 @@ export function normSlots(a) {
 const mlaQ = (a) => (a.q_lora ? 'd · q_lora + q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 
+// Constant steps without parameters; CAP holds the two soft caps of Gemma 2 (cap · tanh(x / cap)).
+export const CAP = { scores: 50, logits: 30 };
+const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)' };
+
 // Number of matrices in one MLP: gated (gate, up, down) = 3, standard (up, down) = 2.
 const nMat = (a) => (a.mlp === 'gated' ? 3 : 2);
 
@@ -104,7 +109,7 @@ function properties(a, vars) {
   if (mla) r.text('kv_width', 'K (or V) width', '—', 'MLA');
   else r.add('kv_width', 'K (or V) width', 'n_kv · d_h', 'count');
   r.add('kv_w', 'KV cache values per token, one layer', mla ? 'kv_lora + d_rope' : '2 · n_kv · d_h', 'count',
-    { note: mla ? 'the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers eager keeps full K and V' : 'a key and a value per KV head' });
+    { note: mla ? 'the compressed latent and the shared RoPE key, as vLLM, SGLang and llama.cpp cache them; HF Transformers 4 keeps full K and V' : 'a key and a value per KV head' });
   r.add('L_att', 'Attention layers', 'L − L_conv', 'count');
   r.add('L_conv_p', 'Short-conv layers', 'L_conv', 'count');
   r.add('L_dense', 'Dense MLP layers', 'L − L_moe', 'count');
@@ -129,6 +134,9 @@ function properties(a, vars) {
   const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
   r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
   r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
+  r.add('L_norope_p', 'Attention layers without RoPE', 'L_norope', 'count');
+  r.text('scale_p', 'Attention scores divided by', mla ? lit('√(d_nope + d_rope)') : lit(a.q_scale ? `√${a.q_scale}` : '√d_h'), 'q_scale');
+  r.text('scaling_p', 'Constant scaling', SCALING[a.scaling], 'scaling');
   r.text('tie_p', 'Embedding and LM head', a.tie ? 'tied (one shared matrix)' : 'separate matrices', 'tie');
   r.add('mtp_p', 'Multi-token prediction (MTP) modules', 'n_mtp', 'count');
   return r.list;
@@ -398,6 +406,8 @@ export function archTags(arch) {
     else if (a.n_kv === 1) attn.push(tag('MQA', 'multi-query attention: all query heads share one K and V head'));
     else attn.push(tag(a.n_q % a.n_kv ? 'GQA' : `GQA ${a.n_q / a.n_kv}:1`, 'grouped-query attention: {n} query heads share one K and V head', { n: a.n_q % a.n_kv ? `${a.n_q}/${a.n_kv}` : a.n_q / a.n_kv }));
     if (a.qk_norm !== 'none') attn.push(tag('QK-norm', 'a norm on queries and keys before their dot product'));
+    if (a.L_norope > 0) attn.push(tag(`NoPE ×${a.L_norope}`, 'attention layers that skip RoPE: {n} of {L}', { n: a.L_norope, L: a.L }));
+    if (a.scaling === 'caps') attn.push(tag('soft cap', 'attention scores and logits pass through cap · tanh(x / cap)'));
     if (a.qkv_bias) attn.push(tag('QKV bias', 'biases on the Q, K and V projections'));
     if (a.L_swa > 0) attn.push(tag(`SWA ${a.W} ×${a.L_swa}`, 'sliding-window attention: {n} layers attend only to the last {W} tokens', { n: a.L_swa, W: a.W }));
   }
