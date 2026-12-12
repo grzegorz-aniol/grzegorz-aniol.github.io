@@ -286,15 +286,15 @@
   <section>
     <h2 data-i18n="arch">Architecture</h2>
     <div class="bar arch-bar">
-      <span class="sw" role="group" aria-label="View"><button type="button" data-view="ops" aria-pressed="true" data-i18n="view-ops">Operations</button><button type="button" data-view="overview" aria-pressed="false" data-i18n="view-overview">Overview</button></span>
-      <span class="dims" data-only="ops"><span data-i18n="dims">Dimensions</span> <span class="sw" role="group"><button type="button" data-dims="sym" aria-pressed="true" data-i18n="dims-sym">symbols</button><button type="button" data-dims="num" aria-pressed="false" data-i18n="dims-num">numbers</button></span></span>
-      <span data-only="ops"><button type="button" class="plain" id="ops-open" data-i18n="ops-open">Open all groups</button> <button type="button" class="plain" id="ops-close" data-i18n="ops-close">Close all groups</button></span>
+      <span class="sw" role="group" aria-label="View"><button type="button" data-view="overview" aria-pressed="true" data-i18n="view-overview">Overview</button><button type="button" data-view="ops" aria-pressed="false" data-i18n="view-ops">Operations</button></span>
+      <span class="dims" data-only="ops" hidden><span data-i18n="dims">Dimensions</span> <span class="sw" role="group"><button type="button" data-dims="sym" aria-pressed="true" data-i18n="dims-sym">symbols</button><button type="button" data-dims="num" aria-pressed="false" data-i18n="dims-num">numbers</button></span></span>
+      <span data-only="ops" hidden><button type="button" class="plain" id="ops-open" data-i18n="ops-open">Open all groups</button> <button type="button" class="plain" id="ops-close" data-i18n="ops-close">Close all groups</button></span>
     </div>
-    <div data-only="ops">
+    <div data-only="ops" hidden>
       <p class="small muted" data-i18n="ops-hint">Read from top to bottom. The thick line is the residual stream: each sublayer reads it and adds its output back at +. Every wire shows its tensor shape, with s tokens. Click a group with + to see its operations; hover anything for the full shapes and parameter counts.</p>
       <div class="legend ops-legend"><span id="ops-colors"></span><span data-i18n="ops-legend"><span class="lg"><b class="k-mat"></b>weight matrix (height = input, width = output)</span><span class="lg"><b class="k-pill"></b>step without weights</span><span class="lg"><b class="k-nl"></b>non-linear step</span><span class="lg"><b class="k-store"></b>kept between tokens</span><span class="lg"><b class="k-group"></b>repeated group</span></span></div>
     </div>
-    <p class="small muted" data-only="overview" hidden data-i18n="arch-hint">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
+    <p class="small muted" data-only="overview" data-i18n="arch-hint">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
     <div id="diagrams"></div>
   </section>
 

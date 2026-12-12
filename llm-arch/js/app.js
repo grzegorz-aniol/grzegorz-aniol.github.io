@@ -48,9 +48,9 @@ const state = {
   sc: { ...DEFAULT_SCENARIO },
   diffOnly: false,
   hub: { top: 30 }, // model-list size, shared by both cards
-  // Architecture section: view 'ops' (operation graph) or 'overview' (schematic). Labels in symbols or
+  // Architecture section: view 'overview' (schematic) or 'ops' (operation graph). Labels in symbols or
   // numbers, and the open groups, are shared by both models.
-  arch: { view: 'ops', sym: true, open: new Set() },
+  arch: { view: 'overview', sym: true, open: new Set() },
 };
 
 // A loaded model: `orig` keeps the values as loaded, so edits can be shown and undone.

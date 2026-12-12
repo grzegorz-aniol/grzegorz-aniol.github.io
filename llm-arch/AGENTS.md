@@ -84,8 +84,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   2 + pre-MLP, 3 + post-attention, 4 + post-MLP; `norm_pos = post` with N_norm = 2 puts both after);
   a tied LM head takes the embedding colour. Substituted values keep one decimal above 10 000 and
   print exponents explicitly (× 10^) from 1e21.
-- R32. Operation graph (`opGraph` in `opgraph.js`), the default view of the Architecture section; a switch
-  "Operations / Overview" shows the R27 schematic instead. One forward pass, top to bottom, in true order:
+- R32. Operation graph (`opGraph` in `opgraph.js`), the second view of the Architecture section: a switch
+  "Overview / Operations" starts on the R27 schematic. One forward pass, top to bottom, in true order:
   token ids, embedding, the residual stream as a thick line on the left, each sublayer leaving it and
   added back at +, final norm, LM head, softmax. It covers every supported variant (R7, R29, R30), norms
   where `normSlots` puts them, and layer kinds that alternate (conv / attention, dense / MoE) in their own
