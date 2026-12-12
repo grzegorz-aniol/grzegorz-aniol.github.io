@@ -569,3 +569,16 @@ test('steps without parameters: layers without RoPE, Gemma scaling and soft caps
   assert.match(draw(preset('DeepSeek-V3 671B')), /\+ b, top-k/);
   assert.equal(effectiveArch(normalizeArch({ ...preset('Qwen3 8B'), L_norope: 99, N_norm: 5 })).notes.length, 2);
 });
+
+test('families on the deny-list are rejected from a GGUF header too, supported ones are not', async () => {
+  const { archFromGGUF } = await import('../js/gguf.js');
+  const { unsupportedReason, UNSUPPORTED_GGUF } = await import('../js/model.js');
+  for (const a of ['gemma4', 'gemma4-assistant', 'gemma3n', 'deepseek32', 'deepseek4', 'kimi-linear', 'kimi-k3', 'qwen3next', 'qwen35moe', 'falcon-h1', 'nemotron_h_moe', 'lfm3', 'rwkv7', 'arwkv7']) {
+    assert.throws(() => archFromGGUF({ kv: { 'general.architecture': a }, tensors: [] }, a), /not model|not supported/, a);
+  }
+  for (const a of ['gemma', 'gemma2', 'gemma3', 'deepseek', 'deepseek2', 'qwen3', 'qwen3moe', 'lfm2', 'lfm2moe', 'falcon', 'nemotron', 'granite', 'llama', 'olmo2']) {
+    assert.equal(unsupportedReason(a, UNSUPPORTED_GGUF), null, a);
+  }
+  // MLA models have no field for layers without RoPE.
+  assert.equal(effectiveArch(normalizeArch({ ...preset('DeepSeek-V3 671B'), L_norope: 10 })).arch.L_norope, 0);
+});

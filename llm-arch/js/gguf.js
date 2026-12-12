@@ -3,7 +3,7 @@
 // metadata key/values and the tensor list with shapes, never the weights.
 // Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
 
-import { normalizeArch, cleanText } from './model.js';
+import { normalizeArch, cleanText, unsupportedReason, UNSUPPORTED_GGUF } from './model.js';
 import { msg, LocError } from './i18n.js';
 
 export class NeedMoreBytes extends Error {}
@@ -105,6 +105,8 @@ export function archFromGGUF({ kv, tensors }, name) {
   const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
   const has = (n) => n in T;
 
+  const why = unsupportedReason(a, UNSUPPORTED_GGUF);
+  if (why) throw new LocError(...why);
   if (tensors.some((t) => /ssm_|time_mix|conv1d/.test(t.name))) {
     throw new LocError('{a}: not a pure Transformer (state-space or recurrent layers), not supported.', { a });
   }

@@ -501,7 +501,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       const sig = a.router_bias || a.L_conv > 0;
       r = pill(RX, r + 20, sig ? 'sigmoid' : 'softmax', 'o-nl', t('router scores of the E experts, for every token'));
       wire([[RX, r], [RX, r + 10]]);
-      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
+      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('some models, such as DeepSeek-V3, first narrow the choice to a few groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
       const route = r - 10;
       const et = start + 6;
       line(`M${EX} ${start - 2} V${et}`);

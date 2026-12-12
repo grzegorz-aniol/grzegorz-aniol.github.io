@@ -545,7 +545,7 @@ export const PL = {
   "score of every query token against every key token": "wynik każdego tokenu zapytania względem każdego tokenu klucza",
   "attention scores of one head: grow with the square of the sequence": "wyniki atencji jednej głowicy: rosną z kwadratem długości sekwencji",
   "scaling, so the softmax does not saturate": "skalowanie, żeby softmax się nie nasycał",
-  "last {W} tokens": "ostatnie {W} tokenów",
+  "last {W} tokens": "okno {W} tokenów",
   "+ causal mask": "+ maska",
   "attention weights of one head": "wagi atencji jednej głowicy",
   "weighted sum of the values": "ważona suma wartości",
@@ -652,7 +652,8 @@ export const PL = {
   "YaRN models also multiply the scores by a constant, not drawn here": "modele z YaRN mnożą też wyniki przez stałą, której tu nie widać",
   "only in {n} of {L} attention layers; the others skip it": "tylko w {n} z {L} warstw atencji; pozostałe go pomijają",
   "a bias per expert is added to the scores only for this choice": "bias eksperta jest dodawany do wyników tylko na potrzeby tego wyboru",
-  "DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts": "DeepSeek-V3 najpierw zawęża wybór do 4 z 8 grup ekspertów",
+  "some models, such as DeepSeek-V3, first narrow the choice to a few groups of experts": "niektóre modele, np. DeepSeek-V3, najpierw zawężają wybór do kilku grup ekspertów",
   "most models first rescale them to sum to 1": "większość modeli najpierw skaluje je tak, żeby sumowały się do 1",
   "dense: every parameter is active, without the MTP modules": "model gęsty: każdy parametr jest aktywny, bez modułów MTP",
+  "{mt}: this Gemma generation changes norms, attention scaling or embeddings in ways the calculator does not model yet.": "{mt}: ta generacja Gemmy zmienia normy, skalowanie atencji lub embeddingi w sposób, którego kalkulator jeszcze nie modeluje.",
 };

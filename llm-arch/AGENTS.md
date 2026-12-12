@@ -62,7 +62,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   loader and the model list): MLA variants with extra modules or linear attention (DeepSeek-V3.2 and
   later, Kimi Linear, LongCat), linear-attention or hybrid layers (Qwen3-Next, Qwen3.5, Granite 4.0 -h-,
   Nemotron-H), state-space models (Mamba), Liquid families other than `lfm2` / `lfm2_moe`, per-layer
-  embeddings (Gemma 3n, Gemma 4). OLMo 3 and EXAONE 4 also have QK-norm (full / per head): their counts
+  embeddings (Gemma 3n), Gemma 4. GGUF files go through the same check with llama.cpp's family names
+  (`UNSUPPORTED_GGUF`). OLMo 3 and EXAONE 4 also have QK-norm (full / per head): their counts
   match the Hub exactly. GPT-J has one LayerNorm per layer and MLP biases; its LM head bias is not counted,
   with a warning.
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a

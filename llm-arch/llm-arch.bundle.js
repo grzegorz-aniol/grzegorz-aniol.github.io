@@ -1455,7 +1455,7 @@ const PL = {
   "score of every query token against every key token": "wynik każdego tokenu zapytania względem każdego tokenu klucza",
   "attention scores of one head: grow with the square of the sequence": "wyniki atencji jednej głowicy: rosną z kwadratem długości sekwencji",
   "scaling, so the softmax does not saturate": "skalowanie, żeby softmax się nie nasycał",
-  "last {W} tokens": "ostatnie {W} tokenów",
+  "last {W} tokens": "okno {W} tokenów",
   "+ causal mask": "+ maska",
   "attention weights of one head": "wagi atencji jednej głowicy",
   "weighted sum of the values": "ważona suma wartości",
@@ -1562,9 +1562,10 @@ const PL = {
   "YaRN models also multiply the scores by a constant, not drawn here": "modele z YaRN mnożą też wyniki przez stałą, której tu nie widać",
   "only in {n} of {L} attention layers; the others skip it": "tylko w {n} z {L} warstw atencji; pozostałe go pomijają",
   "a bias per expert is added to the scores only for this choice": "bias eksperta jest dodawany do wyników tylko na potrzeby tego wyboru",
-  "DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts": "DeepSeek-V3 najpierw zawęża wybór do 4 z 8 grup ekspertów",
+  "some models, such as DeepSeek-V3, first narrow the choice to a few groups of experts": "niektóre modele, np. DeepSeek-V3, najpierw zawężają wybór do kilku grup ekspertów",
   "most models first rescale them to sum to 1": "większość modeli najpierw skaluje je tak, żeby sumowały się do 1",
   "dense: every parameter is active, without the MTP modules": "model gęsty: każdy parametr jest aktywny, bez modułów MTP",
+  "{mt}: this Gemma generation changes norms, attention scaling or embeddings in ways the calculator does not model yet.": "{mt}: ta generacja Gemmy zmienia normy, skalowanie atencji lub embeddingi w sposób, którego kalkulator jeszcze nie modeluje.",
 };
 
 return { PL };
@@ -1792,7 +1793,7 @@ const FIELDS = [
   { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select', show: STD,
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
   { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
-  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope', optional: true },
+  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -1869,6 +1870,7 @@ function effectiveArch(a) {
     e.qkv_bias = false;
     e.qk_norm = 'none';
     e.q_scale = 0;
+    e.L_norope = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -1913,6 +1915,9 @@ function effectiveArch(a) {
 // layers, per-layer embeddings, MLA variants with extra modules. Supported on purpose: MLA (deepseek_v2,
 // deepseek_v3, kimi_k2) and short convolutions (lfm2, lfm2_moe).
 const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma(?:3n|4)\w*|longcat\w*)$/;
+// The same families by general.architecture in a GGUF header, where llama.cpp spells them differently.
+// State-space models are also caught by their tensor names.
+const UNSUPPORTED_GGUF = /^(deepseek(?!2)\d\w*|kimi-.*|gemma(?:3n|4).*|qwen3next|qwen35\w*|falcon-h1|nemotron_h\w*|plamo2|lfm(?!2$|2moe$)\w*|mamba\w*|a?rwkv\w*|jamba|longcat.*)$/;
 const MLA_TYPES = new Set(['deepseek_v2', 'deepseek_v3', 'kimi_k2']);
 const CONV_TYPES = new Set(['lfm2', 'lfm2_moe']);
 // Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
@@ -1921,8 +1926,9 @@ function unsupportedListing(mt, name) {
   return Boolean(mt) && UNSUPPORTED_TYPES.test(mt);
 }
 
-function unsupportedReason(mt) {
-  if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
+function unsupportedReason(mt, list = UNSUPPORTED_TYPES) {
+  if (!mt || !list.test(mt)) return null;
+  if (/^gemma/.test(mt)) return ['{mt}: this Gemma generation changes norms, attention scaling or embeddings in ways the calculator does not model yet.', { mt }];
   if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: this attention variant (extra modules on top of MLA, or linear attention) is not supported yet.', { mt }];
   return ['{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.', { mt }];
 }
@@ -1933,7 +1939,7 @@ const UNTIED_BY_DEFAULT = new Set([
   'smollm3', 'gpt_neox', 'granite', 'starcoder2',
 ]);
 // Attention and MLP side by side on one input. GPT-NeoX can switch it off.
-const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?)$/;
+const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?|codegen)$/;
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
@@ -2156,7 +2162,7 @@ function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   return { note: null, unexplained: hf - ours };
 }
 
-return { FIELDS, DEFAULT_ARCH, SELECT_VALUES, MAX_INT, cleanText, normalizeArch, effectiveArch, UNSUPPORTED_TYPES, unsupportedListing, unsupportedReason, fromHFConfig, explainHFCount };
+return { FIELDS, DEFAULT_ARCH, SELECT_VALUES, MAX_INT, cleanText, normalizeArch, effectiveArch, UNSUPPORTED_TYPES, UNSUPPORTED_GGUF, unsupportedListing, unsupportedReason, fromHFConfig, explainHFCount };
 })();
 __m.spec = (() => {
 // One model as portable JSON ("spec"): copy it from a card, paste it into a card.
@@ -3354,7 +3360,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       const sig = a.router_bias || a.L_conv > 0;
       r = pill(RX, r + 20, sig ? 'sigmoid' : 'softmax', 'o-nl', t('router scores of the E experts, for every token'));
       wire([[RX, r], [RX, r + 10]]);
-      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('DeepSeek-V3 first narrows the choice to 4 of 8 groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
+      r = pill(RX, r + 12, `${a.router_bias ? '+ b, ' : ''}top-${sym ? 'k' : a.k}`, '', `${t('keeps the k = {k} best of E = {E} experts for every token; the others do not run', { k: a.k, E: a.E })}${sig ? `\n${t('a bias per expert is added to the scores only for this choice')}` : ''}${a.router_bias ? `: E = ${fmtNum(a.E)} ${t('parameters')}\n${t('some models, such as DeepSeek-V3, first narrow the choice to a few groups of experts')}` : ''}`, a.router_bias ? C.moe : undefined);
       const route = r - 10;
       const et = start + 6;
       line(`M${EX} ${start - 2} V${et}`);
@@ -3583,7 +3589,7 @@ __m.gguf = (() => {
 // metadata key/values and the tensor list with shapes, never the weights.
 // Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
 
-const { normalizeArch, cleanText } = __m.model;
+const { normalizeArch, cleanText, unsupportedReason, UNSUPPORTED_GGUF } = __m.model;
 const { msg, LocError } = __m.i18n;
 
 class NeedMoreBytes extends Error {}
@@ -3685,6 +3691,8 @@ function archFromGGUF({ kv, tensors }, name) {
   const T = Object.fromEntries(tensors.map((t) => [t.name, t]));
   const has = (n) => n in T;
 
+  const why = unsupportedReason(a, UNSUPPORTED_GGUF);
+  if (why) throw new LocError(...why);
   if (tensors.some((t) => /ssm_|time_mix|conv1d/.test(t.name))) {
     throw new LocError('{a}: not a pure Transformer (state-space or recurrent layers), not supported.', { a });
   }

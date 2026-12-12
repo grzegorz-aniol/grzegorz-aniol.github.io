@@ -46,7 +46,7 @@ export const FIELDS = [
   { key: 'qk_norm', label: 'QK-norm', group: 'Attention', type: 'select', show: STD,
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
   { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
-  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope', optional: true },
+  { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -123,6 +123,7 @@ export function effectiveArch(a) {
     e.qkv_bias = false;
     e.qk_norm = 'none';
     e.q_scale = 0;
+    e.L_norope = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -167,6 +168,9 @@ export function effectiveArch(a) {
 // layers, per-layer embeddings, MLA variants with extra modules. Supported on purpose: MLA (deepseek_v2,
 // deepseek_v3, kimi_k2) and short convolutions (lfm2, lfm2_moe).
 export const UNSUPPORTED_TYPES = /^(deepseek_v(?!2$|3$)\w*|kimi(?!_k2$)\w*|mamba\w*|falcon_mamba|falcon_h1|jamba|zamba\w*|bamba|rwkv\w*|xlstm|nemotron_h|plamo2|qwen3_next|qwen3_5\w*|lfm(?!2$|2_moe$)\w*|recurrent_gemma|gemma(?:3n|4)\w*|longcat\w*)$/;
+// The same families by general.architecture in a GGUF header, where llama.cpp spells them differently.
+// State-space models are also caught by their tensor names.
+export const UNSUPPORTED_GGUF = /^(deepseek(?!2)\d\w*|kimi-.*|gemma(?:3n|4).*|qwen3next|qwen35\w*|falcon-h1|nemotron_h\w*|plamo2|lfm(?!2$|2moe$)\w*|mamba\w*|a?rwkv\w*|jamba|longcat.*)$/;
 const MLA_TYPES = new Set(['deepseek_v2', 'deepseek_v3', 'kimi_k2']);
 const CONV_TYPES = new Set(['lfm2', 'lfm2_moe']);
 // Granite 4.0 shares one model_type between hybrids (-h-: Mamba layers) and pure-attention models.
@@ -175,8 +179,9 @@ export function unsupportedListing(mt, name) {
   return Boolean(mt) && UNSUPPORTED_TYPES.test(mt);
 }
 
-export function unsupportedReason(mt) {
-  if (!mt || !UNSUPPORTED_TYPES.test(mt)) return null;
+export function unsupportedReason(mt, list = UNSUPPORTED_TYPES) {
+  if (!mt || !list.test(mt)) return null;
+  if (/^gemma/.test(mt)) return ['{mt}: this Gemma generation changes norms, attention scaling or embeddings in ways the calculator does not model yet.', { mt }];
   if (/^(deepseek|kimi|longcat)/.test(mt)) return ['{mt}: this attention variant (extra modules on top of MLA, or linear attention) is not supported yet.', { mt }];
   return ['{mt}: not a pure Transformer (hybrid, state-space, convolution or per-layer-embedding layers), not supported.', { mt }];
 }
@@ -187,7 +192,7 @@ const UNTIED_BY_DEFAULT = new Set([
   'smollm3', 'gpt_neox', 'granite', 'starcoder2',
 ]);
 // Attention and MLP side by side on one input. GPT-NeoX can switch it off.
-const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?)$/;
+const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?|codegen)$/;
 const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
