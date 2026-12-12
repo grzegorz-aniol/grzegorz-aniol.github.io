@@ -483,34 +483,128 @@ test('architecture labels and older specs without the new fields', async () => {
 });
 
 // R32: the operation graph draws every weight the formulas count, per component, for every family.
-test('operation graph: drawn matrices add up to the parameter rows, symbols match their values', async () => {
-  const { opGraph, groupsOf, GROUPS } = await import('../js/opgraph.js');
-  const { PARAM_SLOTS: C } = await import('../js/viz.js');
+// Presets and the odd variants the forward pass and its graph must survive.
+const graphArchs = () => {
   const base = normalizeArch(preset('Qwen3 8B'));
   const ds = normalizeArch(preset('DeepSeek-V3 671B'));
-  const archs = [...presets.map((p) => normalizeArch(p.arch)),
+  const lfm = normalizeArch(preset('LFM2 8B-A1B'));
+  return [...presets.map((p) => normalizeArch(p.arch)),
     normalizeArch({ ...base, pos: 'learned', qkv_bias: true, o_bias: true, mlp_bias: true, qk_norm: 'full', mlp: 'standard', norm: 'layernorm', N_norm: 4, W: 512, L_swa: 4 }),
     normalizeArch({ ...base, n_kv: 1, E: 8, k: 2, ff_e: 512, S: 2, ff_s: 256, L_moe: 2, N_norm: 1, mlp_bias: true }),
     normalizeArch({ ...base, N_norm: 0, L_conv: 36 }),
+    normalizeArch({ ...base, n_q: 30, n_kv: 8, d_h: 65, scaling: 'caps', norm_pos: 'post' }),
     normalizeArch({ ...ds, n_mtp: 2, norm: 'layernorm', o_bias: true, N_norm: 3 }),
+    normalizeArch({ ...ds, pos: 'learned', scaling: 'caps' }),
+    normalizeArch({ ...lfm, mlp: 'standard', N_norm: 4, E: 1000, k: 3 }),
     normalizeArch({ ...base, name: '<img src=x>"', n_q: 1e12, d: 1e12, E: 1e12, k: 1e12, L_moe: 2, ff_e: 1e12, d_h: 0 })];
-  for (const arch of archs) {
+};
+const X = (a) => ({ x: ['s', { s: 'd', v: a.d }] });
+
+test('forward pass as data: shapes fit from step to step, parameters and memory add up to the engine rows', async () => {
+  const { forwardPass, checkSteps } = await import('../js/steps.js');
+  for (const arch of graphArchs()) {
     const r = compute(arch, sc());
+    const a = r.arch;
     const P = (id) => row(r.params, id).value;
-    for (const open of [new Set(), new Set(GROUPS)]) for (const sym of [true, false]) {
-      const { svg, weights } = opGraph(r.arch, { sym, open, kvTok: 1 });
-      const sum = (slot, scope) => weights.filter((w) => w.slot === slot && w.scope === scope).reduce((s, w) => s + w.params, 0);
-      const same = (got, want, what) => assert.ok(Math.abs(got - want) <= want * 1e-12, `${arch.name}: ${what} ${got} vs ${want}`);
-      const a = r.arch;
-      same(sum(C.emb, 'model'), P('P_emb'), 'P_emb');
-      same(sum(C.pos, 'model'), P('P_pos'), 'P_pos');
-      same(sum(C.head, 'model'), P('P_head'), 'P_head');
-      same(sum(C.attn, 'layer'), a.L_conv < a.L ? P('P_attn') : 0, 'P_attn');
-      same(sum(C.conv, 'layer'), a.L_conv > 0 ? P('P_conv') : 0, 'P_conv');
-      same(sum(C.mlp, 'layer'), a.L_moe < a.L ? P('P_mlp') : 0, 'P_mlp');
-      same(sum(C.moe, 'layer'), a.L_moe > 0 ? P('P_moe') : 0, 'P_moe');
-      same(sum(C.norm, 'layer'), P('P_norm'), 'P_norm');
-      if (a.n_mtp > 0 && open.size) same(sum(C.mtp, 'mtp'), P('P_mtp') / a.n_mtp - P('P_attn') - P('P_moe') - P('P_norm'), 'P_mtp');
+    const { input, stages, head, mtp } = forwardPass(a);
+    const kinds = Object.fromEntries(stages.flat().map((k) => [k.part, k]));
+    for (const [what, steps, known] of [['input', input, {}], ...stages.flat().map((k) => [k.part, k.steps, X(a)]), ['head', head, X(a)], ['mtp', mtp, X(a)]]) {
+      assert.deepEqual(checkSteps(steps, known), [], `${arch.name}: ${what}`);
+    }
+    for (const kindsOfStage of stages) assert.equal(kindsOfStage.reduce((n, k) => n + k.n, 0), a.L, `${arch.name}: every layer has one kind per stage`);
+    const same = (got, want, what) => assert.ok(Math.abs(got - want) <= want * 1e-12, `${arch.name}: ${what} ${got} vs ${want}`);
+    const sum = (steps, slot) => (steps ?? []).filter((s) => s.w?.slot === slot).reduce((n, s) => n + s.params, 0);
+    const mixer = kinds.mla ?? kinds.attention;
+    same(sum(input, 'emb'), P('P_emb'), 'P_emb');
+    same(sum(input, 'pos'), P('P_pos'), 'P_pos');
+    same(sum(head, 'head'), P('P_head'), 'P_head');
+    if (mixer) same(sum(mixer.steps, 'attn'), P('P_attn'), 'P_attn');
+    if (kinds.conv) same(sum(kinds.conv.steps, 'conv'), P('P_conv'), 'P_conv');
+    if (kinds.dense) same(sum(kinds.dense.steps, 'mlp'), P('P_mlp'), 'P_mlp');
+    if (kinds.moe) same(sum(kinds.moe.steps, 'moe'), P('P_moe'), 'P_moe');
+    for (const m of stages[0]) for (const f of stages[1]) same(sum(m.steps, 'norm') + sum(f.steps, 'norm'), P('P_norm'), `P_norm, ${m.part} + ${f.part}`);
+    if (a.n_mtp > 0) same(sum(mtp, 'mtp'), P('P_mtp') / a.n_mtp - P('P_attn') - P('P_moe') - P('P_norm'), 'P_mtp');
+    // Every parameter belongs to a component, and the whole model is the sum of its steps.
+    const all = (steps) => steps.reduce((n, s) => n + s.params, 0);
+    same(all(input) + all(head) + stages.flat().reduce((n, k) => n + k.n * all(k.steps), 0), P('P_total') - P('P_mtp'), 'P_total');
+    // Memory kept between tokens.
+    if (mixer) same(mixer.steps.filter((s) => s.op === 'keep').reduce((n, s) => n + s.out[1].v, 0), row(r.props, 'kv_w').value, 'kv_w');
+    if (kinds.conv) same(kinds.conv.steps.find((s) => s.op === 'keep').values.v, a.d * a.k_conv, 'conv state');
+  }
+});
+
+test('forward pass as data: the checker finds wrong shapes, order, slices and unread steps', async () => {
+  const { forwardPass, checkSteps } = await import('../js/steps.js');
+  const a = compute(normalizeArch(preset('DeepSeek-V3 671B')), sc()).arch;
+  const broken = (part, change) => {
+    const { steps } = forwardPass(a).stages.flat().find((k) => k.part === part);
+    return checkSteps(change(steps.map((s) => ({ ...s }))) ?? steps, X(a)).join('; ');
+  };
+  const edit = (id, over) => (steps) => steps.map((s) => (s.id === id ? { ...s, ...over } : s));
+  assert.equal(broken('mla', (s) => s), '');
+  assert.match(broken('mla', edit('o', { out: ['s', { s: 'V', v: 5 }] })), /o: linear/);
+  assert.match(broken('mla', edit('k_n', { out: ['s', { s: 'd', v: 7 }] })), /kv_b: its parts add up/);
+  assert.match(broken('mla', edit('q_h', { copies: 64 })), /q_h: heads/);
+  assert.match(broken('mla', (s) => s.filter((x) => x.id !== 'softmax')), /mix: reads softmax before it exists/);
+  assert.match(broken('mla', (s) => [...s].reverse()), /before it exists/);
+  assert.match(broken('mla', edit('mix', { from: ['mask', 'v_h'] })), /softmax: never read/);
+  assert.match(broken('dense', edit('glu', { op: 'times' })), /unknown operation/);
+  assert.match(broken('moe', edit('plus', { from: ['sum', 'topk'] })), /plus: add/);
+});
+
+test('forward pass as data: the order of operations of every preset, as in the reference modeling code', async () => {
+  const { forwardPass } = await import('../js/steps.js');
+  // Written by hand from the HF Transformers modeling files (and DeepSeek's own for MTP), not from steps.js.
+  const heads = (cap = '') => `q_h k_h v_h scores scale ${cap}mask softmax mix`;
+  const rope = 'q_rope k_rope k_cache v_cache';
+  const grouped = 'concat_g concat o';
+  const GLU = 'gate up act glu down';
+  const llama = { attention: `pre q k v ${rope} ${heads()} ${grouped} add`, dense: `pre ${GLU} add` };
+  const qkNorm = `pre q k v q_norm q_rope k_norm k_rope k_cache v_cache ${heads()}`;
+  const qwen3 = { ...llama, attention: `${qkNorm} ${grouped} add` };
+  const lfmConv = 'pre in B C X bx state conv cbx out add';
+  const moe = `pre router score topk ${GLU} sum`;
+  const mla = (q) => `pre ${q} q_rope kv_a k_r latent k_rope kv_norm k_cache v_cache kv_b k_n v k ${heads()} concat o add`;
+  const want = {
+    'GPT-2 124M': { input: 'ids emb pos_ids pos emb_pos', attention: `pre q k v k_cache v_cache ${heads()} concat o add`, dense: 'pre up act down add' },
+    'Llama 3.2 1B': llama, 'Llama 3.1 8B': llama, 'Mistral 7B v0.1': llama, 'Qwen2.5 7B': llama, 'Phi-4 14B': llama, 'SmolLM3 3B': llama,
+    'Mixtral 8x7B': { attention: llama.attention, moe: `${moe} add`, score: 'softmax' },
+    'Qwen3 0.6B': qwen3, 'Qwen3 8B': qwen3,
+    'Qwen3 30B-A3B': { attention: qwen3.attention, moe: `${moe} add`, score: 'softmax' },
+    'Gemma 2 9B': { input: 'ids emb emb_scale', attention: `pre q k v ${rope} ${heads('cap ')} ${grouped} post add`, dense: `pre ${GLU} post add`, head: 'final_norm head logit_cap probs' },
+    'Gemma 3 1B': { input: 'ids emb emb_scale', attention: `${qkNorm} concat o post add`, dense: `pre ${GLU} post add` },
+    'OLMo 2 7B': { attention: `${qkNorm.replace('pre ', '')} concat o post add`, dense: `${GLU} post add` },
+    'LFM2 1.2B': { ...qwen3, conv: lfmConv },
+    'LFM2 8B-A1B': { ...qwen3, conv: lfmConv, moe: `${moe} add`, score: 'sigmoid' },
+    'DeepSeek-V2-Lite 16B': { attention: undefined, mla: mla('q'), dense: llama.dense, moe: `${moe} shared plus add`, score: 'softmax' },
+    'DeepSeek-V3 671B': { attention: undefined, mla: mla('q_a q_norm q'), dense: llama.dense, moe: `${moe} shared plus add`, score: 'sigmoid', mtp: 'next_ids emb x_norm emb_norm join proj block norm head' },
+  };
+  // The Q and K lanes run side by side: which of the two is listed first carries no meaning.
+  const tidy = (x) => x.replace('q_rope k_rope', 'ROPE').replace('q_norm q_rope k_norm k_rope', 'QKNORM ROPE');
+  for (const { name, arch } of presets) {
+    const pass = forwardPass(compute(normalizeArch(arch), sc()).arch);
+    const got = { input: pass.input, head: pass.head, ...(pass.mtp.length ? { mtp: pass.mtp } : {}), ...Object.fromEntries(pass.stages.flat().map((k) => [k.part, k.steps])) };
+    const { score, ...parts } = { input: 'ids emb', head: 'final_norm head probs', ...want[name] };
+    for (const part of new Set([...Object.keys(got), ...Object.keys(parts)])) assert.equal(tidy((got[part] ?? []).map((s) => s.id).join(' ')), tidy(parts[part] ?? ''), `${name}: ${part}`);
+    assert.equal(got.moe?.find((s) => s.id === 'score').fn, score, `${name}: router score`);
+  }
+});
+
+test('operation graph: draws every step of the forward pass once, inputs above outputs', async () => {
+  const { opGraph, groupsOf, GROUPS } = await import('../js/opgraph.js');
+  const { forwardPass } = await import('../js/steps.js');
+  for (const arch of graphArchs()) {
+    const { arch: a } = compute(arch, sc());
+    const { input, stages, head, mtp } = forwardPass(a);
+    const lists = [['input', input], ...stages.flat().map((k) => [k.part, k.steps]), ['head', head], ['mtp', mtp]];
+    const want = lists.flatMap(([part, steps]) => steps.map((s) => `${part}.${s.id}`)).sort();
+    for (const open of [new Set(), new Set(GROUPS), ...GROUPS.map((g) => new Set([g]))]) for (const sym of [true, false]) {
+      const { svg, drawn } = opGraph(a, { sym, open, kvTok: 1 });
+      assert.deepEqual(drawn.map((s) => `${s.part}.${s.id}`).sort(), want, `${arch.name}, open: ${[...open]}`);
+      const height = new Map(drawn.map((s) => [`${s.part}.${s.id}`, s.y]));
+      for (const [part, steps] of lists) for (const s of steps) for (const from of s.from.filter((id) => id !== 'x')) {
+        assert.ok(height.get(`${part}.${from}`) <= height.get(`${part}.${s.id}`), `${arch.name}: ${part}.${s.id} is drawn above its input ${from}`);
+      }
       assert.ok(!/NaN|undefined|Infinity/.test(svg), `${arch.name}: bad number in the graph`);
       assert.ok(!svg.includes('<img'), 'model name is escaped');
       // Every group of this architecture has its button, and no other.

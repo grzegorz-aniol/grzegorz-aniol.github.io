@@ -111,8 +111,16 @@ This file is the contract: a change that breaks a requirement below is a regress
   - Repeated groups are dashed bubbles with a count. Groups (attention core, short conv, dense MLP next to
     MoE, experts, MTP) start closed, open on click, Enter or Space, for both models at once; "Open all" and
     "Close all". Focus stays on the button after a redraw.
-  - A test opens every group for every preset and checks that the drawn weights add up to P_emb, P_pos,
-    P_attn, P_conv, P_mlp, P_moe, P_norm, P_head and P_mtp. No label may overlap another or leave the graph.
+  - Tests check that every step of R33 is drawn exactly once, with groups open or closed, and never above
+    the steps it reads. No label may overlap another, sit on a wire or leave the graph (checked in Chrome).
+- R33. The forward pass is data (`forwardPass` in `steps.js`), and the operation graph only places it. Each
+  step has an operation, the steps it reads, an output shape and its parameters. A block is a list of stages
+  (token mixing, then the MLP); a stage holds one or more kinds of layer with their share of the L layers.
+  Positions in the drawing stay manual: an automatic layout would be harder to read. Tests check, for every
+  preset and a set of odd variants: shapes fit from step to step (`OPS` has one rule per kind of
+  connection), slices add up to their source, no step is left unread, parameters add up to the engine's rows
+  and to P_total, the KV cache and conv state match, and the order of operations equals a reference written
+  by hand from the HF modeling code.
 - R29. Multi-head latent attention (`deepseek_v2`, `deepseek_v3`, `kimi_k2`; GGUF `deepseek2`). Fields:
   attention type (standard / MLA), q_lora (0 = none), kv_lora, d_nope, d_rope, d_v. Q goes d → n_q ·
   (d_nope + d_rope), or through a q_lora bottleneck with its norm; KV goes d → kv_lora + d_rope (with a
@@ -135,6 +143,33 @@ This file is the contract: a change that breaks a requirement below is a regress
   QLoRA (NF4 + 0.127 or 0.5 bit constants), activations after Korthikanti et al. 2022 adapted to GQA,
   gated MLP and MoE, FlashAttention vs eager, gradient checkpointing, standard vs fused cross-entropy,
   overhead in percent.
+
+## Adding an architecture
+
+Start from the modeling code (HF Transformers `modeling_*.py`, or the authors' code), not from a blog post or
+a diagram. Skip the steps the new family does not need.
+
+1. Compare its forward pass with `forwardPass` in `js/steps.js`, line by line: projections, norms, position
+   encoding, cache, constant multipliers, caps, router, residual adds. Constants without parameters are the
+   easiest to miss, because no count reveals them.
+2. Fields: add what is missing to `FIELDS` and the defaults in `js/model.js`, so that older specs still load.
+   An optional field must leave existing models unchanged by default.
+3. Import: map `config.json` in `fromHFConfig` and the header in `js/gguf.js`. llama.cpp names families
+   differently. What cannot be expressed goes on both deny-lists (`UNSUPPORTED_TYPES`, `UNSUPPORTED_GGUF`);
+   what is expressed only roughly gets a warning in the card.
+4. Formulas: parameters, KV cache and training memory in `js/engine.js`. The count must match the Hub exactly
+   for at least one real model of the family (R8).
+5. Steps: in `js/steps.js`, a step without weights is one `b.add(...)`; a new kind of attention or MLP is a new
+   part, a function that lists its steps and is named in `stages`. A new kind of connection needs a rule in `OPS`.
+6. Drawing: one `pill`, `matrix` or `circle` with the step's id in `js/opgraph.js`; a new part needs a drawing
+   function and an entry in `PARTS`. An undrawn step fails the tests. The overview (`js/viz.js`) does not
+   read the steps yet: update it by hand.
+7. Reference: write the expected order of operations in the test "the order of operations of every preset",
+   from the modeling code and never by copying the output of `forwardPass`.
+8. Polish texts, `node tools/build.mjs`, the tests, then both views in Chrome with groups open and closed.
+
+Not possible without changing the structure: attention and MLP in parallel on one input (GPT-NeoX, Falcon),
+more than one residual stream, layers with a different number of stages.
 
 ## Loading models
 
