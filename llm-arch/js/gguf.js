@@ -97,7 +97,7 @@ const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
 // Families (general.architecture) whose order of operations was checked. For any other, sizes come from the
 // file, but nothing in the header says whether blocks are parallel or which constants apply.
-const CHECKED = /^(llama|qwen2|qwen2moe|qwen3|qwen3moe|gemma|gemma2|gemma3|phi2|phi3|olmo|olmo2|smollm3|exaone4|granite|gpt2|starcoder|starcoder2|gptneox|falcon|command-r|cohere2|stablelm|lfm2|lfm2moe|deepseek2)$/;
+const CHECKED = /^(llama|qwen2|qwen2moe|qwen3|qwen3moe|gemma|gemma2|gemma3|phi2|phi3|olmo2|smollm3|exaone4|granite|gpt2|starcoder|starcoder2|gptneox|falcon|command-r|cohere2|stablelm|lfm2|lfm2moe|deepseek2)$/;
 
 // Turn a parsed header into the calculator's architecture.
 // GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
@@ -155,11 +155,13 @@ export function archFromGGUF({ kv, tensors }, name) {
   const ropeDim = /^(gptneox|stablelm|phi2)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
 
   const up = T['blk.0.ffn_up.weight'];
-  const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
+  // Phi-3 and Phi-4 keep gate and up in one tensor, twice as wide.
+  const fusedGate = a === 'phi3' && up && !has('blk.0.ffn_gate.weight') && up.shape[1] === 2 * get('feed_forward_length');
+  const mlp = fusedGate || has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
   // Dense layers keep ffn_up; MoE layers have a router (ffn_gate_inp) and stacked experts.
   const moeLayers = tensors.filter((t) => /^blk\.\d+\.ffn_gate_inp\.weight$/.test(t.name)).length;
   const ffDense = tensors.find((t) => /^blk\.\d+\.ffn_up\.weight$/.test(t.name));
-  const ff = ffDense ? ffDense.shape[1] : first(get('feed_forward_length')) ?? 4 * d;
+  const ff = ffDense ? ffDense.shape[1] / (fusedGate ? 2 : 1) : first(get('feed_forward_length')) ?? 4 * d;
   const exps = tensors.find((t) => /^blk\.\d+\.ffn_up_exps\.weight$/.test(t.name));
   const shexp = tensors.find((t) => /^blk\.\d+\.ffn_up_shexp\.weight$/.test(t.name));
 
@@ -189,13 +191,15 @@ export function archFromGGUF({ kv, tensors }, name) {
     // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
     scaling: /^(command-r|cohere2)$/.test(a) ? 'logits' : a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
     q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
-    L_norope: a === 'smollm3' || a === 'cohere2' ? Math.floor(L / 4) : 0,
+    L_norope: a === 'smollm3' || a === 'cohere2' || (a === 'exaone4' && L === 64) ? Math.floor(L / 4) : 0,
     parallel, head_bias: has('output.bias'), rope_dim: ropeDim < d_h ? ropeDim : 0,
   });
   if (!CHECKED.test(a)) {
     warnings.push(msg('Unknown GGUF family "{a}": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.', { a }));
     if (N_norm === 1) warnings.push(msg('One norm per layer usually means attention and MLP in parallel: check the field "Attention and MLP in parallel".'));
   }
+  if (a === 'olmo') warnings.push(NOTES.olmoNorm());
+  if (any('ffn_gate_inp_shexp.weight')) warnings.push(NOTES.sharedGate());
   if (a === 'granite') warnings.push(NOTES.granite());
   if (mla && get('rope.scaling.yarn_log_multiplier')) warnings.push(NOTES.yarn());
   if (qk_norm === 'full' && /^(stablelm|command-r|cohere2)$/.test(a)) warnings.push(NOTES.qkNormPerHead());

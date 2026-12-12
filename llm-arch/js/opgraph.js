@@ -51,7 +51,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   const wires = [];
   const back = []; // [depth, svg]: frames of groups, outer ones first
   const over = []; // group headers, above the wires
-  const drawn = []; // { part, id, y, box: [left, top, right, bottom] }
+  const drawn = []; // { part, id, y, box: [left, top, right, bottom], label, group: when it is closed }
   const pass = forwardPass(a);
   let y = 8;
 
@@ -63,7 +63,9 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     if (!s) throw new Error(`${cur.part} has no step ${id}`);
     return s;
   };
-  const mark = (yy, ids, box) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy, box }));
+  const mark = (yy, ids, box, label) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy, box, label }));
+  // A closed group is one box that stands for all its steps.
+  const markGroup = (key, box) => [...cur.steps.values()].filter((z) => z.group === key).forEach((z) => drawn.push({ part: cur.part, id: z.id, y: box[1], box, group: key }));
 
   const show = (x) => (sym ? x.s : fmtNum(x.v));
   const shape = (...xs) => `[${xs.map((x) => (typeof x === 'string' ? x : show(x))).join(', ')}]`;
@@ -91,7 +93,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
 
   // A wire through points. `label` is a shape, placed right of the last segment unless told otherwise.
   const wire = (pts, { label, lx, ly, anchor = 'start', tip, cls = 'o-w', arrow = true, id } = {}) => {
-    mark(pts.at(-1)[1], id);
+    mark(pts.at(-1)[1], id, undefined, label);
     const path = `M${pts.map((p) => p.join(' ')).join(' L')}`;
     if (tip) wires.push(`<path d="${path}" class="o-hit"${tipA(tip)}/>`);
     wires.push(`<path d="${path}" class="${cls}"/>`);
@@ -110,13 +112,13 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   };
   const pill = (cx, top, s, kind, tip, id, slot) => {
     const w = Math.max(40, width(s, SANS) + 18);
-    mark(top, id, [cx - w / 2, top, cx + w / 2, top + 20]);
+    mark(top, id, [cx - w / 2, top, cx + w / 2, top + 20], s);
     const style = slot ? ` style="fill:color-mix(in srgb, var(--c${slot}) 30%, var(--panel));stroke:var(--c${slot})"` : '';
     wires.push(`<g class="o-hov"${tipA(tip)}><rect x="${cx - w / 2}" y="${top}" width="${w}" height="20" rx="10" class="o-pill ${kind}"${style}/><text x="${cx}" y="${top + 14}" text-anchor="middle">${rich(s)}</text></g>`);
     return top + 20;
   };
   const circle = (cx, cy, s, tip, id) => {
-    mark(cy, id, [cx - 9, cy - 9, cx + 9, cy + 9]);
+    mark(cy, id, [cx - 9, cy - 9, cx + 9, cy + 9], s);
     wires.push(`<g class="o-hov"${tipA(tip)}><circle cx="${cx}" cy="${cy}" r="9" class="o-circ"/><text x="${cx}" y="${cy + 4.5}" class="o-op" text-anchor="middle">${s}</text></g>`);
   };
   // Glyph sides follow the matrix: height = input size, width = output size, on a log scale.
@@ -156,8 +158,9 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     over.push(`<g class="o-tog" data-toggle="${key}" role="button" tabindex="0" aria-expanded="${on}" aria-label="${esc(label)}">${head}<rect x="${x + w - 25}" y="${top + 6}" width="18" height="18" rx="5" class="o-tog-b"/><text x="${x + w - 16}" y="${top + 19}" text-anchor="middle" class="o-strong">${on ? '−' : '+'}</text></g>`);
   };
   // What a closed group shows instead of its operations; a click on it opens the group too.
-  const summary = (x, top, w, s, key, tip) => {
-    mark(top, [...cur.steps.values()].filter((z) => z.group === key).map((z) => z.id));
+  // `foot`: from its top to the bottom of the frame.
+  const summary = (x, top, w, s, key, tip, foot = 36) => {
+    markGroup(key, [x, top, x + w, top + foot]);
     wires.push(`<g class="o-hov o-click" data-toggle="${key}"${tipA(tip)}><rect x="${x}" y="${top}" width="${w}" height="26" rx="8" class="o-pill"/><text x="${x + w / 2}" y="${top + 17}" text-anchor="middle">${rich(s)}</text></g>`);
     return top + 26;
   };
@@ -291,7 +294,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     if (!open.has('core')) {
       for (const x of [QX, KX, VX]) wire([[x, from], [x, top + 30]]);
       const b = summary(gx + 12, top + 32, gw - 24, caps ? `softmax(cap(Q·Kᵀ / ${root}) + mask) · V` : `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
-        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${outSym('q_h')} × ${symShape(dq, 's')} → ${outSym('scores')}${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: ${outSym('softmax')} × ${outSym('v_h')} → ${outSym('mix')}`);
+        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${outSym('q_h')} × ${symShape(dq, 's')} → ${outSym('scores')}${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: ${outSym('softmax')} × ${outSym('v_h')} → ${outSym('mix')}`, swa ? 48 : 36);
       let end = b + 10;
       if (swa) { text(gx + gw / 2, b + 13, t('mask: last {W} tokens in {n} of {L} layers', { W: swa[0], n: swa[1], L: fmtNum(a.L) }), 'o-mono', 'middle'); end += 12; }
       group(gx, top, gw, end - top, ...head, { key: 'core', slot: C.attn, x0: QX + 10 - gx });
@@ -537,7 +540,6 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       line(`M${EX} ${et} V${et + 28} M${EX} ${m} V${m + 10}`);
       eb = m + 10;
     } else {
-      mark(et, [...cur.steps.values()].filter((z) => z.group === 'exp').map((z) => z.id));
       wire([[EX, et], [EX, et + 30]]);
       let gy = et + 34;
       if (a.E <= 512) {
@@ -559,6 +561,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
       eb = gy + 22;
     }
     eb = Math.max(eb, route + 16);
+    if (!open.has('exp')) markGroup('exp', [bx, et + 26, bx + bw, eb]);
     group(bx, et, bw, eb - et, sym ? `k = ${a.k} / E = ${a.E}` : `${a.k} / ${a.E}`, t('experts'), { key: 'exp', depth: 1, slot: C.moe });
     const sum = eb + 34;
     wire([[EX, eb], [EX, sum - 9]], { label: `${sym ? 'k' : a.k} × ${out('down')}`, ly: eb + 18, tip: t('one output from every active expert') });

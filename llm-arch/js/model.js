@@ -212,6 +212,8 @@ const GATED_MLP = new Set([
 export const NOTES = {
   qkNormPerHead: () => msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'),
   yarn: () => msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'),
+  olmoNorm: () => msg('The norms of the first OLMo have no weights. The calculator has no such norm, so the count is slightly too high, and the diagrams do not show the norms as they are.'),
+  sharedGate: () => msg('The sigmoid gate on the shared expert (d values per MoE layer) is not counted and not drawn.'),
   granite: () => msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'),
 };
 
@@ -248,7 +250,7 @@ export function fromHFConfig(raw, name) {
   // GPT-BigCode (StarCoder) and the first Falcon design use multi-query attention unless multi_query is false.
   const isFalcon = mt === 'falcon';
   const oneKV = mt === 'gpt_bigcode' ? c.multi_query !== false : isFalcon && c.multi_query !== false && !c.new_decoder_architecture;
-  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? (mt === 'stablelm' ? 4 : n_q);
+  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? (mt === 'stablelm' ? 32 : n_q);
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
   let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
   // OPT's learned position table has two extra rows (an offset of 2).
@@ -319,6 +321,7 @@ export function fromHFConfig(raw, name) {
   let qk_norm = 'none';
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
+  if (mt === 'olmo') warnings.push(NOTES.olmoNorm());
   // One norm per head, each with its own weights: as many weights as a norm over the full projection.
   if ((mt === 'stablelm' && c.qk_layernorm) || (/^cohere2?$/.test(mt) && c.use_qk_norm)) {
     qk_norm = 'full';
@@ -372,6 +375,8 @@ export function fromHFConfig(raw, name) {
 
   // Command R7B (Cohere 2) rotates Q and K only in its sliding-window layers.
   if (mt === 'cohere2') L_norope = Array.isArray(c.layer_types) ? c.layer_types.filter((x) => x === 'full_attention').length : Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
+  // EXAONE 4 does the same, but only in the models with a window (32B).
+  if (mt === 'exaone4' && L_swa > 0) L_norope = L - L_swa;
 
   // Short convolutions (LFM2): layers listed as "conv" in layer_types, or all but full_attn_idxs.
   let L_conv = 0;
@@ -427,7 +432,7 @@ export function fromHFConfig(raw, name) {
     if (c.shared_expert_intermediate_size) {
       S = 1;
       ff_s = c.shared_expert_intermediate_size;
-      warnings.push(msg('Shared-expert gate (d × 1 per layer) is not counted.'));
+      warnings.push(NOTES.sharedGate());
     }
     if (c.router_bias || mt === 'gpt_oss') warnings.push(msg('Router and expert biases are not counted.'));
   }

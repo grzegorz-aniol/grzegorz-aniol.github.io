@@ -182,7 +182,6 @@ export const PL = {
   "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.": "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) nie są liczone.",
   "tie_word_embeddings not set: assumed {tie} (Transformers default).": "Brak tie_word_embeddings: przyjęto {tie} (domyślnie w Transformers).",
   "Unknown family \"{mt}\": assumed gated MLP (3 matrices). Check the MLP type.": "Nieznana rodzina „{mt}”: przyjęto bramkowane MLP (3 macierze). Sprawdź typ MLP.",
-  "Shared-expert gate (d × 1 per layer) is not counted.": "Bramka eksperta współdzielonego (d × 1 na warstwę) nie jest liczona.",
   "Router and expert biases are not counted.": "Biasy routera i ekspertów nie są liczone.",
   "the Hub count covers the whole multimodal model: P_hf − P_total = {gap} parameters sit outside the text model (vision encoder, projector)": "liczba z Huba obejmuje cały model multimodalny: P_hf − P_total = {gap} to parametry poza modelem tekstowym (enkoder obrazu, projektor)",
   "safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d": "safetensors zapisuje wspólny LM head jako osobny tensor: P_hf = P_total + V · d",
@@ -686,4 +685,6 @@ export const PL = {
   "Unknown GGUF family \"{a}\": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.": "Nieznana rodzina GGUF „{a}”: rozmiary pochodzą z pliku, ale kolejność operacji, normy i stałe mnożniki przyjęto jak w Llamie. Liczba parametrów może być dokładna, a diagramy mimo to błędne.",
   "One norm per layer usually means attention and MLP in parallel: check the field \"Attention and MLP in parallel\".": "Jedna norma na warstwę zwykle oznacza równoległą atencję i MLP: sprawdź pole „Atencja i MLP równolegle”.",
   "with a bias": "z biasem",
+  "The norms of the first OLMo have no weights. The calculator has no such norm, so the count is slightly too high, and the diagrams do not show the norms as they are.": "Normy pierwszego OLMo nie mają wag. Kalkulator nie ma takiej normy, więc liczba parametrów jest nieco za duża, a diagramy nie pokazują norm takich, jakie są.",
+  "The sigmoid gate on the shared expert (d values per MoE layer) is not counted and not drawn.": "Bramka sigmoid na wspólnym ekspercie (d wartości na warstwę MoE) nie jest liczona ani rysowana.",
 };

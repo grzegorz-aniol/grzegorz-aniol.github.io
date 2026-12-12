@@ -1305,7 +1305,6 @@ const PL = {
   "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) are not counted.": "OPT: project_in / project_out (word_embed_proj_dim ≠ hidden_size) nie są liczone.",
   "tie_word_embeddings not set: assumed {tie} (Transformers default).": "Brak tie_word_embeddings: przyjęto {tie} (domyślnie w Transformers).",
   "Unknown family \"{mt}\": assumed gated MLP (3 matrices). Check the MLP type.": "Nieznana rodzina „{mt}”: przyjęto bramkowane MLP (3 macierze). Sprawdź typ MLP.",
-  "Shared-expert gate (d × 1 per layer) is not counted.": "Bramka eksperta współdzielonego (d × 1 na warstwę) nie jest liczona.",
   "Router and expert biases are not counted.": "Biasy routera i ekspertów nie są liczone.",
   "the Hub count covers the whole multimodal model: P_hf − P_total = {gap} parameters sit outside the text model (vision encoder, projector)": "liczba z Huba obejmuje cały model multimodalny: P_hf − P_total = {gap} to parametry poza modelem tekstowym (enkoder obrazu, projektor)",
   "safetensors stores the tied LM head as its own tensor: P_hf = P_total + V · d": "safetensors zapisuje wspólny LM head jako osobny tensor: P_hf = P_total + V · d",
@@ -1809,6 +1808,8 @@ const PL = {
   "Unknown GGUF family \"{a}\": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.": "Nieznana rodzina GGUF „{a}”: rozmiary pochodzą z pliku, ale kolejność operacji, normy i stałe mnożniki przyjęto jak w Llamie. Liczba parametrów może być dokładna, a diagramy mimo to błędne.",
   "One norm per layer usually means attention and MLP in parallel: check the field \"Attention and MLP in parallel\".": "Jedna norma na warstwę zwykle oznacza równoległą atencję i MLP: sprawdź pole „Atencja i MLP równolegle”.",
   "with a bias": "z biasem",
+  "The norms of the first OLMo have no weights. The calculator has no such norm, so the count is slightly too high, and the diagrams do not show the norms as they are.": "Normy pierwszego OLMo nie mają wag. Kalkulator nie ma takiej normy, więc liczba parametrów jest nieco za duża, a diagramy nie pokazują norm takich, jakie są.",
+  "The sigmoid gate on the shared expert (d values per MoE layer) is not counted and not drawn.": "Bramka sigmoid na wspólnym ekspercie (d wartości na warstwę MoE) nie jest liczona ani rysowana.",
 };
 
 return { PL };
@@ -2202,6 +2203,8 @@ const GATED_MLP = new Set([
 const NOTES = {
   qkNormPerHead: () => msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'),
   yarn: () => msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'),
+  olmoNorm: () => msg('The norms of the first OLMo have no weights. The calculator has no such norm, so the count is slightly too high, and the diagrams do not show the norms as they are.'),
+  sharedGate: () => msg('The sigmoid gate on the shared expert (d values per MoE layer) is not counted and not drawn.'),
   granite: () => msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'),
 };
 
@@ -2238,7 +2241,7 @@ function fromHFConfig(raw, name) {
   // GPT-BigCode (StarCoder) and the first Falcon design use multi-query attention unless multi_query is false.
   const isFalcon = mt === 'falcon';
   const oneKV = mt === 'gpt_bigcode' ? c.multi_query !== false : isFalcon && c.multi_query !== false && !c.new_decoder_architecture;
-  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? (mt === 'stablelm' ? 4 : n_q);
+  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? (mt === 'stablelm' ? 32 : n_q);
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
   let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
   // OPT's learned position table has two extra rows (an offset of 2).
@@ -2309,6 +2312,7 @@ function fromHFConfig(raw, name) {
   let qk_norm = 'none';
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
+  if (mt === 'olmo') warnings.push(NOTES.olmoNorm());
   // One norm per head, each with its own weights: as many weights as a norm over the full projection.
   if ((mt === 'stablelm' && c.qk_layernorm) || (/^cohere2?$/.test(mt) && c.use_qk_norm)) {
     qk_norm = 'full';
@@ -2362,6 +2366,8 @@ function fromHFConfig(raw, name) {
 
   // Command R7B (Cohere 2) rotates Q and K only in its sliding-window layers.
   if (mt === 'cohere2') L_norope = Array.isArray(c.layer_types) ? c.layer_types.filter((x) => x === 'full_attention').length : Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
+  // EXAONE 4 does the same, but only in the models with a window (32B).
+  if (mt === 'exaone4' && L_swa > 0) L_norope = L - L_swa;
 
   // Short convolutions (LFM2): layers listed as "conv" in layer_types, or all but full_attn_idxs.
   let L_conv = 0;
@@ -2417,7 +2423,7 @@ function fromHFConfig(raw, name) {
     if (c.shared_expert_intermediate_size) {
       S = 1;
       ff_s = c.shared_expert_intermediate_size;
-      warnings.push(msg('Shared-expert gate (d × 1 per layer) is not counted.'));
+      warnings.push(NOTES.sharedGate());
     }
     if (c.router_bias || mt === 'gpt_oss') warnings.push(msg('Router and expert biases are not counted.'));
   }
@@ -3487,7 +3493,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const wires = [];
   const back = []; // [depth, svg]: frames of groups, outer ones first
   const over = []; // group headers, above the wires
-  const drawn = []; // { part, id, y, box: [left, top, right, bottom] }
+  const drawn = []; // { part, id, y, box: [left, top, right, bottom], label, group: when it is closed }
   const pass = forwardPass(a);
   let y = 8;
 
@@ -3499,7 +3505,9 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     if (!s) throw new Error(`${cur.part} has no step ${id}`);
     return s;
   };
-  const mark = (yy, ids, box) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy, box }));
+  const mark = (yy, ids, box, label) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy, box, label }));
+  // A closed group is one box that stands for all its steps.
+  const markGroup = (key, box) => [...cur.steps.values()].filter((z) => z.group === key).forEach((z) => drawn.push({ part: cur.part, id: z.id, y: box[1], box, group: key }));
 
   const show = (x) => (sym ? x.s : fmtNum(x.v));
   const shape = (...xs) => `[${xs.map((x) => (typeof x === 'string' ? x : show(x))).join(', ')}]`;
@@ -3527,7 +3535,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
 
   // A wire through points. `label` is a shape, placed right of the last segment unless told otherwise.
   const wire = (pts, { label, lx, ly, anchor = 'start', tip, cls = 'o-w', arrow = true, id } = {}) => {
-    mark(pts.at(-1)[1], id);
+    mark(pts.at(-1)[1], id, undefined, label);
     const path = `M${pts.map((p) => p.join(' ')).join(' L')}`;
     if (tip) wires.push(`<path d="${path}" class="o-hit"${tipA(tip)}/>`);
     wires.push(`<path d="${path}" class="${cls}"/>`);
@@ -3546,13 +3554,13 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   };
   const pill = (cx, top, s, kind, tip, id, slot) => {
     const w = Math.max(40, width(s, SANS) + 18);
-    mark(top, id, [cx - w / 2, top, cx + w / 2, top + 20]);
+    mark(top, id, [cx - w / 2, top, cx + w / 2, top + 20], s);
     const style = slot ? ` style="fill:color-mix(in srgb, var(--c${slot}) 30%, var(--panel));stroke:var(--c${slot})"` : '';
     wires.push(`<g class="o-hov"${tipA(tip)}><rect x="${cx - w / 2}" y="${top}" width="${w}" height="20" rx="10" class="o-pill ${kind}"${style}/><text x="${cx}" y="${top + 14}" text-anchor="middle">${rich(s)}</text></g>`);
     return top + 20;
   };
   const circle = (cx, cy, s, tip, id) => {
-    mark(cy, id, [cx - 9, cy - 9, cx + 9, cy + 9]);
+    mark(cy, id, [cx - 9, cy - 9, cx + 9, cy + 9], s);
     wires.push(`<g class="o-hov"${tipA(tip)}><circle cx="${cx}" cy="${cy}" r="9" class="o-circ"/><text x="${cx}" y="${cy + 4.5}" class="o-op" text-anchor="middle">${s}</text></g>`);
   };
   // Glyph sides follow the matrix: height = input size, width = output size, on a log scale.
@@ -3592,8 +3600,9 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     over.push(`<g class="o-tog" data-toggle="${key}" role="button" tabindex="0" aria-expanded="${on}" aria-label="${esc(label)}">${head}<rect x="${x + w - 25}" y="${top + 6}" width="18" height="18" rx="5" class="o-tog-b"/><text x="${x + w - 16}" y="${top + 19}" text-anchor="middle" class="o-strong">${on ? '−' : '+'}</text></g>`);
   };
   // What a closed group shows instead of its operations; a click on it opens the group too.
-  const summary = (x, top, w, s, key, tip) => {
-    mark(top, [...cur.steps.values()].filter((z) => z.group === key).map((z) => z.id));
+  // `foot`: from its top to the bottom of the frame.
+  const summary = (x, top, w, s, key, tip, foot = 36) => {
+    markGroup(key, [x, top, x + w, top + foot]);
     wires.push(`<g class="o-hov o-click" data-toggle="${key}"${tipA(tip)}><rect x="${x}" y="${top}" width="${w}" height="26" rx="8" class="o-pill"/><text x="${x + w / 2}" y="${top + 17}" text-anchor="middle">${rich(s)}</text></g>`);
     return top + 26;
   };
@@ -3727,7 +3736,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     if (!open.has('core')) {
       for (const x of [QX, KX, VX]) wire([[x, from], [x, top + 30]]);
       const b = summary(gx + 12, top + 32, gw - 24, caps ? `softmax(cap(Q·Kᵀ / ${root}) + mask) · V` : `softmax(Q·Kᵀ / ${root} + mask) · V`, 'core',
-        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${outSym('q_h')} × ${symShape(dq, 's')} → ${outSym('scores')}${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: ${outSym('softmax')} × ${outSym('v_h')} → ${outSym('mix')}`);
+        `${t('scaled dot-product attention, in every head')}\nQ_h·${named('K')}ᵀ: ${outSym('q_h')} × ${symShape(dq, 's')} → ${outSym('scores')}${caps ? `\n${capTip}` : ''}\n${maskTip}\n${softTip}\n· ${named('V')}: ${outSym('softmax')} × ${outSym('v_h')} → ${outSym('mix')}`, swa ? 48 : 36);
       let end = b + 10;
       if (swa) { text(gx + gw / 2, b + 13, t('mask: last {W} tokens in {n} of {L} layers', { W: swa[0], n: swa[1], L: fmtNum(a.L) }), 'o-mono', 'middle'); end += 12; }
       group(gx, top, gw, end - top, ...head, { key: 'core', slot: C.attn, x0: QX + 10 - gx });
@@ -3973,7 +3982,6 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       line(`M${EX} ${et} V${et + 28} M${EX} ${m} V${m + 10}`);
       eb = m + 10;
     } else {
-      mark(et, [...cur.steps.values()].filter((z) => z.group === 'exp').map((z) => z.id));
       wire([[EX, et], [EX, et + 30]]);
       let gy = et + 34;
       if (a.E <= 512) {
@@ -3995,6 +4003,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
       eb = gy + 22;
     }
     eb = Math.max(eb, route + 16);
+    if (!open.has('exp')) markGroup('exp', [bx, et + 26, bx + bw, eb]);
     group(bx, et, bw, eb - et, sym ? `k = ${a.k} / E = ${a.E}` : `${a.k} / ${a.E}`, t('experts'), { key: 'exp', depth: 1, slot: C.moe });
     const sum = eb + 34;
     wire([[EX, eb], [EX, sum - 9]], { label: `${sym ? 'k' : a.k} × ${out('down')}`, ly: eb + 18, tip: t('one output from every active expert') });
@@ -4291,7 +4300,7 @@ const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
 // Families (general.architecture) whose order of operations was checked. For any other, sizes come from the
 // file, but nothing in the header says whether blocks are parallel or which constants apply.
-const CHECKED = /^(llama|qwen2|qwen2moe|qwen3|qwen3moe|gemma|gemma2|gemma3|phi2|phi3|olmo|olmo2|smollm3|exaone4|granite|gpt2|starcoder|starcoder2|gptneox|falcon|command-r|cohere2|stablelm|lfm2|lfm2moe|deepseek2)$/;
+const CHECKED = /^(llama|qwen2|qwen2moe|qwen3|qwen3moe|gemma|gemma2|gemma3|phi2|phi3|olmo2|smollm3|exaone4|granite|gpt2|starcoder|starcoder2|gptneox|falcon|command-r|cohere2|stablelm|lfm2|lfm2moe|deepseek2)$/;
 
 // Turn a parsed header into the calculator's architecture.
 // GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
@@ -4349,11 +4358,13 @@ function archFromGGUF({ kv, tensors }, name) {
   const ropeDim = /^(gptneox|stablelm|phi2)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
 
   const up = T['blk.0.ffn_up.weight'];
-  const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
+  // Phi-3 and Phi-4 keep gate and up in one tensor, twice as wide.
+  const fusedGate = a === 'phi3' && up && !has('blk.0.ffn_gate.weight') && up.shape[1] === 2 * get('feed_forward_length');
+  const mlp = fusedGate || has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
   // Dense layers keep ffn_up; MoE layers have a router (ffn_gate_inp) and stacked experts.
   const moeLayers = tensors.filter((t) => /^blk\.\d+\.ffn_gate_inp\.weight$/.test(t.name)).length;
   const ffDense = tensors.find((t) => /^blk\.\d+\.ffn_up\.weight$/.test(t.name));
-  const ff = ffDense ? ffDense.shape[1] : first(get('feed_forward_length')) ?? 4 * d;
+  const ff = ffDense ? ffDense.shape[1] / (fusedGate ? 2 : 1) : first(get('feed_forward_length')) ?? 4 * d;
   const exps = tensors.find((t) => /^blk\.\d+\.ffn_up_exps\.weight$/.test(t.name));
   const shexp = tensors.find((t) => /^blk\.\d+\.ffn_up_shexp\.weight$/.test(t.name));
 
@@ -4383,13 +4394,15 @@ function archFromGGUF({ kv, tensors }, name) {
     // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
     scaling: /^(command-r|cohere2)$/.test(a) ? 'logits' : a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
     q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
-    L_norope: a === 'smollm3' || a === 'cohere2' ? Math.floor(L / 4) : 0,
+    L_norope: a === 'smollm3' || a === 'cohere2' || (a === 'exaone4' && L === 64) ? Math.floor(L / 4) : 0,
     parallel, head_bias: has('output.bias'), rope_dim: ropeDim < d_h ? ropeDim : 0,
   });
   if (!CHECKED.test(a)) {
     warnings.push(msg('Unknown GGUF family "{a}": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.', { a }));
     if (N_norm === 1) warnings.push(msg('One norm per layer usually means attention and MLP in parallel: check the field "Attention and MLP in parallel".'));
   }
+  if (a === 'olmo') warnings.push(NOTES.olmoNorm());
+  if (any('ffn_gate_inp_shexp.weight')) warnings.push(NOTES.sharedGate());
   if (a === 'granite') warnings.push(NOTES.granite());
   if (mla && get('rope.scaling.yarn_log_multiplier')) warnings.push(NOTES.yarn());
   if (qk_norm === 'full' && /^(stablelm|command-r|cohere2)$/.test(a)) warnings.push(NOTES.qkNormPerHead());

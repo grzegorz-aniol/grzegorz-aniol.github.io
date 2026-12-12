@@ -731,8 +731,9 @@ test('parallel blocks: import of every family matches the parameter count of its
 
 // The connections of a drawn graph, read back from the picture: the boxes every wire leaves and reaches.
 // Wires that meet (an end of one lies on the other) are one net; wires that only cross are not.
+const nodeOf = (s) => `${s.part}.${s.group ?? s.id}`; // a closed group is one box
 function connections(svg, drawn) {
-  const boxes = drawn.filter((s) => s.box).map((s) => ({ id: `${s.part}.${s.id}`, box: s.box }));
+  const boxes = [...new Map(drawn.filter((s) => s.box).map((s) => [nodeOf(s), { id: nodeOf(s), box: s.box }])).values()];
   const inside = ([x, y], { box: [l, t, r, b] }, tol) => x >= l - tol && x <= r + tol && y >= t - tol && y <= b + tol;
   let wires = []; // straight pieces, in the direction they are drawn; first / last: an end of the whole wire
   for (const [, d] of svg.matchAll(/<path d="([^"]+)" class="o-(?:w|stream)"/g)) {
@@ -769,24 +770,30 @@ function connections(svg, drawn) {
 }
 
 test('operation graph: the wires of the picture connect what the steps say', async () => {
-  const { opGraph, GROUPS } = await import('../js/opgraph.js');
+  const { opGraph, groupsOf } = await import('../js/opgraph.js');
   const { forwardPass } = await import('../js/steps.js');
   for (const arch of graphArchs()) {
     const { arch: a } = compute(arch, sc());
-    const { svg, drawn } = opGraph(a, { open: new Set(GROUPS) });
-    const boxed = new Set(drawn.filter((s) => s.box).map((s) => `${s.part}.${s.id}`));
     const { input, stages, head, mtp } = forwardPass(a);
-    const want = new Set();
-    let x = `input.${input.at(-1).id}`; // what the stream holds: the embedding, then the last + drawn on it
-    for (const [part, steps] of [['input', input], ...stages.flat().map((k) => [k.part, k.steps]), ['head', head], ['mtp', mtp]]) {
-      const byId = new Map(steps.map((s) => [s.id, s]));
-      // A step that is only a label on a wire (one head, a slice) passes on what it reads.
-      const sources = (id) => (id === 'x' ? (part === 'mtp' ? [] : [x]) : boxed.has(`${part}.${id}`) ? [`${part}.${id}`] : byId.get(id).from.flatMap(sources));
-      for (const s of steps) if (boxed.has(`${part}.${s.id}`)) for (const from of s.from.flatMap(sources)) want.add(`${from} > ${part}.${s.id}`);
-      if (stages.flat().some((k) => k.steps === steps)) x = `${part}.${steps.at(-1).id}`;
+    const groups = groupsOf(a);
+    for (const open of [groups, [], ...groups.map((g) => groups.filter((x) => x !== g))]) {
+      const { svg, drawn } = opGraph(a, { open: new Set(open) });
+      const boxed = new Map(drawn.filter((s) => s.box).map((s) => [`${s.part}.${s.id}`, nodeOf(s)]));
+      const want = new Set();
+      let x = `input.${input.at(-1).id}`; // what the stream holds: the embedding, then the last + drawn on it
+      for (const [part, steps] of [['input', input], ...stages.flat().map((k) => [k.part, k.steps]), ['head', head], ['mtp', mtp]]) {
+        const byId = new Map(steps.map((s) => [s.id, s]));
+        // A step that is only a label on a wire (one head, a slice) passes on what it reads.
+        const sources = (id) => (id === 'x' ? (part === 'mtp' ? [] : [x]) : boxed.has(`${part}.${id}`) ? [boxed.get(`${part}.${id}`)] : byId.get(id).from.flatMap(sources));
+        for (const s of steps) if (boxed.has(`${part}.${s.id}`)) for (const from of s.from.flatMap(sources)) {
+          const to = boxed.get(`${part}.${s.id}`);
+          if (from !== to) want.add(`${from} > ${to}`);
+        }
+        if (stages.flat().some((k) => k.steps === steps)) x = `${part}.${steps.at(-1).id}`;
+      }
+      assert.deepEqual(connections(svg, drawn), [...want].sort(), `${arch.name}, open: ${open}`);
+      assert.equal(/>same input /.test(svg), a.parallel, `${arch.name}: label of the rail`);
     }
-    assert.deepEqual(connections(svg, drawn), [...want].sort(), arch.name);
-    assert.equal(/>same input /.test(svg), a.parallel, `${arch.name}: label of the rail`);
   }
 });
 
@@ -826,9 +833,9 @@ test('forward pass as data: what every step reads, as in the reference modeling 
 
 test('GGUF: parallel families by name and tensors, a warning for families that were not checked', async () => {
   const { archFromGGUF } = await import('../js/gguf.js');
-  const [d, V, L, ff] = [16, 32, 8, 64];
+  const [d, V, ff] = [16, 32, 64];
   // A small header: `norms` are block norms, `bias` puts a bias on every norm.
-  const load = (a, { norms, bias = true, fused = false, n_kv = 4, gated = false, qk = false, out = [], kv = {} }) => {
+  const load = (a, { norms, bias = true, fused = false, n_kv = 4, gated = false, qk = false, out = [], kv = {}, L = 8 }) => {
     const tensors = [['token_embd.weight', [d, V]], ['output_norm.weight', [d]], ...(bias ? [['output_norm.bias', [d]]] : []), ...out];
     for (let l = 0; l < L; l++) {
       const b = `blk.${l}`;
@@ -836,7 +843,7 @@ test('GGUF: parallel families by name and tensors, a warning for families that w
       if (fused) tensors.push([`${b}.attn_qkv.weight`, [d, (4 + 2 * n_kv) * 4]]);
       else tensors.push([`${b}.attn_q.weight`, [d, d]], [`${b}.attn_k.weight`, [d, 4 * n_kv]], [`${b}.attn_v.weight`, [d, 4 * n_kv]]);
       if (qk) tensors.push([`${b}.attn_q_norm.weight`, [4, 4]], [`${b}.attn_k_norm.weight`, [4, n_kv]]);
-      tensors.push([`${b}.attn_output.weight`, [d, d]], [`${b}.ffn_up.weight`, [d, ff]], [`${b}.ffn_down.weight`, [ff, d]], ...(gated ? [[`${b}.ffn_gate.weight`, [d, ff]]] : []));
+      tensors.push([`${b}.attn_output.weight`, [d, d]], [`${b}.ffn_up.weight`, [d, ff]], [`${b}.ffn_down.weight`, [kv.feed_forward_length ?? ff, d]], ...(gated ? [[`${b}.ffn_gate.weight`, [d, ff]]] : []));
     }
     const meta = { block_count: L, embedding_length: d, 'attention.head_count': 4, 'attention.head_count_kv': n_kv, feed_forward_length: ff, ...kv };
     const m = archFromGGUF({ kv: { 'general.architecture': a, ...Object.fromEntries(Object.entries(meta).map(([k, v]) => [`${a}.${k}`, v])) }, tensors: tensors.map(([name, shape]) => ({ name, shape })) }, a);
@@ -864,6 +871,11 @@ test('GGUF: parallel families by name and tensors, a warning for families that w
   // Sequential and checked: nothing to say. Not checked: the count is right, but the order is a guess.
   is(load('llama', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false, norm: 'rmsnorm' });
   is(load('granite', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false }, /Granite multiplies/);
+  // EXAONE 4: the 64-layer model has no RoPE in every 4th layer, the small one has it everywhere.
+  is(load('exaone4', { norms: ['post_attention_norm', 'post_ffw_norm'], bias: false, gated: true }), { L_norope: 0 });
+  is(load('exaone4', { norms: ['post_attention_norm', 'post_ffw_norm'], bias: false, gated: true, kv: { block_count: 64 }, L: 64 }), { L_norope: 16 });
+  // Phi-3 and Phi-4: gate and up in one tensor.
+  is(load('phi3', { norms: ['attn_norm', 'ffn_norm'], bias: false, kv: { feed_forward_length: ff / 2 } }), { mlp: 'gated', ff: ff / 2, parallel: false });
   is(load('newfamily', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false }, /^Unknown GGUF family "newfamily"[^]*still wrong\.$/);
   is(load('plamo', { norms: ['attn_norm'], bias: false, gated: true, out: head }), { parallel: false, N_norm: 1 }, /Unknown GGUF family "plamo"[^]*One norm per layer/);
 });
@@ -876,7 +888,7 @@ test('parallel families: defaults of missing keys, older names, notes in the ove
   // The class defaults of HF Transformers.
   assert.equal(fromHFConfig({ model_type: 'gptj', ...old }).arch.rope_dim, 64);
   assert.equal(fromHFConfig({ model_type: 'codegen', ...old, rotary_dim: 32 }).arch.rope_dim, 32);
-  assert.deepEqual([arch({ model_type: 'stablelm' }).n_kv, arch({ model_type: 'stablelm' }).rope_dim, arch({ model_type: 'phi' }).rope_dim], [4, 32, 64]);
+  assert.deepEqual([arch({ model_type: 'stablelm' }).n_kv, arch({ model_type: 'stablelm' }).rope_dim, arch({ model_type: 'phi' }).rope_dim], [32, 32, 64]);
   assert.equal(arch({ model_type: 'gpt_neox' }).rope_dim, 32);
   // Transformers 5 moves the share of the head into rope_parameters.
   for (const model_type of ['gpt_neox', 'phi', 'stablelm']) assert.equal(arch({ model_type, rope_parameters: { partial_rotary_factor: 0.75 } }).rope_dim, 96, model_type);
@@ -896,4 +908,48 @@ test('parallel families: defaults of missing keys, older names, notes in the ove
   assert.deepEqual(says('Phi-2 2.7B'), [true, true, true]);
   assert.deepEqual(says('Pythia 6.9B'), [true, false, false]);
   assert.deepEqual(says('Llama 3.1 8B'), [false, false, false]);
+});
+
+test('operation graph: every symbol and lane carries its own name', async () => {
+  const { opGraph, GROUPS } = await import('../js/opgraph.js');
+  const same = { scores: '×', mix: '×', glu: '⊙', bx: '⊙', cbx: '⊙', join: '‖', sum: 'Σ', plus: '+', add: '+', add_mlp: '+', emb_pos: '+', softmax: 'softmax', probs: 'softmax', mask: '+ causal mask', cap: 'soft cap', logit_cap: 'soft cap', logit_scale: '× logit_scale' };
+  const starts = { q_norm: /^norm( per head)?$/, k_norm: /^norm( per head)?$/, q_h: 'Q_h', k_h: 'K', v_h: 'V', B: 'B', C: 'C', X: 'X', scale: '÷', act: /^(SiLU|GELU|ReLU)$/, score: /^(softmax|sigmoid)$/, topk: /top-k$/, q_rope: 'RoPE', k_rope: 'RoPE', pre: /Norm$/, post: /Norm$/, pre_mlp: /Norm$/, post_mlp: /Norm$/, final_norm: /^Final .*Norm$/, emb_scale: '× √d' };
+  const seen = new Set();
+  for (const arch of graphArchs()) {
+    const { arch: a } = compute(arch, sc());
+    const { svg, drawn } = opGraph(a, { open: new Set(GROUPS) });
+    for (const { part, id, label } of drawn) {
+      const where = `${arch.name}: ${part}.${id} says ${label}`;
+      if (a.attn === 'mla' && /^(q|kv)_norm$/.test(id)) assert.equal(label, 'RMSNorm', where);
+      else if (a.attn === 'mla' && id === 'k') assert.equal(label, '‖', where);
+      else if (id in same) assert.equal(label, same[id], where);
+      else if (starts[id] instanceof RegExp) assert.match(label, starts[id], where);
+      else if (id in starts) assert.ok(label.startsWith(starts[id]), where);
+      else continue;
+      seen.add(id);
+    }
+    assert.equal(svg.includes('>expert ids<') && svg.includes('class="o-w o-dash"'), drawn.some((s) => s.part === 'moe' || s.id === 'topk'), `${arch.name}: which experts run`);
+  }
+  assert.deepEqual([...Object.keys(same), ...Object.keys(starts)].filter((id) => !seen.has(id)), [], 'every rule was used');
+});
+
+test('families with an exact count that still differ: EXAONE 4 without RoPE in some layers, notes for OLMo, Qwen2-MoE and YaRN', async () => {
+  const { archFromGGUF } = await import('../js/gguf.js');
+  const base = { vocab_size: 100, hidden_size: 64, num_hidden_layers: 8, num_attention_heads: 4, intermediate_size: 128, max_position_embeddings: 4096 };
+  const layer_types = Array.from({ length: 8 }, (_, i) => ((i + 1) % 4 ? 'sliding_attention' : 'full_attention'));
+  const exa = (c) => { const { arch: a } = fromHFConfig({ ...base, model_type: 'exaone4', ...c }); return [a.L_swa, a.L_norope]; };
+  assert.deepEqual(exa({ sliding_window: 1024, layer_types }), [6, 2]);
+  assert.deepEqual(exa({ sliding_window: 1024, sliding_window_pattern: 'LLLG' }), [6, 2]);
+  assert.deepEqual(exa({ sliding_window: null, layer_types: layer_types.map(() => 'full_attention') }), [0, 0]);
+  const said = (c) => fromHFConfig({ ...base, ...c }).warnings.map(String).join(' ');
+  assert.match(said({ model_type: 'olmo' }), /first OLMo have no weights/);
+  assert.match(said({ model_type: 'qwen2_moe', num_experts: 4, num_experts_per_tok: 2, moe_intermediate_size: 32, shared_expert_intermediate_size: 32 }), /sigmoid gate on the shared expert/);
+  const gguf = (a, kv, extra = []) => archFromGGUF({ kv: { 'general.architecture': a, [`${a}.block_count`]: 1, [`${a}.attention.head_count`]: 2, ...kv },
+    tensors: [['token_embd.weight', [8, 16]], ...extra].map(([name, shape]) => ({ name, shape })) }, a).warnings.map(String).join(' ');
+  const mla = [['blk.0.attn_kv_a_mqa.weight', [8, 6]]];
+  const ds = { 'deepseek2.attention.kv_lora_rank': 4, 'deepseek2.attention.key_length': 6, 'deepseek2.attention.value_length': 4, 'deepseek2.rope.dimension_count': 2 };
+  assert.match(gguf('deepseek2', { ...ds, 'deepseek2.rope.scaling.yarn_log_multiplier': 0.0707 }, mla), /YaRN also multiplies/);
+  assert.doesNotMatch(gguf('deepseek2', ds, mla), /YaRN/);
+  assert.match(gguf('olmo', {}), /Unknown GGUF family "olmo"[^]*first OLMo have no weights/);
+  assert.match(gguf('qwen2moe', {}, [['blk.0.ffn_gate_inp_shexp.weight', [8, 1]]]), /sigmoid gate on the shared expert/);
 });
