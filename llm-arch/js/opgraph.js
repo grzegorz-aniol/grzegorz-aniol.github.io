@@ -9,7 +9,7 @@
 
 import { t } from './i18n.js';
 import { fmtNum } from './expr.js';
-import { mlpName, CAP } from './engine.js';
+import { mlpName, normName as normOf, CAP } from './engine.js';
 import { forwardPass, dim } from './steps.js';
 import { PARAM_SLOTS as C } from './viz.js';
 
@@ -45,6 +45,7 @@ const SANS = 6.2;
 export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const W = 500;
   const SX = 40; // residual stream
+  const RAIL = 479; // the input of a parallel MLP, on its way past attention
   const CX = 290; // center of every branch
   const wires = [];
   const back = []; // [depth, svg]: frames of groups, outer ones first
@@ -78,8 +79,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   const count = (symbol, value) => (sym ? `× ${symbol} = ${fmtNum(value)}` : `× ${fmtNum(value)}`);
 
   const d = dim('d', a.d);
-  const rms = a.norm === 'rmsnorm';
-  const normName = rms ? 'RMSNorm' : 'LayerNorm';
+  const normName = normOf(a);
   const act = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' }[a.act];
   const L_att = a.L - a.L_conv;
 
@@ -130,7 +130,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     const x = cx - w / 2;
     const n = rin.v * cout.v;
     const tip = [what, op ?? `${symShape('s', rin)} × ${symShape(rin, cout)} → ${symShape('s', cout)}`,
-      !tied ? `${rin.s} × ${cout.s} = ${fmtNum(rin.v)} × ${fmtNum(cout.v)} = ${fmtNum(n)} ${t('parameters')}${bias ? ` + ${fmtNum(cout.v)} (${t('bias')})` : ''}` : t('no parameters of its own'),
+      tied && bias ? `${fmtNum(cout.v)} ${t('parameters')} (${t('bias')})` : !tied ? `${rin.s} × ${cout.s} = ${fmtNum(rin.v)} × ${fmtNum(cout.v)} = ${fmtNum(n)} ${t('parameters')}${bias ? ` + ${fmtNum(cout.v)} (${t('bias')})` : ''}` : t('no parameters of its own'),
       times].filter(Boolean).join('\n');
     const grid = [1, 2, 3].map((i) => `<path d="M${x} ${top + (h * i) / 4} h${w}" class="o-grid" style="stroke:var(--c${slot})"/>`).join('');
     const tx = left ? x - 6 : x + w + 6;
@@ -168,9 +168,9 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     return top + h;
   };
   const norm = (cx, top, s, where, id) => {
-    const { w: { size: g, slot, one }, params: n } = step(id);
-    const f = one ? 'x / rms(x) · γ' : '(x − mean(x)) / std(x) · γ + β';
-    return pill(cx, top, s, 'o-norm', `${one ? 'RMSNorm' : 'LayerNorm'} (${where}): ${f}\n${one ? '' : '2 · '}${g.s} = ${fmtNum(n)} ${t('parameters')}`, id, C[slot]);
+    const { w: { size: g, slot, type, vecs }, params: n } = step(id);
+    const f = { rmsnorm: 'x / rms(x) · γ', layernorm: '(x − mean(x)) / std(x) · γ + β', layernorm_w: '(x − mean(x)) / std(x) · γ' }[type];
+    return pill(cx, top, s, 'o-norm', `${normOf({ norm: type })} (${where}): ${f}\n${vecs === 1 ? '' : '2 · '}${g.s} = ${fmtNum(n)} ${t('parameters')}`, id, C[slot]);
   };
 
   // ---------- input ----------
@@ -194,7 +194,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   } else {
     text(CX - side(d.v) / 2 - 7, y + 20 + side(a.V) / 2 + 3, t('pick rows'), 'o-muted', 'end');
   }
-  if (a.scaling !== 'none') {
+  if (a.scaling === 'emb' || a.scaling === 'caps') {
     wire([[CX, bottom], [CX, bottom + 18]], { label: out('emb_scale') });
     bottom = pill(CX, bottom + 20, sym ? '× √d' : `× √${fmtNum(a.d)}`, '', `${t('the embedding is multiplied by a constant')}: √d = √${fmtNum(a.d)}`, 'emb_scale');
   }
@@ -214,16 +214,46 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     wire([[SX, y], [CX, y], [CX, y + 14]], { tip: `${t('the stream is read by: {what}', { what })}\nx ${outBoth('x')}`, arrow: has('pre') });
     y += 14;
     if (has('pre')) y = norm(CX, y, normName, before, 'pre');
-    const end = draw(y); // { x, y }: where the result leaves
+    join(draw(y), what, after, 'post', 'add');
+  };
+  // From where a part ends ({ x, y }), through its norm if it has one, back into the stream.
+  const join = (end, what, after, post, add, note = '') => {
     y = end.y;
-    if (has('post')) {
-      wire([[end.x, y], [end.x, y + 18]], { label: out('post') });
-      y = norm(end.x, y + 20, normName, after, 'post');
+    if (cur.steps.has(post)) {
+      wire([[end.x, y], [end.x, y + 18]], { label: out(post) });
+      y = norm(end.x, y + 20, normName, after, post);
     }
     const plus = y + 22;
-    wire([[end.x, y], [end.x, plus], [SX + 10, plus]], { label: out('add'), lx: end.x + 6, ly: y + 14, tip: `${t('output of: {what}', { what })}\n${outBoth('add')}` });
-    circle(SX, plus, '+', `${t('Residual add')}: x ← x + ${what}(x)\n${outBoth('add')}`, 'add');
+    wire([[end.x, y], [end.x, plus], [SX + 10, plus]], { label: out(add), lx: end.x + 6, ly: y + 14, tip: `${t('output of: {what}', { what })}\n${outBoth(add)}` });
+    circle(SX, plus, '+', `${t('Residual add')}: x ← x + ${what}(x)\n${outBoth(add)}${note}`, add);
     y = plus + 22;
+  };
+  // Attention and MLP on one input: the input branches off before attention and passes it on a rail at the
+  // right, so the MLP does not read the stream that attention has already been added to.
+  const parallel = ({ part, parts, steps }) => {
+    const [mixer, mlpPart] = parts.map((p) => PARTS[p]);
+    use(part, steps);
+    const has = (id) => cur.steps.has(id);
+    const shared = has('pre') && !has('pre_mlp');
+    wire([[SX, y], [CX, y], [CX, y + 14]], { tip: `${t('the stream is read once, by: {what}', { what: `${mixer.what}, ${mlpPart.what}` })}\nx ${outBoth('x')}`, arrow: has('pre') });
+    let rail = y;
+    if (!shared) line(`M${CX} ${y} H${RAIL}`);
+    y += 14;
+    if (has('pre')) y = norm(CX, y, normName, shared ? t('before attention and the MLP, shared') : mixer.before, 'pre');
+    if (shared) {
+      rail = y + 10;
+      line(`M${CX} ${y} V${rail} H${RAIL}`);
+      y = rail;
+    }
+    join(mixer.draw(y), mixer.what, mixer.after, 'post', 'add');
+    const input = shared ? 'pre' : 'x';
+    wire([[RAIL, rail], [RAIL, y], [CX, y], [CX, y + 14]], {
+      arrow: has('pre_mlp'), label: `${t('same input')} ${out(input)}`, lx: RAIL - 6, ly: y - 6, anchor: 'end',
+      tip: `${t('the same input as attention: the output of attention is not part of it')}\n${outBoth(input)}`,
+    });
+    y += 14;
+    if (has('pre_mlp')) y = norm(CX, y, normName, mlpPart.before, 'pre_mlp');
+    join(mlpPart.draw(y), mlpPart.what, mlpPart.after, 'post_mlp', 'add_mlp', `\n${t('the MLP was given the input of the block, not this sum')}`);
   };
   // One of several kinds of layer: the whole sublayer in its own frame, labelled with its share of the layers.
   const framed = (kind) => {
@@ -320,18 +350,21 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   const standard = (top) => {
     const [QX, KX, VX] = [128, 260, 386];
     const start = fan(CX, top, [QX, KX, VX]);
-    const ends = [matrix(QX, start, 'q', t('Q projection'), { room: 84 }), matrix(KX, start, 'k', t('K projection'), { room: 84 }), matrix(VX, start, 'v', t('V projection'), { room: 84 })];
+    const ends = [matrix(QX, start, 'q', t('Q projection'), { room: 84 }), matrix(KX, start, 'k', t('K projection'), { room: 84 }), matrix(VX, start, 'v', t('V projection'), { room: a.parallel ? 56 : 84 })];
     let yy = Math.max(...ends);
     const steps = [];
     if (a.qk_norm !== 'none') steps.push((x, s, l) => norm(x, s, t(a.qk_norm === 'per_head' ? 'norm per head' : 'norm'), 'QK-norm', `${l}_norm`));
     if (a.pos === 'rope') steps.push((x, s, l) => {
-      if (a.L_norope > 0) text(x + 32, s + 14, `${L_att - a.L_norope} / ${L_att}`, 'o-mono');
-      return pill(x, s, 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}`, `${l}_rope`);
+      const layers = a.L_norope > 0 ? `${L_att - a.L_norope} / ${L_att}` : '';
+      if (layers && !a.rope_dim) text(x + 32, s + 14, layers, 'o-mono');
+      const part = layers || (sym ? 'rope_dim' : fmtNum(a.rope_dim));
+      return pill(x, s, a.rope_dim > 0 ? `RoPE (${part})` : 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}${a.rope_dim > 0 ? `\n${t('only on the first rope_dim = {n} of the d_h = {d_h} values of each head', { n: a.rope_dim, d_h: a.d_h })}` : ''}`, `${l}_rope`);
     });
-    const drop = yy + 18;
-    wire([[QX, yy], [QX, drop]], { label: out('q'), tip: `Q ${outBoth('q')}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
-    wire([[KX, yy], [KX, drop]], { label: out('k'), tip: `K ${outBoth('k')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
-    wire([[VX, yy], [VX, drop]], { label: out('v'), tip: `V ${outBoth('v')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: false });
+    // Next to the rail the size of W_v takes two lines, which need more room under a small matrix.
+    const drop = yy + 18 + (a.parallel ? Math.max(0, 16 - (yy - start) / 2) : 0);
+    wire([[QX, yy], [QX, drop]], { label: out('q'), ly: drop - 6, tip: `Q ${outBoth('q')}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
+    wire([[KX, yy], [KX, drop]], { label: out('k'), ly: drop - 6, tip: `K ${outBoth('k')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
+    wire([[VX, yy], [VX, drop]], { label: out('v'), ly: drop - 6, tip: `V ${outBoth('v')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: false });
     yy = drop;
     steps.forEach((place, i) => {
       if (i) { for (const x of [QX, KX]) wire([[x, yy], [x, yy + 10]]); yy += 10; }
@@ -561,7 +594,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     moe: { ...ffn, what: 'MoE', title: 'MoE', draw: experts },
   };
   pass.stages.forEach((kinds, i) => {
-    if (kinds.length === 1) { sublayer(kinds[0]); return; }
+    if (kinds.length === 1) { (kinds[0].part === 'parallel' ? parallel : sublayer)(kinds[0]); return; }
     if (pass.stages[i - 1]?.length > 1) y += 6;
     kinds.forEach((kind, j) => {
       if (j) { text(CX, y + 2, t('or, depending on the layer'), 'o-muted', 'middle'); y += 12; }
@@ -569,7 +602,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     });
   });
 
-  group(12, blockTop, W - 12 - 10, y - blockTop, count('L', a.L), t('transformer blocks'), { depth: 0, x0: 42 });
+  group(12, blockTop, W - 12 - 10, y - blockTop, count('L', a.L), t(a.parallel ? 'blocks, attention and MLP in parallel' : 'transformer blocks'), { depth: 0, x0: 42 });
   back.push([0.5, `<path d="M${SX} ${blockTop + 30} V${y}" class="o-stream"/>`]);
 
   // ---------- head ----------
@@ -582,6 +615,10 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   wire([[CX, y], [CX, y + 18]], { label: out('head'), tip: `logits ${outBoth('head')}` });
   if (a.scaling === 'caps') {
     y = pill(CX, y + 20, 'soft cap', '', `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.logits })}: ${CAP.logits} · tanh(x / ${CAP.logits})`, 'logit_cap');
+    wire([[CX, y], [CX, y + 18]]);
+  }
+  if (a.scaling === 'logits') {
+    y = pill(CX, y + 20, '× logit_scale', '', t('logits are multiplied by a constant, logit_scale in the config'), 'logit_scale');
     wire([[CX, y], [CX, y + 18]]);
   }
   y = pill(CX, y + 20, 'softmax', 'o-nl', t('probability of every token in the vocabulary; when generating, only the last position is used'), 'probs');

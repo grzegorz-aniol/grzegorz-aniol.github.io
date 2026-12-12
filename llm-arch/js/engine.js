@@ -79,6 +79,10 @@ const GLU = { silu: 'SwiGLU', gelu: 'GeGLU', relu: 'ReGLU' };
 const ACT = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' };
 export const mlpName = (a) => (a.mlp === 'gated' ? GLU[a.act] ?? 'GLU' : ACT[a.act] ?? 'MLP');
 
+// Weight vectors of size d in one norm: a weight, and for LayerNorm usually a bias.
+export const normVecs = (a) => (a.norm === 'layernorm' ? 2 : 1);
+export const normName = (a) => (a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm');
+
 // Where the norms of a layer sit, from their number: 1 = before attention, 2 = also before the MLP (or
 // both after, with norm_pos = post), 3 = also after attention, 4 = also after the MLP.
 export function normSlots(a) {
@@ -92,7 +96,7 @@ const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_r
 
 // Constant steps without parameters; CAP holds the two soft caps of Gemma 2 (cap · tanh(x / cap)).
 export const CAP = { scores: 50, logits: 30 };
-const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)' };
+const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)', logits: 'logits × constant' };
 
 // Number of matrices in one MLP: gated (gate, up, down) = 3, standard (up, down) = 2.
 const nMat = (a) => (a.mlp === 'gated' ? 3 : 2);
@@ -126,14 +130,17 @@ function properties(a, vars) {
   r.add('L_full_p', 'Full-attention layers', 'L_att − L_swa', 'count');
   r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
   r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? ['{name}: gated, 3 matrices (gate, up, down)', { name: mlpName(a) }] : ['{name}: standard, 2 matrices (up, down)', { name: mlpName(a) }], 'mlp, act');
-  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
+  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: normName(a) }], 'N_norm');
   const at = normSlots(a);
-  const places = [at.preAttn && t('before attention'), at.postAttn && t('after attention'), at.preMlp && t('before the MLP'), at.postMlp && t('after the MLP')].filter(Boolean);
+  r.text('block_p', 'Attention and MLP', a.parallel ? 'in parallel, on the same input' : 'one after the other', 'parallel');
+  const shared = a.parallel && a.N_norm === 1;
+  const places = shared ? [t('before attention and the MLP, shared')] : [at.preAttn && t('before attention'), at.postAttn && t('after attention'), at.preMlp && t('before the MLP'), at.postMlp && t('after the MLP')].filter(Boolean);
   r.text('norm_pos_p', 'Norm position', places.length ? lit(places.join(', ')) : 'none', 'N_norm, norm_pos');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
-  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
-  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
+  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP', a.head_bias && 'LM head'].filter(Boolean);
+  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias, head_bias');
   r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
+  r.text('rope_dim_p', 'RoPE values per head', a.pos !== 'rope' ? '—' : lit(mla ? `${a.d_rope} / ${a.d_h}` : `${a.rope_dim || a.d_h} / ${a.d_h}`), mla ? 'd_rope' : 'rope_dim');
   r.add('L_norope_p', 'Attention layers without RoPE', 'L_norope', 'count');
   r.text('scale_p', 'Attention scores divided by', mla ? lit('√(d_nope + d_rope)') : lit(a.q_scale ? `√${a.q_scale}` : '√d_h'), 'q_scale');
   r.text('scaling_p', 'Constant scaling', SCALING[a.scaling], 'scaling');
@@ -180,18 +187,18 @@ function parameters(a, vars, meta) {
   } else {
     r.add('P_moe', 'MoE MLP, one layer', '0', 'params', { note: 'dense model' });
   }
-  r.add('P_norm', 'Norms, one layer', a.norm === 'rmsnorm' ? 'N_norm · d' : 'N_norm · 2 · d', 'params',
-    { note: a.norm === 'rmsnorm' ? 'RMSNorm has a weight vector' : 'LayerNorm has a weight and a bias vector' });
+  r.add('P_norm', 'Norms, one layer', normVecs(a) === 1 ? 'N_norm · d' : 'N_norm · 2 · d', 'params',
+    { note: { rmsnorm: 'RMSNorm has a weight vector', layernorm: 'LayerNorm has a weight and a bias vector', layernorm_w: 'LayerNorm without bias has a weight vector' }[a.norm] });
 
   r.add('P_attn_all', 'Attention, all layers', 'L_att · P_attn', 'params');
   r.add('P_conv_all', 'Short conv, all layers', 'L_conv · P_conv', 'params');
   r.add('P_mlp_all', 'Dense MLP, all layers', 'L_dense · P_mlp', 'params');
   r.add('P_moe_all', 'MoE MLP, all layers', 'L_moe · P_moe', 'params');
-  r.add('P_norm_all', 'Norms, all layers + final', a.norm === 'rmsnorm' ? 'L · P_norm + d' : 'L · P_norm + 2 · d', 'params');
-  r.add('P_head', 'LM head', a.tie ? '0' : 'V · d', 'params',
-    a.tie ? { note: 'tied: reuses the token embedding matrix' } : {});
+  r.add('P_norm_all', 'Norms, all layers + final', normVecs(a) === 1 ? 'L · P_norm + d' : 'L · P_norm + 2 · d', 'params');
+  r.add('P_head', 'LM head', [!a.tie && 'V · d', a.head_bias && 'V'].filter(Boolean).join(' + ') || '0', 'params',
+    a.tie ? { note: 'tied: reuses the token embedding matrix' } : a.head_bias ? { note: 'matrix and bias' } : {});
   if (a.n_mtp > 0) {
-    r.add('P_mtp', 'MTP modules', `n_mtp · (P_attn + ${a.L_moe > 0 ? 'P_moe' : 'P_mlp'} + P_norm + 2 · d · d + ${a.norm === 'rmsnorm' ? '3 · d' : '6 · d'} + 2 · V · d)`, 'params',
+    r.add('P_mtp', 'MTP modules', `n_mtp · (P_attn + ${a.L_moe > 0 ? 'P_moe' : 'P_mlp'} + P_norm + 2 · d · d + ${normVecs(a) === 1 ? '3 · d' : '6 · d'} + 2 · V · d)`, 'params',
       { note: 'each: one block, a 2d → d projection, three norms, and its own copies of the embedding and LM head' });
   } else {
     r.add('P_mtp', 'MTP modules', '0', 'params', { note: 'no multi-token prediction modules' });
@@ -418,7 +425,8 @@ export function archTags(arch) {
     if (a.S > 0) mlp.push(tag(`+${a.S} shared`, 'shared experts, active for every token: {S}', a));
     if (a.L_moe < a.L) mlp.push(tag(`MoE ${a.L_moe}/${a.L}`, 'MoE in {n} of {L} layers, a dense MLP in the rest', { n: a.L_moe, L: a.L }));
   }
-  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : tag('LayerNorm', 'LayerNorm: a weight and a bias per channel')];
+  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : a.norm === 'layernorm' ? tag('LayerNorm', 'LayerNorm: a weight and a bias per channel') : tag('LayerNorm', 'LayerNorm without bias: a weight per channel')];
+  if (a.parallel) block.push(tag('parallel', 'attention and the MLP read the same input, and both outputs are added to the stream'));
   if (a.N_norm === 2 && a.norm_pos === 'post') block.push(tag('post-norm', 'norms after attention and after the MLP, before each is added to the stream'));
   if (a.N_norm === 4) block.push(tag('sandwich norm', 'norms before and after both attention and the MLP, 4 per layer'));
   const emb = [a.pos === 'rope' ? tag('RoPE', 'rotary position embedding: positions rotate Q and K, no parameters') : tag('learned pos.', 'learned position embedding: a P × d table')];

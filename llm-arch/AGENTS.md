@@ -64,13 +64,17 @@ This file is the contract: a change that breaks a requirement below is a regress
   Nemotron-H), state-space models (Mamba), Liquid families other than `lfm2` / `lfm2_moe`, per-layer
   embeddings (Gemma 3n), Gemma 4. GGUF files go through the same check with llama.cpp's family names
   (`UNSUPPORTED_GGUF`). OLMo 3 and EXAONE 4 also have QK-norm (full / per head): their counts
-  match the Hub exactly. GPT-J has one LayerNorm per layer and MLP biases; its LM head bias is not counted,
-  with a warning.
+  match the Hub exactly. Attention and MLP in
+  parallel (field `parallel`): GPT-NeoX (unless `use_parallel_residual` is false) and Falcon's second design
+  with a norm for each, GPT-J, CodeGen, Phi, Cohere 1 and 2, Falcon 7B / 11B and StableLM 2 12B with one
+  norm for both. Their details: LM head bias (`head_bias`: GPT-J, CodeGen, Phi), LayerNorm without bias
+  (Cohere), RoPE on part of each head (`rope_dim`), logits × constant (Cohere), no RoPE in the full-attention
+  layers of Cohere 2. ALiBi is not supported (warning).
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a
   documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers; MLA RoPE
-  `inv_freq` buffers of d_rope values per layer, as in Moonlight). Tested. Presets: GPT-2, Llama 3.2 1B,
+  `inv_freq` buffers of d_rope values per layer, as in Moonlight; both kinds of buffers in GPT-NeoX). Tested. Presets: GPT-2, Llama 3.2 1B,
   Llama 3.1 8B, Mistral 7B, Mixtral 8x7B, Qwen2.5 7B, Qwen3 0.6B / 8B / 30B-A3B, Gemma 2 9B, Gemma 3 1B,
-  Phi-4, OLMo 2 7B, SmolLM3 3B, LFM2 1.2B, LFM2 8B-A1B, DeepSeek-V2-Lite, DeepSeek-V3 (all exact).
+  Phi-2, Phi-4, Pythia 6.9B, Command R 35B, OLMo 2 7B, SmolLM3 3B, LFM2 1.2B, LFM2 8B-A1B, DeepSeek-V2-Lite, DeepSeek-V3 (all exact).
 - R9. Reference numbers that must not change: Qwen3 8B KV cache 147 456 B/token (BF16), 4.5 GiB at
   32K tokens; Llama 3.1 8B LoRA r=16 on all linear layers 41 943 040 trainable params; Qwen3 30B-A3B
   ≈3.3B active; full training with AdamW and BF16 autocast = 16 B/param of state; Gemma 3 1B has
@@ -92,11 +96,14 @@ This file is the contract: a change that breaks a requirement below is a regress
   token ids, embedding, the residual stream as a thick line on the left, each sublayer leaving it and
   added back at +, final norm, LM head, softmax. It covers every supported variant (R7, R29, R30), norms
   where `normSlots` puts them, and layer kinds that alternate (conv / attention, dense / MoE) in their own
-  frames with their share of the layers. Parallel attention + MLP (GPT-NeoX, GPT-J) is drawn in sequence,
-  with a warning in the card.
+  frames with their share of the layers.
+  - A parallel block: the input of the MLP branches off before attention (after the norm, when both share
+    one) and runs down a rail at the right, labelled "same input"; each output has its own + on the stream.
+    The overview says "in parallel, on the same input" between the two boxes. Layers of alternating kinds
+    cannot be parallel: a note says so and the block is drawn in sequence.
   - Steps without weights that change the result are drawn too, from three fields without effect on any
     count: `scaling` (Gemma: embedding × √d; Gemma 2 also soft caps, 50 on attention scores and 30 on
-    logits), `q_scale` (scores divided by √q_scale instead of √d_h: Gemma 2 27B 144, Gemma 3 27B 168) and
+    logits; Cohere: logits × logit_scale), `q_scale` (scores divided by √q_scale instead of √d_h: Gemma 2 27B 144, Gemma 3 27B 168) and
     `L_norope` (SmolLM3: 9 of 36 layers skip RoPE). The router bias is drawn at top-k, after the sigmoid,
     because it only affects the choice. Not drawn, with a warning: the YaRN score constant (DeepSeek) and the
     Granite multipliers.
@@ -168,8 +175,11 @@ a diagram. Skip the steps the new family does not need.
    from the modeling code and never by copying the output of `forwardPass`.
 8. Polish texts, `node tools/build.mjs`, the tests, then both views in Chrome with groups open and closed.
 
-Not possible without changing the structure: attention and MLP in parallel on one input (GPT-NeoX, Falcon),
-more than one residual stream, layers with a different number of stages.
+To check a count without downloading weights, build the model from its config on PyTorch's meta device and
+count its parameters; the Hub count may include buffers or a tied head stored twice.
+
+Not possible without changing the structure: parallel blocks whose layers alternate in kind, more than one
+residual stream, layers with a different number of stages.
 
 ## Loading models
 

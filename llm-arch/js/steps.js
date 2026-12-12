@@ -5,12 +5,13 @@
 // forwardPass(arch) returns { input, stages, head, mtp }, each a list of steps. A block is a list of stages
 // (token mixing, then the MLP); a stage has one or more kinds of layer, when layers alternate. A kind names
 // the part that draws it and its share of the L layers, and its steps start from the stream `x`, [s, d].
+// When attention and MLP run in parallel, the block is one stage whose steps hold both.
 //
 // A step: { id, op, from: [ids], out: shape, params, w, group }. A shape is a list of 's' (tokens) and
 // dimensions { s: symbol, v: value }. `copies`: how many times it runs side by side (heads, experts).
 // To support a new architecture, follow "Adding an architecture" in AGENTS.md.
 
-import { normSlots } from './engine.js';
+import { normSlots, normVecs } from './engine.js';
 
 export const dim = (s, v) => ({ s, v });
 
@@ -73,20 +74,20 @@ export function forwardPass(a) {
 
   // A list under construction. Each method adds a step and returns its id, so a chain reads in order.
   // `slot` is the component (and its color) that owns the parameters.
-  const build = (slot, { gammaOnly = false } = {}) => {
+  const build = (slot) => {
     const steps = [];
     let group;
     const add = (id, op, from, out, more = {}) => { steps.push({ id, op, from: [].concat(from), out, params: 0, group, ...more }); return id; };
     const matrix = (op) => (id, from, name, rows, cols, { bias = false, copies = 1, tied = false, out = ['s', cols], as = slot } = {}) =>
-      add(id, op, from, out, { copies, w: { name, rows, cols, slot: as, bias, tied }, params: tied ? 0 : copies * (rows.v * cols.v + (bias ? cols.v : 0)) });
+      add(id, op, from, out, { copies, w: { name, rows, cols, slot: as, bias, tied }, params: copies * ((tied ? 0 : rows.v * cols.v) + (bias ? cols.v : 0)) });
     return {
       steps, add,
-      in: (key, fn) => { const before = group; group = key; const r = fn(); group = before; return r; },
+      in: (key, fn, as = slot) => { const before = [group, slot]; [group, slot] = [key, as]; const r = fn(); [group, slot] = before; return r; },
       linear: matrix('linear'), lookup: matrix('lookup'), conv: matrix('conv'),
       // Norms inside attention (QK-norm, MLA latents) have a weight only, as the engine counts them.
       norm: (id, from, shape, { size = shape.at(-1), as = 'norm' } = {}) => {
-        const one = a.norm === 'rmsnorm' || as === 'attn' || gammaOnly;
-        return add(id, 'norm', from, shape, { w: { size, slot: as, one }, params: (one ? 1 : 2) * size.v });
+        const [type, vecs] = as === 'attn' ? ['rmsnorm', 1] : [a.norm, normVecs(a)];
+        return add(id, 'norm', from, shape, { w: { size, slot: as, type, vecs }, params: vecs * size.v });
       },
     };
   };
@@ -218,10 +219,23 @@ export function forwardPass(a) {
     const used = kinds.filter((k) => k[3] > 0);
     return used.map(([part, slot, symbol, n, ops]) => kind(part, slot, symbol, n, pre, post, ops, used.length === 1));
   };
-  const stages = [
-    stage(at.preAttn, at.postAttn, ['conv', 'conv', 'L_conv', a.L_conv, conv], a.attn === 'mla' ? ['mla', 'attn', 'L_att', a.L - a.L_conv, mla] : ['attention', 'attn', 'L_att', a.L - a.L_conv, attention]),
-    stage(at.preMlp, at.postMlp, ['dense', 'mlp', 'L_dense', a.L - a.L_moe, dense], ['moe', 'moe', 'L_moe', a.L_moe, moe]),
-  ];
+  // Both at once: the MLP reads what attention read, not its output. One norm, when there is one, serves both.
+  const together = ([mixer, mSlot, , , mOps], [ffn, fSlot, , , fOps]) => {
+    const b = build(mSlot);
+    const pre = at.preAttn ? b.norm('pre', 'x', X) : 'x';
+    let m = mOps(b, pre, true);
+    if (at.postAttn) m = b.norm('post', m, X);
+    let f = at.preMlp ? b.norm('pre_mlp', 'x', X) : pre;
+    f = b.in(undefined, () => fOps(b, f, true), fSlot);
+    if (at.postMlp) f = b.norm('post_mlp', f, X);
+    b.add('add', 'add', ['x', m], X);
+    b.add('add_mlp', 'add', ['add', f], X);
+    return [[{ part: 'parallel', parts: [mixer, ffn], symbol: 'L', n: a.L, steps: b.steps }]];
+  };
+  const mixers = [['conv', 'conv', 'L_conv', a.L_conv, conv], a.attn === 'mla' ? ['mla', 'attn', 'L_att', a.L - a.L_conv, mla] : ['attention', 'attn', 'L_att', a.L - a.L_conv, attention]];
+  const ffns = [['dense', 'mlp', 'L_dense', a.L - a.L_moe, dense], ['moe', 'moe', 'L_moe', a.L_moe, moe]];
+  const stages = a.parallel ? together(mixers.find((k) => k[3] > 0), ffns.find((k) => k[3] > 0))
+    : [stage(at.preAttn, at.postAttn, ...mixers), stage(at.preMlp, at.postMlp, ...ffns)];
 
   // ---------- around the block ----------
 
@@ -233,12 +247,13 @@ export function forwardPass(a) {
     i.lookup('pos', 'pos_ids', 'W_pos', dim('P', a.P), d, { as: 'pos' });
     x = i.add('emb_pos', 'add', ['emb', 'pos'], X);
   }
-  if (a.scaling !== 'none') i.add('emb_scale', 'map', x, X);
+  if (a.scaling === 'emb' || a.scaling === 'caps') i.add('emb_scale', 'map', x, X);
 
   const h = build('head');
   h.norm('final_norm', 'x', X);
-  x = h.linear('head', 'final_norm', a.tie ? 'W_embᵀ' : 'W_head', d, V, { tied: a.tie, as: a.tie ? 'emb' : 'head' });
+  x = h.linear('head', 'final_norm', a.tie ? 'W_embᵀ' : 'W_head', d, V, { tied: a.tie, bias: a.head_bias, as: a.tie ? 'emb' : 'head' });
   if (a.scaling === 'caps') x = h.add('logit_cap', 'map', x, ['s', V]);
+  if (a.scaling === 'logits') x = h.add('logit_scale', 'map', x, ['s', V]);
   h.add('probs', 'map', x, ['s', V]);
 
   const m = build('mtp');

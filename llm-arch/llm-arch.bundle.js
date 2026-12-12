@@ -10,6 +10,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 1024,
    "pos": "learned",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 768,
@@ -17,6 +18,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "layernorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 12,
    "n_kv": 12,
@@ -31,6 +33,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -60,6 +63,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 131072,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -67,6 +71,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -81,6 +86,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -110,6 +116,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 131072,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 4096,
@@ -117,6 +124,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -131,6 +139,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -160,6 +169,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 32768,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 4096,
@@ -167,6 +177,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -181,6 +192,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 4096,
    "L_swa": 32,
    "L_conv": 0,
@@ -210,6 +222,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 32768,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 4096,
@@ -217,6 +230,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -231,6 +245,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -260,6 +275,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 131072,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 3584,
@@ -267,6 +283,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 28,
    "n_kv": 4,
@@ -281,6 +298,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -310,6 +328,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 40960,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 1024,
@@ -317,6 +336,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 16,
    "n_kv": 8,
@@ -331,6 +351,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -360,6 +381,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 40960,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 4096,
@@ -367,6 +389,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -381,6 +404,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -410,6 +434,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 40960,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -417,6 +442,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 4,
@@ -431,6 +457,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -460,6 +487,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 8192,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "caps",
    "d": 3584,
@@ -467,6 +495,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 4,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 16,
    "n_kv": 8,
@@ -481,6 +510,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 4096,
    "L_swa": 21,
    "L_conv": 0,
@@ -510,6 +540,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 32768,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "emb",
    "d": 1152,
@@ -517,6 +548,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 4,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 4,
    "n_kv": 1,
@@ -531,6 +563,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 512,
    "L_swa": 22,
    "L_conv": 0,
@@ -552,6 +585,59 @@ window.__LLM_ARCH_PRESETS = [
   "warnings": []
  },
  {
+  "name": "Phi-2 2.7B",
+  "repo": "microsoft/phi-2",
+  "arch": {
+   "name": "Phi-2 2.7B",
+   "V": 51200,
+   "P": 2048,
+   "pos": "rope",
+   "tie": false,
+   "head_bias": true,
+   "n_mtp": 0,
+   "scaling": "none",
+   "d": 2560,
+   "L": 32,
+   "norm": "layernorm",
+   "N_norm": 1,
+   "norm_pos": "pre",
+   "parallel": true,
+   "attn": "std",
+   "n_q": 32,
+   "n_kv": 32,
+   "d_h": 80,
+   "q_lora": 0,
+   "kv_lora": 512,
+   "d_nope": 128,
+   "d_rope": 64,
+   "d_v": 128,
+   "qkv_bias": true,
+   "o_bias": true,
+   "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
+   "rope_dim": 32,
+   "W": 0,
+   "L_swa": 0,
+   "L_conv": 0,
+   "k_conv": 3,
+   "mlp": "standard",
+   "act": "gelu",
+   "ff": 10240,
+   "mlp_bias": true,
+   "E": 0,
+   "k": 0,
+   "ff_e": 0,
+   "S": 0,
+   "ff_s": 0,
+   "L_moe": 0,
+   "router_bias": false
+  },
+  "hf_params": 2779683840,
+  "hf_note": null,
+  "warnings": []
+ },
+ {
   "name": "Phi-4 14B",
   "repo": "microsoft/phi-4",
   "arch": {
@@ -560,6 +646,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 16384,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 5120,
@@ -567,6 +654,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 40,
    "n_kv": 10,
@@ -581,6 +669,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -602,6 +691,112 @@ window.__LLM_ARCH_PRESETS = [
   "warnings": []
  },
  {
+  "name": "Pythia 6.9B",
+  "repo": "EleutherAI/pythia-6.9b",
+  "arch": {
+   "name": "Pythia 6.9B",
+   "V": 50432,
+   "P": 2048,
+   "pos": "rope",
+   "tie": false,
+   "head_bias": false,
+   "n_mtp": 0,
+   "scaling": "none",
+   "d": 4096,
+   "L": 32,
+   "norm": "layernorm",
+   "N_norm": 2,
+   "norm_pos": "pre",
+   "parallel": true,
+   "attn": "std",
+   "n_q": 32,
+   "n_kv": 32,
+   "d_h": 128,
+   "q_lora": 0,
+   "kv_lora": 512,
+   "d_nope": 128,
+   "d_rope": 64,
+   "d_v": 128,
+   "qkv_bias": true,
+   "o_bias": true,
+   "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
+   "rope_dim": 32,
+   "W": 0,
+   "L_swa": 0,
+   "L_conv": 0,
+   "k_conv": 3,
+   "mlp": "standard",
+   "act": "gelu",
+   "ff": 16384,
+   "mlp_bias": true,
+   "E": 0,
+   "k": 0,
+   "ff_e": 0,
+   "S": 0,
+   "ff_s": 0,
+   "L_moe": 0,
+   "router_bias": false
+  },
+  "hf_params": 6991520256,
+  "hf_note": "safetensors also stores causal-mask buffers (P × P) and RoPE inv_freq buffers for every layer, which are not parameters",
+  "warnings": []
+ },
+ {
+  "name": "Command R 35B",
+  "repo": "unsloth/c4ai-command-r-08-2024",
+  "arch": {
+   "name": "Command R 35B",
+   "V": 256000,
+   "P": 131072,
+   "pos": "rope",
+   "tie": true,
+   "head_bias": false,
+   "n_mtp": 0,
+   "scaling": "logits",
+   "d": 8192,
+   "L": 40,
+   "norm": "layernorm_w",
+   "N_norm": 1,
+   "norm_pos": "pre",
+   "parallel": true,
+   "attn": "std",
+   "n_q": 64,
+   "n_kv": 8,
+   "d_h": 128,
+   "q_lora": 0,
+   "kv_lora": 512,
+   "d_nope": 128,
+   "d_rope": 64,
+   "d_v": 128,
+   "qkv_bias": false,
+   "o_bias": false,
+   "qk_norm": "none",
+   "q_scale": 0,
+   "L_norope": 0,
+   "rope_dim": 0,
+   "W": 0,
+   "L_swa": 0,
+   "L_conv": 0,
+   "k_conv": 3,
+   "mlp": "gated",
+   "act": "silu",
+   "ff": 24576,
+   "mlp_bias": false,
+   "E": 0,
+   "k": 0,
+   "ff_e": 0,
+   "S": 0,
+   "ff_s": 0,
+   "L_moe": 0,
+   "router_bias": false
+  },
+  "hf_params": 32296476672,
+  "hf_note": null,
+  "warnings": []
+ },
+ {
   "name": "OLMo 2 7B",
   "repo": "allenai/OLMo-2-1124-7B",
   "arch": {
@@ -610,6 +805,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 4096,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 4096,
@@ -617,6 +813,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "post",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 32,
@@ -631,6 +828,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "full",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -660,6 +858,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 65536,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -667,6 +866,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 16,
    "n_kv": 4,
@@ -681,6 +881,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 9,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -710,6 +911,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 128000,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -717,6 +919,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -731,6 +934,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 10,
@@ -760,6 +964,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 128000,
    "pos": "rope",
    "tie": true,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -767,6 +972,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "std",
    "n_q": 32,
    "n_kv": 8,
@@ -781,6 +987,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "per_head",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 18,
@@ -810,6 +1017,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 163840,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 0,
    "scaling": "none",
    "d": 2048,
@@ -817,6 +1025,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "mla",
    "n_q": 16,
    "n_kv": 16,
@@ -831,6 +1040,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -862,6 +1072,7 @@ window.__LLM_ARCH_PRESETS = [
    "P": 163840,
    "pos": "rope",
    "tie": false,
+   "head_bias": false,
    "n_mtp": 1,
    "scaling": "none",
    "d": 7168,
@@ -869,6 +1080,7 @@ window.__LLM_ARCH_PRESETS = [
    "norm": "rmsnorm",
    "N_norm": 2,
    "norm_pos": "pre",
+   "parallel": false,
    "attn": "mla",
    "n_q": 128,
    "n_kv": 128,
@@ -883,6 +1095,7 @@ window.__LLM_ARCH_PRESETS = [
    "qk_norm": "none",
    "q_scale": 0,
    "L_norope": 0,
+   "rope_dim": 0,
    "W": 0,
    "L_swa": 0,
    "L_conv": 0,
@@ -1541,8 +1754,6 @@ const PL = {
   "html:ops-hint": "Czytaj od góry do dołu. Gruba linia to strumień rezydualny: każda podwarstwa go czyta i dodaje do niego swój wynik przy +. Każda linia ma podpisany kształt tensora, a s to liczba tokenów. Kliknij grupę z +, żeby zobaczyć jej operacje; najedź na dowolny element, żeby zobaczyć pełne kształty i liczby parametrów.",
   "html:ops-legend": "<span class=\"lg\"><b class=\"k-mat\"></b>macierz wag (wysokość = wejście, szerokość = wyjście)</span><span class=\"lg\"><b class=\"k-pill\"></b>krok bez wag</span><span class=\"lg\"><b class=\"k-nl\"></b>krok nieliniowy</span><span class=\"lg\"><b class=\"k-store\"></b>zostaje między tokenami</span><span class=\"lg\"><b class=\"k-group\"></b>powtarzana grupa</span>",
   "View": "Widok",
-  "This family runs attention and MLP in parallel; the diagrams draw them one after the other.": "Ta rodzina liczy atencję i MLP równolegle; diagramy rysują je po kolei.",
-  "The LM head bias (V values) is not counted.": "Bias w LM head (V wartości) nie jest liczony.",
   "YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.": "YaRN mnoży też wyniki atencji przez stałą, której graf operacji nie rysuje.",
   "Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.": "Granite mnoży embedding, wyniki atencji, dodawanie do strumienia i logity przez stałe, których graf operacji nie rysuje.",
   "N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.": "N_norm = {N_norm}: diagramy mają miejsce na najwyżej 4 normy w warstwie.",
@@ -1566,6 +1777,35 @@ const PL = {
   "most models first rescale them to sum to 1": "większość modeli najpierw skaluje je tak, żeby sumowały się do 1",
   "dense: every parameter is active, without the MTP modules": "model gęsty: każdy parametr jest aktywny, bez modułów MTP",
   "{mt}: this Gemma generation changes norms, attention scaling or embeddings in ways the calculator does not model yet.": "{mt}: ta generacja Gemmy zmienia normy, skalowanie atencji lub embeddingi w sposób, którego kalkulator jeszcze nie modeluje.",
+  "LM head bias (V)": "Bias w LM head (V)",
+  "logits × constant (Cohere)": "logity × stała (Cohere)",
+  "logits × constant": "logity × stała",
+  "LayerNorm without bias (weight)": "LayerNorm bez biasu (waga)",
+  "Attention and MLP in parallel": "Atencja i MLP równolegle",
+  "Both read the same input, and both outputs are added to the stream (GPT-NeoX, Falcon, Phi-2, Command R)": "Oba czytają to samo wejście, a oba wyniki są dodawane do strumienia (GPT-NeoX, Falcon, Phi-2, Command R)",
+  "RoPE dims per head (0 = all)": "Wymiary głowicy z RoPE (0 = wszystkie)",
+  "Attention and MLP in parallel need layers of one kind: they are counted the same, but drawn one after the other.": "Równoległa atencja i MLP wymagają warstw jednego rodzaju: liczby są te same, ale diagramy rysują je po kolei.",
+  "QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.": "QK-norm: każda głowica ma LayerNorm z własnymi wagami; graf rysuje jedną normę na wszystkich głowicach, o tej samej liczbie wag.",
+  "QK-norm (qk_layernorm) is not counted.": "QK-norm (qk_layernorm) nie jest liczony.",
+  "ALiBi positions (a bias on the attention scores) are not supported: the diagrams show RoPE. The counts are not affected.": "Pozycje ALiBi (bias dodawany do wyników atencji) nie są obsługiwane: diagramy pokazują RoPE. Nie wpływa to na liczby.",
+  "safetensors also stores causal-mask buffers (P × P) and RoPE inv_freq buffers for every layer, which are not parameters": "safetensors zawiera też w każdej warstwie bufory maski przyczynowej (P × P) i inv_freq dla RoPE, które nie są parametrami",
+  "Attention and MLP": "Atencja i MLP",
+  "in parallel, on the same input": "równolegle, na tym samym wejściu",
+  "one after the other": "po kolei",
+  "before attention and the MLP, shared": "przed atencją i MLP, wspólna",
+  "RoPE values per head": "Wartości z RoPE w głowicy",
+  "LayerNorm without bias has a weight vector": "LayerNorm bez biasu ma wektor wag",
+  "matrix and bias": "macierz i bias",
+  "LayerNorm without bias: a weight per channel": "LayerNorm bez biasu: waga na kanał",
+  "attention and the MLP read the same input, and both outputs are added to the stream": "atencja i MLP czytają to samo wejście, a oba wyniki są dodawane do strumienia",
+  "{norm} (shared by attention and MLP)": "{norm} (wspólna dla atencji i MLP)",
+  "only on the first rope_dim = {n} of the d_h = {d_h} values of each head": "tylko na pierwszych rope_dim = {n} z d_h = {d_h} wartości każdej głowicy",
+  "the stream is read once, by: {what}": "strumień jest czytany raz, przez: {what}",
+  "same input": "to samo wejście",
+  "the same input as attention: the output of attention is not part of it": "to samo wejście co atencja: nie zawiera wyniku atencji",
+  "the MLP was given the input of the block, not this sum": "MLP dostało wejście bloku, a nie tę sumę",
+  "blocks, attention and MLP in parallel": "bloki, atencja i MLP równolegle",
+  "logits are multiplied by a constant, logit_scale in the config": "logity są mnożone przez stałą, logit_scale w configu",
 };
 
 return { PL };
@@ -1763,19 +2003,23 @@ const FIELDS = [
   { key: 'pos', label: 'Positions', group: 'Embedding and LM head', type: 'select',
     options: [['rope', 'RoPE (no parameters)'], ['learned', 'learned (P × d)']] },
   { key: 'tie', label: 'Tied embedding / LM head', group: 'Embedding and LM head', type: 'bool' },
+  { key: 'head_bias', label: 'LM head bias (V)', group: 'Embedding and LM head', type: 'bool', optional: true },
   { key: 'n_mtp', sym: 'n_mtp', label: 'MTP modules', group: 'Embedding and LM head', type: 'int', min: 0, optional: true,
     help: 'Multi-token prediction modules (DeepSeek-V3): extra blocks that predict tokens further ahead' },
 
   { key: 'scaling', label: 'Constant scaling', group: 'Embedding and LM head', type: 'select', optional: true,
-    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)']] },
+    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)'], ['logits', 'logits × constant (Cohere)']] },
 
   { key: 'd', sym: 'd', label: 'Hidden size', group: 'Block × L', type: 'int', min: 1 },
   { key: 'L', sym: 'L', label: 'Layers', group: 'Block × L', type: 'int', min: 1 },
   { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
-    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)']] },
+    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)'], ['layernorm_w', 'LayerNorm without bias (weight)']] },
   { key: 'N_norm', sym: 'N_norm', label: 'Norms per layer', group: 'Block × L', type: 'int', min: 0 },
   { key: 'norm_pos', label: 'Norm position', group: 'Block × L', type: 'select', show: (a) => a.N_norm === 2, optional: true,
     options: [['pre', 'before attention and MLP'], ['post', 'after attention and MLP']] },
+
+  { key: 'parallel', label: 'Attention and MLP in parallel', group: 'Block × L', type: 'bool', optional: true,
+    help: 'Both read the same input, and both outputs are added to the stream (GPT-NeoX, Falcon, Phi-2, Command R)' },
 
   { key: 'attn', label: 'Attention type', group: 'Attention', type: 'select', optional: true,
     options: [['std', 'MHA / GQA / MQA'], ['mla', 'MLA (multi-head latent)']] },
@@ -1794,6 +2038,7 @@ const FIELDS = [
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
   { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
   { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
+  { key: 'rope_dim', sym: 'rope_dim', label: 'RoPE dims per head (0 = all)', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -1820,7 +2065,7 @@ const DEFAULT_ARCH = {
   qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
   mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
   norm: 'rmsnorm', N_norm: 2, norm_pos: 'pre', pos: 'rope', tie: false, n_mtp: 0,
-  scaling: 'none', q_scale: 0, L_norope: 0,
+  scaling: 'none', q_scale: 0, L_norope: 0, parallel: false, head_bias: false, rope_dim: 0,
 };
 
 const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -1871,6 +2116,7 @@ function effectiveArch(a) {
     e.qk_norm = 'none';
     e.q_scale = 0;
     e.L_norope = 0;
+    e.rope_dim = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -1895,6 +2141,11 @@ function effectiveArch(a) {
   }
   if (e.E === 0) e.router_bias = false;
   if (e.N_norm > 4) notes.push(msg('N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.', e));
+  if (e.parallel && ((e.L_conv > 0 && e.L_conv < e.L) || (e.L_moe > 0 && e.L_moe < e.L))) {
+    notes.push(msg('Attention and MLP in parallel need layers of one kind: they are counted the same, but drawn one after the other.'));
+    e.parallel = false;
+  }
+  if (e.pos !== 'rope' || e.rope_dim >= e.d_h) e.rope_dim = 0; // the whole head
   if (e.pos !== 'rope') e.L_norope = 0;
   else if (e.L_norope > e.L - e.L_conv) {
     notes.push(msg('L_norope = {L_norope} is more than the {n} attention layers: L_norope = {n} is used.', { ...e, n: e.L - e.L_conv }));
@@ -1936,14 +2187,12 @@ function unsupportedReason(mt, list = UNSUPPORTED_TYPES) {
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
-  'smollm3', 'gpt_neox', 'granite', 'starcoder2',
+  'smollm3', 'gpt_neox', 'granite', 'starcoder2', 'gptj', 'codegen', 'phi', 'stablelm',
 ]);
-// Attention and MLP side by side on one input. GPT-NeoX can switch it off.
-const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?|codegen)$/;
-const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
+const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2', 'codegen', 'phi', 'falcon']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
-  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
+  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid', 'cohere', 'cohere2', 'stablelm',
 ]);
 
 // Convert a Hugging Face config.json into the calculator's architecture.
@@ -1973,8 +2222,10 @@ function fromHFConfig(raw, name) {
   const V = pick('vocab_size');
   if (!d || !L || !n_q || !V) throw new LocError('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
-  // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
-  const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
+  // GPT-BigCode (StarCoder) and the first Falcon design use multi-query attention unless multi_query is false.
+  const isFalcon = mt === 'falcon';
+  const oneKV = mt === 'gpt_bigcode' ? c.multi_query !== false : isFalcon && c.multi_query !== false && !c.new_decoder_architecture;
+  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
   let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
   // OPT's learned position table has two extra rows (an offset of 2).
@@ -1988,7 +2239,7 @@ function fromHFConfig(raw, name) {
   let tie = c.tie_word_embeddings ?? raw.tie_word_embeddings;
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
-    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$|^lfm2/.test(mt)) {
+    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$|^lfm2|^falcon$|^cohere2?$/.test(mt)) {
       warnings.push(msg('tie_word_embeddings not set: assumed {tie} (Transformers default).', { tie }));
     }
   }
@@ -2002,7 +2253,7 @@ function fromHFConfig(raw, name) {
   const isNeox = mt === 'gpt_neox';
   // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
   const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
-  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
+  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim', 'ffn_hidden_size') ?? 4 * d;
   // LFM2 derives its MLP width from block_ff_dim: 2/3 of it, times a multiplier, rounded up to a multiple.
   if (mt === 'lfm2' && c.block_ff_dim) {
     ff = c.block_ff_dim;
@@ -2014,7 +2265,7 @@ function fromHFConfig(raw, name) {
     }
   }
   // Activation: names the GLU variant (SwiGLU, GeGLU); it does not change the counts.
-  const actName = String(pick('hidden_act', 'hidden_activation', 'activation_function') ?? 'silu').toLowerCase();
+  const actName = String(pick('hidden_act', 'hidden_activation', 'activation_function', 'activation') ?? (isFalcon ? 'gelu' : 'silu')).toLowerCase();
   const act = /gelu/.test(actName) ? 'gelu' : /relu/.test(actName) ? 'relu' : 'silu';
 
   // Biases.
@@ -2022,23 +2273,40 @@ function fromHFConfig(raw, name) {
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
-  if (mt === 'gptj') mlp_bias = true;
-  if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
+  if (mt === 'gptj' || mt === 'codegen') mlp_bias = true;
+  if (isFalcon) qkv_bias = o_bias = mlp_bias = Boolean(c.bias);
+  if (mt === 'stablelm') { qkv_bias = Boolean(c.use_qkv_bias); o_bias = false; }
+  if (isGpt2 || isNeox || mt === 'phi' || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
-  // Norms.
-  const norm = isGpt2 || isNeox || isOpt || mt === 'gptj' ? 'layernorm' : 'rmsnorm';
-  const N_norm = /^gemma[23]/.test(mt) ? 4 : mt === 'gptj' ? 1 : 2;
+  const head_bias = /^(gptj|codegen|phi)$/.test(mt);
+
+  // Attention and MLP side by side on one input.
+  const parallel = /^(gptj|codegen|phi|cohere2?)$/.test(mt) || (isNeox && c.use_parallel_residual !== false)
+    || (isFalcon && c.parallel_attn !== false) || (mt === 'stablelm' && c.use_parallel_residual === true);
+
+  // Norms. A parallel block has one norm for both, except GPT-NeoX and Falcon's second design (one each).
+  const norm = isGpt2 || isNeox || isOpt || isFalcon || /^(gptj|codegen|phi|stablelm)$/.test(mt) ? 'layernorm' : /^cohere2?$/.test(mt) ? 'layernorm_w' : 'rmsnorm';
+  const ownNorms = isNeox || (isFalcon && Boolean(c.new_decoder_architecture) && (c.num_ln_in_parallel_attn ?? 2) === 2);
+  const N_norm = /^gemma[23]/.test(mt) ? 4 : parallel && !ownNorms ? 1 : 2;
   // OLMo 2/3 and EXAONE 4 normalize the output of attention and MLP instead of their input.
   const norm_pos = /^(olmo[23]|exaone4)/.test(mt) ? 'post' : 'pre';
-  if (PARALLEL.test(mt) && c.use_parallel_residual !== false && c.parallel_attn !== false) {
-    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other.'));
-  }
-  if (mt === 'gptj') warnings.push(msg('The LM head bias (V values) is not counted.'));
   let qk_norm = 'none';
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
+  // One norm per head, each with its own weights: as many weights as a norm over the full projection.
+  if ((mt === 'stablelm' && c.qk_layernorm) || (/^cohere2?$/.test(mt) && c.use_qk_norm)) {
+    qk_norm = 'full';
+    warnings.push(msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'));
+  }
+  if (mt === 'phi' && c.qk_layernorm) warnings.push(msg('QK-norm (qk_layernorm) is not counted.'));
 
   const pos = isGpt2 || isOpt ? 'learned' : 'rope';
+  if (isFalcon && c.alibi) warnings.push(msg('ALiBi positions (a bias on the attention scores) are not supported: the diagrams show RoPE. The counts are not affected.'));
+
+  // RoPE on the first values of each head only: as a share of the head, or as a number of values.
+  const share = isNeox ? c.rotary_pct ?? c.rope_parameters?.partial_rotary_factor ?? 0.25
+    : mt === 'phi' || mt === 'stablelm' ? c.partial_rotary_factor ?? c.rope_parameters?.partial_rotary_factor ?? (mt === 'phi' ? 0.5 : 0.25) : 1;
+  const rope_dim = mt === 'gptj' || mt === 'codegen' ? posInt(c.rotary_dim) : share > 0 && share < 1 ? Math.floor(d_h * share) : 0;
 
   // SmolLM3 skips RoPE in some layers: a 0 in no_rope_layers, by default every 4th layer.
   let L_norope = 0;
@@ -2048,7 +2316,7 @@ function fromHFConfig(raw, name) {
   }
 
   // Constant multipliers: no parameters, but they are steps of the forward pass.
-  const scaling = mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
+  const scaling = /^cohere2?$/.test(mt) && c.logit_scale !== 1 ? 'logits' : mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
   const q_scale = /^gemma[23]/.test(mt) && posInt(c.query_pre_attn_scalar) !== d_h ? posInt(c.query_pre_attn_scalar) : 0;
   const rs = c.rope_scaling ?? c.rope_parameters;
   if (isMla && Number(rs?.mscale_all_dim) > 0 && Number(rs.factor) > 1) {
@@ -2063,8 +2331,8 @@ function fromHFConfig(raw, name) {
   if (sw && sw < P) {
     if (Array.isArray(c.layer_types)) {
       L_swa = c.layer_types.filter((t) => t === 'sliding_attention').length;
-    } else if (c.sliding_window_pattern) {
-      L_swa = L - Math.floor(L / c.sliding_window_pattern);
+    } else if (c.sliding_window_pattern || mt === 'cohere2') {
+      L_swa = L - Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
     } else if (/^qwen2/.test(mt) && c.max_window_layers != null) {
       // Qwen2: layers from max_window_layers on use the window, and only with use_sliding_window.
       L_swa = c.use_sliding_window ? Math.max(0, L - c.max_window_layers) : 0;
@@ -2075,6 +2343,9 @@ function fromHFConfig(raw, name) {
     }
     if (L_swa > 0) W = sw;
   }
+
+  // Command R7B (Cohere 2) rotates Q and K only in its sliding-window layers.
+  if (mt === 'cohere2') L_norope = Array.isArray(c.layer_types) ? c.layer_types.filter((x) => x === 'full_attention').length : Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
 
   // Short convolutions (LFM2): layers listed as "conv" in layer_types, or all but full_attn_idxs.
   let L_conv = 0;
@@ -2138,7 +2409,7 @@ function fromHFConfig(raw, name) {
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
-    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope, parallel, head_bias, rope_dim,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
@@ -2158,6 +2429,9 @@ function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   }
   if (hf - ours === arch.L * arch.P * arch.P) {
     return { note: msg('safetensors also stores L causal-mask buffers of P × P values, which are not parameters'), unexplained: 0 };
+  }
+  if (arch.rope_dim > 0 && hf - ours === arch.L * (arch.P * arch.P + Math.floor(arch.rope_dim / 2))) {
+    return { note: msg('safetensors also stores causal-mask buffers (P × P) and RoPE inv_freq buffers for every layer, which are not parameters'), unexplained: 0 };
   }
   return { note: null, unexplained: hf - ours };
 }
@@ -2337,6 +2611,10 @@ const GLU = { silu: 'SwiGLU', gelu: 'GeGLU', relu: 'ReGLU' };
 const ACT = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' };
 const mlpName = (a) => (a.mlp === 'gated' ? GLU[a.act] ?? 'GLU' : ACT[a.act] ?? 'MLP');
 
+// Weight vectors of size d in one norm: a weight, and for LayerNorm usually a bias.
+const normVecs = (a) => (a.norm === 'layernorm' ? 2 : 1);
+const normName = (a) => (a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm');
+
 // Where the norms of a layer sit, from their number: 1 = before attention, 2 = also before the MLP (or
 // both after, with norm_pos = post), 3 = also after attention, 4 = also after the MLP.
 function normSlots(a) {
@@ -2350,7 +2628,7 @@ const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_r
 
 // Constant steps without parameters; CAP holds the two soft caps of Gemma 2 (cap · tanh(x / cap)).
 const CAP = { scores: 50, logits: 30 };
-const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)' };
+const SCALING = { none: 'none', emb: 'embedding × √d', caps: 'embedding × √d, soft caps on attention scores (50) and logits (30)', logits: 'logits × constant' };
 
 // Number of matrices in one MLP: gated (gate, up, down) = 3, standard (up, down) = 2.
 const nMat = (a) => (a.mlp === 'gated' ? 3 : 2);
@@ -2384,14 +2662,17 @@ function properties(a, vars) {
   r.add('L_full_p', 'Full-attention layers', 'L_att − L_swa', 'count');
   r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
   r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? ['{name}: gated, 3 matrices (gate, up, down)', { name: mlpName(a) }] : ['{name}: standard, 2 matrices (up, down)', { name: mlpName(a) }], 'mlp, act');
-  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
+  r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: normName(a) }], 'N_norm');
   const at = normSlots(a);
-  const places = [at.preAttn && t('before attention'), at.postAttn && t('after attention'), at.preMlp && t('before the MLP'), at.postMlp && t('after the MLP')].filter(Boolean);
+  r.text('block_p', 'Attention and MLP', a.parallel ? 'in parallel, on the same input' : 'one after the other', 'parallel');
+  const shared = a.parallel && a.N_norm === 1;
+  const places = shared ? [t('before attention and the MLP, shared')] : [at.preAttn && t('before attention'), at.postAttn && t('after attention'), at.preMlp && t('before the MLP'), at.postMlp && t('after the MLP')].filter(Boolean);
   r.text('norm_pos_p', 'Norm position', places.length ? lit(places.join(', ')) : 'none', 'N_norm, norm_pos');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
-  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
-  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
+  const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP', a.head_bias && 'LM head'].filter(Boolean);
+  r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias, head_bias');
   r.text('pos_p', 'Positions', a.pos === 'rope' ? 'RoPE (no parameters)' : ['learned, {P} positions', a], 'pos');
+  r.text('rope_dim_p', 'RoPE values per head', a.pos !== 'rope' ? '—' : lit(mla ? `${a.d_rope} / ${a.d_h}` : `${a.rope_dim || a.d_h} / ${a.d_h}`), mla ? 'd_rope' : 'rope_dim');
   r.add('L_norope_p', 'Attention layers without RoPE', 'L_norope', 'count');
   r.text('scale_p', 'Attention scores divided by', mla ? lit('√(d_nope + d_rope)') : lit(a.q_scale ? `√${a.q_scale}` : '√d_h'), 'q_scale');
   r.text('scaling_p', 'Constant scaling', SCALING[a.scaling], 'scaling');
@@ -2438,18 +2719,18 @@ function parameters(a, vars, meta) {
   } else {
     r.add('P_moe', 'MoE MLP, one layer', '0', 'params', { note: 'dense model' });
   }
-  r.add('P_norm', 'Norms, one layer', a.norm === 'rmsnorm' ? 'N_norm · d' : 'N_norm · 2 · d', 'params',
-    { note: a.norm === 'rmsnorm' ? 'RMSNorm has a weight vector' : 'LayerNorm has a weight and a bias vector' });
+  r.add('P_norm', 'Norms, one layer', normVecs(a) === 1 ? 'N_norm · d' : 'N_norm · 2 · d', 'params',
+    { note: { rmsnorm: 'RMSNorm has a weight vector', layernorm: 'LayerNorm has a weight and a bias vector', layernorm_w: 'LayerNorm without bias has a weight vector' }[a.norm] });
 
   r.add('P_attn_all', 'Attention, all layers', 'L_att · P_attn', 'params');
   r.add('P_conv_all', 'Short conv, all layers', 'L_conv · P_conv', 'params');
   r.add('P_mlp_all', 'Dense MLP, all layers', 'L_dense · P_mlp', 'params');
   r.add('P_moe_all', 'MoE MLP, all layers', 'L_moe · P_moe', 'params');
-  r.add('P_norm_all', 'Norms, all layers + final', a.norm === 'rmsnorm' ? 'L · P_norm + d' : 'L · P_norm + 2 · d', 'params');
-  r.add('P_head', 'LM head', a.tie ? '0' : 'V · d', 'params',
-    a.tie ? { note: 'tied: reuses the token embedding matrix' } : {});
+  r.add('P_norm_all', 'Norms, all layers + final', normVecs(a) === 1 ? 'L · P_norm + d' : 'L · P_norm + 2 · d', 'params');
+  r.add('P_head', 'LM head', [!a.tie && 'V · d', a.head_bias && 'V'].filter(Boolean).join(' + ') || '0', 'params',
+    a.tie ? { note: 'tied: reuses the token embedding matrix' } : a.head_bias ? { note: 'matrix and bias' } : {});
   if (a.n_mtp > 0) {
-    r.add('P_mtp', 'MTP modules', `n_mtp · (P_attn + ${a.L_moe > 0 ? 'P_moe' : 'P_mlp'} + P_norm + 2 · d · d + ${a.norm === 'rmsnorm' ? '3 · d' : '6 · d'} + 2 · V · d)`, 'params',
+    r.add('P_mtp', 'MTP modules', `n_mtp · (P_attn + ${a.L_moe > 0 ? 'P_moe' : 'P_mlp'} + P_norm + 2 · d · d + ${normVecs(a) === 1 ? '3 · d' : '6 · d'} + 2 · V · d)`, 'params',
       { note: 'each: one block, a 2d → d projection, three norms, and its own copies of the embedding and LM head' });
   } else {
     r.add('P_mtp', 'MTP modules', '0', 'params', { note: 'no multi-token prediction modules' });
@@ -2676,7 +2957,8 @@ function archTags(arch) {
     if (a.S > 0) mlp.push(tag(`+${a.S} shared`, 'shared experts, active for every token: {S}', a));
     if (a.L_moe < a.L) mlp.push(tag(`MoE ${a.L_moe}/${a.L}`, 'MoE in {n} of {L} layers, a dense MLP in the rest', { n: a.L_moe, L: a.L }));
   }
-  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : tag('LayerNorm', 'LayerNorm: a weight and a bias per channel')];
+  const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : a.norm === 'layernorm' ? tag('LayerNorm', 'LayerNorm: a weight and a bias per channel') : tag('LayerNorm', 'LayerNorm without bias: a weight per channel')];
+  if (a.parallel) block.push(tag('parallel', 'attention and the MLP read the same input, and both outputs are added to the stream'));
   if (a.N_norm === 2 && a.norm_pos === 'post') block.push(tag('post-norm', 'norms after attention and after the MLP, before each is added to the stream'));
   if (a.N_norm === 4) block.push(tag('sandwich norm', 'norms before and after both attention and the MLP, 4 per layer'));
   const emb = [a.pos === 'rope' ? tag('RoPE', 'rotary position embedding: positions rotate Q and K, no parameters') : tag('learned pos.', 'learned position embedding: a P × d table')];
@@ -2685,14 +2967,14 @@ function archTags(arch) {
   return { 'Embedding and LM head': emb, 'Block × L': block, Attention: attn, 'MLP / MoE': mlp };
 }
 
-return { DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS, mlpName, normSlots, CAP, compute, archTags };
+return { DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS, mlpName, normVecs, normName, normSlots, CAP, compute, archTags };
 })();
 __m.viz = (() => {
 // Visuals: an architecture schematic (SVG) and stacked bars on a shared scale.
 // Every fact drawn here is also listed as a number in the results table.
 
 const { t } = __m.i18n;
-const { mlpName: glu, normSlots } = __m.engine;
+const { mlpName: glu, normSlots, normName: normOf } = __m.engine;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -2729,7 +3011,7 @@ function archDiagram(a) {
     return top;
   };
   const normBox = (x, w, text) => box(x, w, 30, PARAM_SLOTS.norm, text);
-  const normName = a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
+  const normName = normOf(a);
 
   center(y + 12, t('token ids'));
   y += 16;
@@ -2746,7 +3028,7 @@ function archDiagram(a) {
   y += 34;
   const bx = pad + 12;
   const at = normSlots(a);
-  if (at.preAttn) { normBox(bx, inner, t(a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
+  if (at.preAttn) { normBox(bx, inner, t(a.parallel && !at.preMlp ? '{norm} (shared by attention and MLP)' : a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
   // Token mixing: short convolutions in L_conv layers, attention in the rest (LFM2 hybrids).
   const L_att = a.L - a.L_conv;
@@ -2790,6 +3072,7 @@ function archDiagram(a) {
   }
   y += GAP;
   if (at.postAttn) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
+  if (a.parallel) { center(y + 4, t('in parallel, on the same input')); y += 16; }
   if (at.preMlp) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
   const mlpName = a.mlp === 'gated' ? t('Gated MLP ({name})', { name: glu(a) }) : `MLP (${glu(a)})`;
@@ -2864,12 +3147,13 @@ __m.steps = (() => {
 // forwardPass(arch) returns { input, stages, head, mtp }, each a list of steps. A block is a list of stages
 // (token mixing, then the MLP); a stage has one or more kinds of layer, when layers alternate. A kind names
 // the part that draws it and its share of the L layers, and its steps start from the stream `x`, [s, d].
+// When attention and MLP run in parallel, the block is one stage whose steps hold both.
 //
 // A step: { id, op, from: [ids], out: shape, params, w, group }. A shape is a list of 's' (tokens) and
 // dimensions { s: symbol, v: value }. `copies`: how many times it runs side by side (heads, experts).
 // To support a new architecture, follow "Adding an architecture" in AGENTS.md.
 
-const { normSlots } = __m.engine;
+const { normSlots, normVecs } = __m.engine;
 
 const dim = (s, v) => ({ s, v });
 
@@ -2932,20 +3216,20 @@ function forwardPass(a) {
 
   // A list under construction. Each method adds a step and returns its id, so a chain reads in order.
   // `slot` is the component (and its color) that owns the parameters.
-  const build = (slot, { gammaOnly = false } = {}) => {
+  const build = (slot) => {
     const steps = [];
     let group;
     const add = (id, op, from, out, more = {}) => { steps.push({ id, op, from: [].concat(from), out, params: 0, group, ...more }); return id; };
     const matrix = (op) => (id, from, name, rows, cols, { bias = false, copies = 1, tied = false, out = ['s', cols], as = slot } = {}) =>
-      add(id, op, from, out, { copies, w: { name, rows, cols, slot: as, bias, tied }, params: tied ? 0 : copies * (rows.v * cols.v + (bias ? cols.v : 0)) });
+      add(id, op, from, out, { copies, w: { name, rows, cols, slot: as, bias, tied }, params: copies * ((tied ? 0 : rows.v * cols.v) + (bias ? cols.v : 0)) });
     return {
       steps, add,
-      in: (key, fn) => { const before = group; group = key; const r = fn(); group = before; return r; },
+      in: (key, fn, as = slot) => { const before = [group, slot]; [group, slot] = [key, as]; const r = fn(); [group, slot] = before; return r; },
       linear: matrix('linear'), lookup: matrix('lookup'), conv: matrix('conv'),
       // Norms inside attention (QK-norm, MLA latents) have a weight only, as the engine counts them.
       norm: (id, from, shape, { size = shape.at(-1), as = 'norm' } = {}) => {
-        const one = a.norm === 'rmsnorm' || as === 'attn' || gammaOnly;
-        return add(id, 'norm', from, shape, { w: { size, slot: as, one }, params: (one ? 1 : 2) * size.v });
+        const [type, vecs] = as === 'attn' ? ['rmsnorm', 1] : [a.norm, normVecs(a)];
+        return add(id, 'norm', from, shape, { w: { size, slot: as, type, vecs }, params: vecs * size.v });
       },
     };
   };
@@ -3077,10 +3361,23 @@ function forwardPass(a) {
     const used = kinds.filter((k) => k[3] > 0);
     return used.map(([part, slot, symbol, n, ops]) => kind(part, slot, symbol, n, pre, post, ops, used.length === 1));
   };
-  const stages = [
-    stage(at.preAttn, at.postAttn, ['conv', 'conv', 'L_conv', a.L_conv, conv], a.attn === 'mla' ? ['mla', 'attn', 'L_att', a.L - a.L_conv, mla] : ['attention', 'attn', 'L_att', a.L - a.L_conv, attention]),
-    stage(at.preMlp, at.postMlp, ['dense', 'mlp', 'L_dense', a.L - a.L_moe, dense], ['moe', 'moe', 'L_moe', a.L_moe, moe]),
-  ];
+  // Both at once: the MLP reads what attention read, not its output. One norm, when there is one, serves both.
+  const together = ([mixer, mSlot, , , mOps], [ffn, fSlot, , , fOps]) => {
+    const b = build(mSlot);
+    const pre = at.preAttn ? b.norm('pre', 'x', X) : 'x';
+    let m = mOps(b, pre, true);
+    if (at.postAttn) m = b.norm('post', m, X);
+    let f = at.preMlp ? b.norm('pre_mlp', 'x', X) : pre;
+    f = b.in(undefined, () => fOps(b, f, true), fSlot);
+    if (at.postMlp) f = b.norm('post_mlp', f, X);
+    b.add('add', 'add', ['x', m], X);
+    b.add('add_mlp', 'add', ['add', f], X);
+    return [[{ part: 'parallel', parts: [mixer, ffn], symbol: 'L', n: a.L, steps: b.steps }]];
+  };
+  const mixers = [['conv', 'conv', 'L_conv', a.L_conv, conv], a.attn === 'mla' ? ['mla', 'attn', 'L_att', a.L - a.L_conv, mla] : ['attention', 'attn', 'L_att', a.L - a.L_conv, attention]];
+  const ffns = [['dense', 'mlp', 'L_dense', a.L - a.L_moe, dense], ['moe', 'moe', 'L_moe', a.L_moe, moe]];
+  const stages = a.parallel ? together(mixers.find((k) => k[3] > 0), ffns.find((k) => k[3] > 0))
+    : [stage(at.preAttn, at.postAttn, ...mixers), stage(at.preMlp, at.postMlp, ...ffns)];
 
   // ---------- around the block ----------
 
@@ -3092,12 +3389,13 @@ function forwardPass(a) {
     i.lookup('pos', 'pos_ids', 'W_pos', dim('P', a.P), d, { as: 'pos' });
     x = i.add('emb_pos', 'add', ['emb', 'pos'], X);
   }
-  if (a.scaling !== 'none') i.add('emb_scale', 'map', x, X);
+  if (a.scaling === 'emb' || a.scaling === 'caps') i.add('emb_scale', 'map', x, X);
 
   const h = build('head');
   h.norm('final_norm', 'x', X);
-  x = h.linear('head', 'final_norm', a.tie ? 'W_embᵀ' : 'W_head', d, V, { tied: a.tie, as: a.tie ? 'emb' : 'head' });
+  x = h.linear('head', 'final_norm', a.tie ? 'W_embᵀ' : 'W_head', d, V, { tied: a.tie, bias: a.head_bias, as: a.tie ? 'emb' : 'head' });
   if (a.scaling === 'caps') x = h.add('logit_cap', 'map', x, ['s', V]);
+  if (a.scaling === 'logits') x = h.add('logit_scale', 'map', x, ['s', V]);
   h.add('probs', 'map', x, ['s', V]);
 
   const m = build('mtp');
@@ -3131,7 +3429,7 @@ __m.opgraph = (() => {
 
 const { t } = __m.i18n;
 const { fmtNum } = __m.expr;
-const { mlpName, CAP } = __m.engine;
+const { mlpName, normName: normOf, CAP } = __m.engine;
 const { forwardPass, dim } = __m.steps;
 const { PARAM_SLOTS: C } = __m.viz;
 
@@ -3167,6 +3465,7 @@ const SANS = 6.2;
 function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const W = 500;
   const SX = 40; // residual stream
+  const RAIL = 479; // the input of a parallel MLP, on its way past attention
   const CX = 290; // center of every branch
   const wires = [];
   const back = []; // [depth, svg]: frames of groups, outer ones first
@@ -3200,8 +3499,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const count = (symbol, value) => (sym ? `× ${symbol} = ${fmtNum(value)}` : `× ${fmtNum(value)}`);
 
   const d = dim('d', a.d);
-  const rms = a.norm === 'rmsnorm';
-  const normName = rms ? 'RMSNorm' : 'LayerNorm';
+  const normName = normOf(a);
   const act = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' }[a.act];
   const L_att = a.L - a.L_conv;
 
@@ -3252,7 +3550,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     const x = cx - w / 2;
     const n = rin.v * cout.v;
     const tip = [what, op ?? `${symShape('s', rin)} × ${symShape(rin, cout)} → ${symShape('s', cout)}`,
-      !tied ? `${rin.s} × ${cout.s} = ${fmtNum(rin.v)} × ${fmtNum(cout.v)} = ${fmtNum(n)} ${t('parameters')}${bias ? ` + ${fmtNum(cout.v)} (${t('bias')})` : ''}` : t('no parameters of its own'),
+      tied && bias ? `${fmtNum(cout.v)} ${t('parameters')} (${t('bias')})` : !tied ? `${rin.s} × ${cout.s} = ${fmtNum(rin.v)} × ${fmtNum(cout.v)} = ${fmtNum(n)} ${t('parameters')}${bias ? ` + ${fmtNum(cout.v)} (${t('bias')})` : ''}` : t('no parameters of its own'),
       times].filter(Boolean).join('\n');
     const grid = [1, 2, 3].map((i) => `<path d="M${x} ${top + (h * i) / 4} h${w}" class="o-grid" style="stroke:var(--c${slot})"/>`).join('');
     const tx = left ? x - 6 : x + w + 6;
@@ -3290,9 +3588,9 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     return top + h;
   };
   const norm = (cx, top, s, where, id) => {
-    const { w: { size: g, slot, one }, params: n } = step(id);
-    const f = one ? 'x / rms(x) · γ' : '(x − mean(x)) / std(x) · γ + β';
-    return pill(cx, top, s, 'o-norm', `${one ? 'RMSNorm' : 'LayerNorm'} (${where}): ${f}\n${one ? '' : '2 · '}${g.s} = ${fmtNum(n)} ${t('parameters')}`, id, C[slot]);
+    const { w: { size: g, slot, type, vecs }, params: n } = step(id);
+    const f = { rmsnorm: 'x / rms(x) · γ', layernorm: '(x − mean(x)) / std(x) · γ + β', layernorm_w: '(x − mean(x)) / std(x) · γ' }[type];
+    return pill(cx, top, s, 'o-norm', `${normOf({ norm: type })} (${where}): ${f}\n${vecs === 1 ? '' : '2 · '}${g.s} = ${fmtNum(n)} ${t('parameters')}`, id, C[slot]);
   };
 
   // ---------- input ----------
@@ -3316,7 +3614,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   } else {
     text(CX - side(d.v) / 2 - 7, y + 20 + side(a.V) / 2 + 3, t('pick rows'), 'o-muted', 'end');
   }
-  if (a.scaling !== 'none') {
+  if (a.scaling === 'emb' || a.scaling === 'caps') {
     wire([[CX, bottom], [CX, bottom + 18]], { label: out('emb_scale') });
     bottom = pill(CX, bottom + 20, sym ? '× √d' : `× √${fmtNum(a.d)}`, '', `${t('the embedding is multiplied by a constant')}: √d = √${fmtNum(a.d)}`, 'emb_scale');
   }
@@ -3336,16 +3634,46 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     wire([[SX, y], [CX, y], [CX, y + 14]], { tip: `${t('the stream is read by: {what}', { what })}\nx ${outBoth('x')}`, arrow: has('pre') });
     y += 14;
     if (has('pre')) y = norm(CX, y, normName, before, 'pre');
-    const end = draw(y); // { x, y }: where the result leaves
+    join(draw(y), what, after, 'post', 'add');
+  };
+  // From where a part ends ({ x, y }), through its norm if it has one, back into the stream.
+  const join = (end, what, after, post, add, note = '') => {
     y = end.y;
-    if (has('post')) {
-      wire([[end.x, y], [end.x, y + 18]], { label: out('post') });
-      y = norm(end.x, y + 20, normName, after, 'post');
+    if (cur.steps.has(post)) {
+      wire([[end.x, y], [end.x, y + 18]], { label: out(post) });
+      y = norm(end.x, y + 20, normName, after, post);
     }
     const plus = y + 22;
-    wire([[end.x, y], [end.x, plus], [SX + 10, plus]], { label: out('add'), lx: end.x + 6, ly: y + 14, tip: `${t('output of: {what}', { what })}\n${outBoth('add')}` });
-    circle(SX, plus, '+', `${t('Residual add')}: x ← x + ${what}(x)\n${outBoth('add')}`, 'add');
+    wire([[end.x, y], [end.x, plus], [SX + 10, plus]], { label: out(add), lx: end.x + 6, ly: y + 14, tip: `${t('output of: {what}', { what })}\n${outBoth(add)}` });
+    circle(SX, plus, '+', `${t('Residual add')}: x ← x + ${what}(x)\n${outBoth(add)}${note}`, add);
     y = plus + 22;
+  };
+  // Attention and MLP on one input: the input branches off before attention and passes it on a rail at the
+  // right, so the MLP does not read the stream that attention has already been added to.
+  const parallel = ({ part, parts, steps }) => {
+    const [mixer, mlpPart] = parts.map((p) => PARTS[p]);
+    use(part, steps);
+    const has = (id) => cur.steps.has(id);
+    const shared = has('pre') && !has('pre_mlp');
+    wire([[SX, y], [CX, y], [CX, y + 14]], { tip: `${t('the stream is read once, by: {what}', { what: `${mixer.what}, ${mlpPart.what}` })}\nx ${outBoth('x')}`, arrow: has('pre') });
+    let rail = y;
+    if (!shared) line(`M${CX} ${y} H${RAIL}`);
+    y += 14;
+    if (has('pre')) y = norm(CX, y, normName, shared ? t('before attention and the MLP, shared') : mixer.before, 'pre');
+    if (shared) {
+      rail = y + 10;
+      line(`M${CX} ${y} V${rail} H${RAIL}`);
+      y = rail;
+    }
+    join(mixer.draw(y), mixer.what, mixer.after, 'post', 'add');
+    const input = shared ? 'pre' : 'x';
+    wire([[RAIL, rail], [RAIL, y], [CX, y], [CX, y + 14]], {
+      arrow: has('pre_mlp'), label: `${t('same input')} ${out(input)}`, lx: RAIL - 6, ly: y - 6, anchor: 'end',
+      tip: `${t('the same input as attention: the output of attention is not part of it')}\n${outBoth(input)}`,
+    });
+    y += 14;
+    if (has('pre_mlp')) y = norm(CX, y, normName, mlpPart.before, 'pre_mlp');
+    join(mlpPart.draw(y), mlpPart.what, mlpPart.after, 'post_mlp', 'add_mlp', `\n${t('the MLP was given the input of the block, not this sum')}`);
   };
   // One of several kinds of layer: the whole sublayer in its own frame, labelled with its share of the layers.
   const framed = (kind) => {
@@ -3442,18 +3770,21 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   const standard = (top) => {
     const [QX, KX, VX] = [128, 260, 386];
     const start = fan(CX, top, [QX, KX, VX]);
-    const ends = [matrix(QX, start, 'q', t('Q projection'), { room: 84 }), matrix(KX, start, 'k', t('K projection'), { room: 84 }), matrix(VX, start, 'v', t('V projection'), { room: 84 })];
+    const ends = [matrix(QX, start, 'q', t('Q projection'), { room: 84 }), matrix(KX, start, 'k', t('K projection'), { room: 84 }), matrix(VX, start, 'v', t('V projection'), { room: a.parallel ? 56 : 84 })];
     let yy = Math.max(...ends);
     const steps = [];
     if (a.qk_norm !== 'none') steps.push((x, s, l) => norm(x, s, t(a.qk_norm === 'per_head' ? 'norm per head' : 'norm'), 'QK-norm', `${l}_norm`));
     if (a.pos === 'rope') steps.push((x, s, l) => {
-      if (a.L_norope > 0) text(x + 32, s + 14, `${L_att - a.L_norope} / ${L_att}`, 'o-mono');
-      return pill(x, s, 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}`, `${l}_rope`);
+      const layers = a.L_norope > 0 ? `${L_att - a.L_norope} / ${L_att}` : '';
+      if (layers && !a.rope_dim) text(x + 32, s + 14, layers, 'o-mono');
+      const part = layers || (sym ? 'rope_dim' : fmtNum(a.rope_dim));
+      return pill(x, s, a.rope_dim > 0 ? `RoPE (${part})` : 'RoPE', '', `${t('RoPE: rotates Q and K by an angle that grows with the position; no parameters')}${a.L_norope > 0 ? `\n${t('only in {n} of {L} attention layers; the others skip it', { n: L_att - a.L_norope, L: L_att })}` : ''}${a.rope_dim > 0 ? `\n${t('only on the first rope_dim = {n} of the d_h = {d_h} values of each head', { n: a.rope_dim, d_h: a.d_h })}` : ''}`, `${l}_rope`);
     });
-    const drop = yy + 18;
-    wire([[QX, yy], [QX, drop]], { label: out('q'), tip: `Q ${outBoth('q')}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
-    wire([[KX, yy], [KX, drop]], { label: out('k'), tip: `K ${outBoth('k')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
-    wire([[VX, yy], [VX, drop]], { label: out('v'), tip: `V ${outBoth('v')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: false });
+    // Next to the rail the size of W_v takes two lines, which need more room under a small matrix.
+    const drop = yy + 18 + (a.parallel ? Math.max(0, 16 - (yy - start) / 2) : 0);
+    wire([[QX, yy], [QX, drop]], { label: out('q'), ly: drop - 6, tip: `Q ${outBoth('q')}: n_q = ${a.n_q}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
+    wire([[KX, yy], [KX, drop]], { label: out('k'), ly: drop - 6, tip: `K ${outBoth('k')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: steps.length > 0 });
+    wire([[VX, yy], [VX, drop]], { label: out('v'), ly: drop - 6, tip: `V ${outBoth('v')}: n_kv = ${a.n_kv}, d_h = ${a.d_h}`, arrow: false });
     yy = drop;
     steps.forEach((place, i) => {
       if (i) { for (const x of [QX, KX]) wire([[x, yy], [x, yy + 10]]); yy += 10; }
@@ -3683,7 +4014,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     moe: { ...ffn, what: 'MoE', title: 'MoE', draw: experts },
   };
   pass.stages.forEach((kinds, i) => {
-    if (kinds.length === 1) { sublayer(kinds[0]); return; }
+    if (kinds.length === 1) { (kinds[0].part === 'parallel' ? parallel : sublayer)(kinds[0]); return; }
     if (pass.stages[i - 1]?.length > 1) y += 6;
     kinds.forEach((kind, j) => {
       if (j) { text(CX, y + 2, t('or, depending on the layer'), 'o-muted', 'middle'); y += 12; }
@@ -3691,7 +4022,7 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
     });
   });
 
-  group(12, blockTop, W - 12 - 10, y - blockTop, count('L', a.L), t('transformer blocks'), { depth: 0, x0: 42 });
+  group(12, blockTop, W - 12 - 10, y - blockTop, count('L', a.L), t(a.parallel ? 'blocks, attention and MLP in parallel' : 'transformer blocks'), { depth: 0, x0: 42 });
   back.push([0.5, `<path d="M${SX} ${blockTop + 30} V${y}" class="o-stream"/>`]);
 
   // ---------- head ----------
@@ -3704,6 +4035,10 @@ function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) {
   wire([[CX, y], [CX, y + 18]], { label: out('head'), tip: `logits ${outBoth('head')}` });
   if (a.scaling === 'caps') {
     y = pill(CX, y + 20, 'soft cap', '', `${t('soft cap: keeps the scores between −{c} and {c}', { c: CAP.logits })}: ${CAP.logits} · tanh(x / ${CAP.logits})`, 'logit_cap');
+    wire([[CX, y], [CX, y + 18]]);
+  }
+  if (a.scaling === 'logits') {
+    y = pill(CX, y + 20, '× logit_scale', '', t('logits are multiplied by a constant, logit_scale in the config'), 'logit_scale');
     wire([[CX, y], [CX, y + 18]]);
   }
   y = pill(CX, y + 20, 'softmax', 'o-nl', t('probability of every token in the vocabulary; when generating, only the last position is used'), 'probs');
@@ -3932,7 +4267,7 @@ function parseGGUF(buf) {
 
 // Tensor names the formulas cover (llama.cpp naming).
 // token_embd_norm is LFM2's final norm. MLA: attn_q_a/q_b/kv_a_mqa/kv_b (or kv_b split into k_b and v_b).
-const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|attn_q_a|attn_q_a_norm|attn_q_b|attn_kv_a_mqa|attn_kv_a_norm|attn_kv_b|attn_k_b|attn_v_b|shortconv\.(in_proj|conv|out_proj)|exp_probs_b|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
+const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|attn_norm_2|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|attn_q_a|attn_q_a_norm|attn_q_b|attn_kv_a_mqa|attn_kv_a_norm|attn_kv_b|attn_k_b|attn_v_b|shortconv\.(in_proj|conv|out_proj)|exp_probs_b|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
 const numel = (t) => t.shape.reduce((a, b) => a * b, 1);
 const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
@@ -3982,9 +4317,14 @@ function archFromGGUF({ kv, tensors }, name) {
 
   const qn = any('attn_q_norm.weight');
   const qk_norm = !qn ? 'none' : numel(qn) === d_h ? 'per_head' : 'full';
-  const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : 'rmsnorm';
+  const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : /^(command-r|cohere2)$/.test(a) ? 'layernorm_w' : 'rmsnorm';
   // Block norms only: QK-norm and the MLA latent norms belong to the attention formula.
-  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm\.weight$/.test(t.name) && !/attn_(q|k|q_a|kv_a)_norm/.test(t.name)).length;
+  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm(_2)?\.weight$/.test(t.name) && !/attn_(q|k|q_a|kv_a)_norm/.test(t.name)).length;
+
+  // Not in the header, except for GPT-NeoX: families whose attention and MLP run side by side in llama.cpp.
+  const parallel = a === 'gptneox' ? get('use_parallel_residual') !== false
+    : a === 'stablelm' ? !has('blk.0.ffn_norm.weight') : /^(falcon|phi2|command-r|cohere2|gptj|codegen)$/.test(a);
+  const ropeDim = /^(gptneox|stablelm|phi2|gptj|codegen)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
 
   const up = T['blk.0.ffn_up.weight'];
   const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
@@ -4019,9 +4359,10 @@ function archFromGGUF({ kv, tensors }, name) {
     pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
     // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
-    scaling: a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
+    scaling: /^(command-r|cohere2)$/.test(a) ? 'logits' : a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
     q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
-    L_norope: a === 'smollm3' ? Math.floor(L / 4) : 0,
+    L_norope: a === 'smollm3' || a === 'cohere2' ? Math.floor(L / 4) : 0,
+    parallel, head_bias: has('output.bias'), rope_dim: ropeDim < d_h ? ropeDim : 0,
   });
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);

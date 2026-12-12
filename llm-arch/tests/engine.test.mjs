@@ -25,6 +25,7 @@ test('parameter count matches the Hugging Face safetensors count for every prese
     let expected = p.hf_params;
     if (p.hf_note?.includes('tied LM head')) expected -= p.arch.V * p.arch.d;
     if (p.hf_note?.includes('causal-mask')) expected -= p.arch.L * p.arch.P * p.arch.P;
+    if (p.hf_note?.includes('RoPE inv_freq buffers for every layer')) expected -= p.arch.L * (p.arch.rope_dim / 2);
     assert.equal(ours, expected, p.name);
   }
 });
@@ -496,6 +497,12 @@ const graphArchs = () => {
     normalizeArch({ ...ds, n_mtp: 2, norm: 'layernorm', o_bias: true, N_norm: 3 }),
     normalizeArch({ ...ds, pos: 'learned', scaling: 'caps' }),
     normalizeArch({ ...lfm, mlp: 'standard', N_norm: 4, E: 1000, k: 3 }),
+    // Parallel blocks: every number and place of norms, MLA and MoE inside, a tied head with a bias.
+    ...[0, 1, 2, 3, 4].map((N_norm) => normalizeArch({ ...base, parallel: true, N_norm, rope_dim: 32, L_norope: 5, norm: 'layernorm', head_bias: true })),
+    normalizeArch({ ...base, parallel: true, norm_pos: 'post', tie: true, head_bias: true, scaling: 'logits', norm: 'layernorm_w' }),
+    normalizeArch({ ...ds, parallel: true, L_moe: 61, N_norm: 1 }),
+    normalizeArch({ ...base, parallel: true, L_conv: 36, N_norm: 1 }),
+    normalizeArch({ ...lfm, parallel: true }),
     normalizeArch({ ...base, name: '<img src=x>"', n_q: 1e12, d: 1e12, E: 1e12, k: 1e12, L_moe: 2, ff_e: 1e12, d_h: 0 })];
 };
 const X = (a) => ({ x: ['s', { s: 'd', v: a.d }] });
@@ -507,7 +514,8 @@ test('forward pass as data: shapes fit from step to step, parameters and memory 
     const a = r.arch;
     const P = (id) => row(r.params, id).value;
     const { input, stages, head, mtp } = forwardPass(a);
-    const kinds = Object.fromEntries(stages.flat().map((k) => [k.part, k]));
+    // A parallel block is one kind of layer that holds both parts.
+    const kinds = Object.fromEntries(stages.flat().flatMap((k) => (k.parts ?? [k.part]).map((p) => [p, k])));
     for (const [what, steps, known] of [['input', input, {}], ...stages.flat().map((k) => [k.part, k.steps, X(a)]), ['head', head, X(a)], ['mtp', mtp, X(a)]]) {
       assert.deepEqual(checkSteps(steps, known), [], `${arch.name}: ${what}`);
     }
@@ -517,12 +525,13 @@ test('forward pass as data: shapes fit from step to step, parameters and memory 
     const mixer = kinds.mla ?? kinds.attention;
     same(sum(input, 'emb'), P('P_emb'), 'P_emb');
     same(sum(input, 'pos'), P('P_pos'), 'P_pos');
-    same(sum(head, 'head'), P('P_head'), 'P_head');
+    same(head.find((s) => s.id === 'head').params, P('P_head'), 'P_head');
     if (mixer) same(sum(mixer.steps, 'attn'), P('P_attn'), 'P_attn');
     if (kinds.conv) same(sum(kinds.conv.steps, 'conv'), P('P_conv'), 'P_conv');
     if (kinds.dense) same(sum(kinds.dense.steps, 'mlp'), P('P_mlp'), 'P_mlp');
     if (kinds.moe) same(sum(kinds.moe.steps, 'moe'), P('P_moe'), 'P_moe');
-    for (const m of stages[0]) for (const f of stages[1]) same(sum(m.steps, 'norm') + sum(f.steps, 'norm'), P('P_norm'), `P_norm, ${m.part} + ${f.part}`);
+    if (a.parallel) same(sum(stages[0][0].steps, 'norm'), P('P_norm'), 'P_norm, parallel');
+    else for (const m of stages[0]) for (const f of stages[1]) same(sum(m.steps, 'norm') + sum(f.steps, 'norm'), P('P_norm'), `P_norm, ${m.part} + ${f.part}`);
     if (a.n_mtp > 0) same(sum(mtp, 'mtp'), P('P_mtp') / a.n_mtp - P('P_attn') - P('P_moe') - P('P_norm'), 'P_mtp');
     // Every parameter belongs to a component, and the whole model is the sum of its steps.
     const all = (steps) => steps.reduce((n, s) => n + s.params, 0);
@@ -568,6 +577,10 @@ test('forward pass as data: the order of operations of every preset, as in the r
   const want = {
     'GPT-2 124M': { input: 'ids emb pos_ids pos emb_pos', attention: `pre q k v k_cache v_cache ${heads()} concat o add`, dense: 'pre up act down add' },
     'Llama 3.2 1B': llama, 'Llama 3.1 8B': llama, 'Mistral 7B v0.1': llama, 'Qwen2.5 7B': llama, 'Phi-4 14B': llama, 'SmolLM3 3B': llama,
+    // Attention and the MLP on one input: GPT-NeoX with a norm for each, Phi and Cohere with one for both.
+    'Pythia 6.9B': { parallel: `pre q k v ${rope} ${heads()} concat o pre_mlp up act down add add_mlp` },
+    'Phi-2 2.7B': { parallel: `pre q k v ${rope} ${heads()} concat o up act down add add_mlp` },
+    'Command R 35B': { parallel: `pre q k v ${rope} ${heads()} ${grouped} ${GLU} add add_mlp`, head: 'final_norm head logit_scale probs' },
     'Mixtral 8x7B': { attention: llama.attention, moe: `${moe} add`, score: 'softmax' },
     'Qwen3 0.6B': qwen3, 'Qwen3 8B': qwen3,
     'Qwen3 30B-A3B': { attention: qwen3.attention, moe: `${moe} add`, score: 'softmax' },
@@ -623,10 +636,6 @@ test('norm position: OLMo 2 normalizes after attention and after the MLP', () =>
   assert.deepEqual(normSlots({ N_norm: 2, norm_pos: 'pre' }), { preAttn: true, postAttn: false, preMlp: true, postMlp: false });
   assert.equal(row(compute(arch, sc()).props, 'norm_pos_p').text, 'after attention, after the MLP');
   assert.ok(archTags(arch)['Block × L'].some((x) => x.text === 'post-norm'));
-  // Parallel attention + MLP (GPT-NeoX) is drawn in sequence, and the card says so.
-  const neox = (over) => fromHFConfig({ model_type: 'gpt_neox', vocab_size: 10, hidden_size: 8, num_hidden_layers: 2, num_attention_heads: 2, intermediate_size: 16, ...over }).warnings.map(String);
-  assert.ok(neox({}).some((w) => /in parallel/.test(w)));
-  assert.ok(!neox({ use_parallel_residual: false }).some((w) => /in parallel/.test(w)));
 });
 
 test('steps without parameters: layers without RoPE, Gemma scaling and soft caps, post-norm families with QK-norm', async () => {
@@ -656,9 +665,6 @@ test('steps without parameters: layers without RoPE, Gemma scaling and soft caps
   }
   // Gemma 4: per-layer embeddings and other changes, not supported.
   assert.ok(unsupportedReason('gemma4') && unsupportedReason('gemma4_text') && !unsupportedReason('gemma3_text'));
-  // GPT-J 6B: one LayerNorm per layer, MLP biases; only the LM head bias (V) stays out.
-  const j = fromHFConfig({ model_type: 'gptj', vocab_size: 50400, n_embd: 4096, n_layer: 28, n_head: 16, n_positions: 2048, rotary_dim: 64, tie_word_embeddings: false });
-  assert.equal(compute(j.arch, sc()).totals.params + 50400, 6050882784);
   // The router bias is drawn at the choice of experts, not on the router matrix.
   assert.match(draw(preset('DeepSeek-V3 671B')), /\+ b, top-k/);
   assert.equal(effectiveArch(normalizeArch({ ...preset('Qwen3 8B'), L_norope: 99, N_norm: 5 })).notes.length, 2);
@@ -675,4 +681,50 @@ test('families on the deny-list are rejected from a GGUF header too, supported o
   }
   // MLA models have no field for layers without RoPE.
   assert.equal(effectiveArch(normalizeArch({ ...preset('DeepSeek-V3 671B'), L_norope: 10 })).arch.L_norope, 0);
+});
+
+test('parallel blocks: import of every family matches the parameter count of its modeling code', async () => {
+  const { forwardPass } = await import('../js/steps.js');
+  // Totals from HF Transformers 5.20.2: the model built from its config on the meta device, parameters counted.
+  // Each config holds only the keys that matter. [config, total, expected fields]
+  const neox = { model_type: 'gpt_neox', hidden_act: 'gelu', tie_word_embeddings: false, rotary_pct: 0.25, max_position_embeddings: 2048 };
+  const phi = { model_type: 'phi', hidden_act: 'gelu_new', tie_word_embeddings: false, vocab_size: 51200 };
+  const falcon = { model_type: 'falcon', vocab_size: 65024, alibi: false, bias: false };
+  const stable = { model_type: 'stablelm', vocab_size: 100352, tie_word_embeddings: false, partial_rotary_factor: 0.25 };
+  const own = { parallel: true, N_norm: 2 };
+  const one = { parallel: true, N_norm: 1 };
+  const cases = {
+    'pythia-160m': [{ ...neox, vocab_size: 50304, hidden_size: 768, num_hidden_layers: 12, num_attention_heads: 12, intermediate_size: 3072, use_parallel_residual: true }, 162322944, { ...own, rope_dim: 16 }],
+    'gpt-neox-20b': [{ ...neox, vocab_size: 50432, hidden_size: 6144, num_hidden_layers: 44, num_attention_heads: 64, intermediate_size: 24576 }, 20554567680, { ...own, rope_dim: 24 }],
+    'phi-1_5': [{ ...phi, hidden_size: 2048, num_hidden_layers: 24, num_attention_heads: 32, intermediate_size: 8192, partial_rotary_factor: 0.5 }, 1418270720, { ...one, rope_dim: 32, head_bias: true }],
+    'falcon-7b': [{ ...falcon, hidden_size: 4544, num_hidden_layers: 32, num_attention_heads: 71, multi_query: true, parallel_attn: true }, 6921720704, { ...one, n_kv: 1, tie: true, rope_dim: 0 }],
+    'falcon-40b': [{ ...falcon, hidden_size: 8192, num_hidden_layers: 60, num_attention_heads: 128, num_kv_heads: 8, new_decoder_architecture: true, parallel_attn: true }, 41303293952, { ...own, n_kv: 8 }],
+    'falcon-11B': [{ ...falcon, hidden_size: 4096, num_hidden_layers: 60, num_attention_heads: 32, num_kv_heads: 8, ffn_hidden_size: 16384, multi_query: true, new_decoder_architecture: true, num_ln_in_parallel_attn: 1, parallel_attn: true, tie_word_embeddings: false }, 11102822400, { ...one, n_kv: 8 }],
+    'falcon-rw-1b': [{ ...falcon, vocab_size: 50304, hidden_size: 2048, num_hidden_layers: 24, num_attention_heads: 32, multi_query: false, parallel_attn: false, bias: true, alibi: true }, 1311625216, { parallel: false, N_norm: 2, n_kv: 32 }],
+    'codegen-350M': [{ model_type: 'codegen', vocab_size: 51200, n_embd: 1024, n_layer: 20, n_head: 16, rotary_dim: 32, tie_word_embeddings: false }, 356712448, { ...one, rope_dim: 32, head_bias: true, qkv_bias: false }],
+    'gpt-j-6b': [{ model_type: 'gptj', vocab_size: 50400, n_embd: 4096, n_layer: 28, n_head: 16, rotary_dim: 64, tie_word_embeddings: false }, 6050882784, { ...one, rope_dim: 64, head_bias: true }],
+    'stablelm-2-1_6b': [{ ...stable, hidden_size: 2048, num_hidden_layers: 24, num_attention_heads: 32, num_key_value_heads: 32, intermediate_size: 5632, use_qkv_bias: true }, 1644515328, { parallel: false, N_norm: 2, rope_dim: 16 }],
+    'stablelm-2-12b': [{ ...stable, hidden_size: 5120, num_hidden_layers: 40, num_attention_heads: 32, num_key_value_heads: 8, intermediate_size: 13824, use_qkv_bias: false, use_parallel_residual: true, qk_layernorm: true }, 12143185920, { ...one, qk_norm: 'full', rope_dim: 40 }],
+  };
+  for (const [name, [config, total, want]] of Object.entries(cases)) {
+    const { arch, warnings } = fromHFConfig(config, name);
+    assert.equal(compute(arch, sc()).totals.params, total, name);
+    assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, arch[k]])), want, name);
+    assert.ok(!warnings.some((w) => /Unknown family|not set/.test(String(w))), `${name}: ${warnings}`);
+  }
+  assert.equal(fromHFConfig({ ...cases['gpt-neox-20b'][0], use_parallel_residual: false }).arch.parallel, false);
+  // Command R7B: RoPE in the sliding-window layers only, every 4th layer has neither.
+  const r7 = fromHFConfig({ model_type: 'cohere2', vocab_size: 10, hidden_size: 8, num_hidden_layers: 8, num_attention_heads: 2, intermediate_size: 16, sliding_window: 4, max_position_embeddings: 64 }).arch;
+  assert.deepEqual([r7.parallel, r7.L_swa, r7.L_norope, r7.scaling, r7.norm], [true, 6, 2, 'logits', 'layernorm_w']);
+  // The MLP never reads what attention wrote: its first matrix reads the shared norm, its own norm, or the stream.
+  const reads = (over) => { const { steps } = forwardPass(effectiveArch(normalizeArch({ ...preset('Qwen3 8B'), parallel: true, ...over })).arch).stages[0][0]; const at = (id) => steps.find((s) => s.id === id)?.from; return [at('q'), at('up'), at('pre_mlp'), at('add'), at('add_mlp')].map(String); };
+  assert.deepEqual(reads({ N_norm: 1 }), ['pre', 'pre', 'undefined', 'x,o', 'add,down']);
+  assert.deepEqual(reads({ N_norm: 2 }), ['pre', 'pre_mlp', 'x', 'x,o', 'add,down']);
+  assert.deepEqual(reads({ N_norm: 2, norm_pos: 'post' }), ['x', 'x', 'undefined', 'x,post', 'add,post_mlp']);
+  // Layers of two kinds cannot be drawn in parallel: said in a note, the counts stay.
+  const mixed = { ...preset('LFM2 1.2B'), parallel: true };
+  const { arch: seq, notes } = effectiveArch(normalizeArch(mixed));
+  assert.ok(!seq.parallel && notes.some((n) => /drawn one after the other/.test(String(n))));
+  assert.equal(compute(normalizeArch(mixed), sc()).totals.params, 1170340608);
+  assert.ok(archTags(preset('Phi-2 2.7B'))['Block × L'].some((x) => x.text === 'parallel'));
 });

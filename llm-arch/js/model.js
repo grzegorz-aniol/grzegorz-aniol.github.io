@@ -16,19 +16,23 @@ export const FIELDS = [
   { key: 'pos', label: 'Positions', group: 'Embedding and LM head', type: 'select',
     options: [['rope', 'RoPE (no parameters)'], ['learned', 'learned (P × d)']] },
   { key: 'tie', label: 'Tied embedding / LM head', group: 'Embedding and LM head', type: 'bool' },
+  { key: 'head_bias', label: 'LM head bias (V)', group: 'Embedding and LM head', type: 'bool', optional: true },
   { key: 'n_mtp', sym: 'n_mtp', label: 'MTP modules', group: 'Embedding and LM head', type: 'int', min: 0, optional: true,
     help: 'Multi-token prediction modules (DeepSeek-V3): extra blocks that predict tokens further ahead' },
 
   { key: 'scaling', label: 'Constant scaling', group: 'Embedding and LM head', type: 'select', optional: true,
-    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)']] },
+    options: [['none', 'none'], ['emb', 'embedding × √d (Gemma)'], ['caps', 'embedding × √d and soft caps (Gemma 2)'], ['logits', 'logits × constant (Cohere)']] },
 
   { key: 'd', sym: 'd', label: 'Hidden size', group: 'Block × L', type: 'int', min: 1 },
   { key: 'L', sym: 'L', label: 'Layers', group: 'Block × L', type: 'int', min: 1 },
   { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
-    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)']] },
+    options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)'], ['layernorm_w', 'LayerNorm without bias (weight)']] },
   { key: 'N_norm', sym: 'N_norm', label: 'Norms per layer', group: 'Block × L', type: 'int', min: 0 },
   { key: 'norm_pos', label: 'Norm position', group: 'Block × L', type: 'select', show: (a) => a.N_norm === 2, optional: true,
     options: [['pre', 'before attention and MLP'], ['post', 'after attention and MLP']] },
+
+  { key: 'parallel', label: 'Attention and MLP in parallel', group: 'Block × L', type: 'bool', optional: true,
+    help: 'Both read the same input, and both outputs are added to the stream (GPT-NeoX, Falcon, Phi-2, Command R)' },
 
   { key: 'attn', label: 'Attention type', group: 'Attention', type: 'select', optional: true,
     options: [['std', 'MHA / GQA / MQA'], ['mla', 'MLA (multi-head latent)']] },
@@ -47,6 +51,7 @@ export const FIELDS = [
     options: [['none', 'none'], ['per_head', 'per head (d_h)'], ['full', 'full projection']] },
   { key: 'q_scale', sym: 'q_scale', label: 'Scores divided by √ of (0 = head dim)', group: 'Attention', type: 'int', min: 0, show: STD, optional: true },
   { key: 'L_norope', sym: 'L_norope', label: 'Attention layers without RoPE', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
+  { key: 'rope_dim', sym: 'rope_dim', label: 'RoPE dims per head (0 = all)', group: 'Attention', type: 'int', min: 0, show: (a) => a.pos === 'rope' && a.attn !== 'mla', optional: true },
   { key: 'W', sym: 'W', label: 'Sliding window (0 = none)', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_swa', sym: 'L_swa', label: 'Sliding-window layers', group: 'Attention', type: 'int', min: 0 },
   { key: 'L_conv', sym: 'L_conv', label: 'Short-conv layers (instead of attention)', group: 'Attention', type: 'int', min: 0, optional: true },
@@ -73,7 +78,7 @@ export const DEFAULT_ARCH = {
   qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
   mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
   norm: 'rmsnorm', N_norm: 2, norm_pos: 'pre', pos: 'rope', tie: false, n_mtp: 0,
-  scaling: 'none', q_scale: 0, L_norope: 0,
+  scaling: 'none', q_scale: 0, L_norope: 0, parallel: false, head_bias: false, rope_dim: 0,
 };
 
 export const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -124,6 +129,7 @@ export function effectiveArch(a) {
     e.qk_norm = 'none';
     e.q_scale = 0;
     e.L_norope = 0;
+    e.rope_dim = 0;
   } else if (e.n_kv > e.n_q) {
     notes.push(msg('n_kv = {n_kv} is more than n_q = {n_q}: n_kv = n_q is used.', e));
     e.n_kv = e.n_q;
@@ -148,6 +154,11 @@ export function effectiveArch(a) {
   }
   if (e.E === 0) e.router_bias = false;
   if (e.N_norm > 4) notes.push(msg('N_norm = {N_norm}: the diagrams have a place for at most 4 norms per layer.', e));
+  if (e.parallel && ((e.L_conv > 0 && e.L_conv < e.L) || (e.L_moe > 0 && e.L_moe < e.L))) {
+    notes.push(msg('Attention and MLP in parallel need layers of one kind: they are counted the same, but drawn one after the other.'));
+    e.parallel = false;
+  }
+  if (e.pos !== 'rope' || e.rope_dim >= e.d_h) e.rope_dim = 0; // the whole head
   if (e.pos !== 'rope') e.L_norope = 0;
   else if (e.L_norope > e.L - e.L_conv) {
     notes.push(msg('L_norope = {L_norope} is more than the {n} attention layers: L_norope = {n} is used.', { ...e, n: e.L - e.L_conv }));
@@ -189,14 +200,12 @@ export function unsupportedReason(mt, list = UNSUPPORTED_TYPES) {
 // Families whose HF config class defaults tie_word_embeddings to false.
 const UNTIED_BY_DEFAULT = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
-  'smollm3', 'gpt_neox', 'granite', 'starcoder2',
+  'smollm3', 'gpt_neox', 'granite', 'starcoder2', 'gptj', 'codegen', 'phi', 'stablelm',
 ]);
-// Attention and MLP side by side on one input. GPT-NeoX can switch it off.
-const PARALLEL = /^(gptj|gpt_neox|phi|falcon|cohere2?|codegen)$/;
-const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2']);
+const STANDARD_MLP = new Set(['gpt2', 'gpt_neox', 'opt', 'gpt_bigcode', 'gptj', 'starcoder2', 'codegen', 'phi', 'falcon']);
 const GATED_MLP = new Set([
   'llama', 'mistral', 'mixtral', 'qwen2', 'qwen2_moe', 'qwen3', 'qwen3_moe', 'phi3', 'olmo', 'olmo2', 'olmo3', 'exaone4',
-  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid',
+  'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid', 'cohere', 'cohere2', 'stablelm',
 ]);
 
 // Convert a Hugging Face config.json into the calculator's architecture.
@@ -226,8 +235,10 @@ export function fromHFConfig(raw, name) {
   const V = pick('vocab_size');
   if (!d || !L || !n_q || !V) throw new LocError('Config lacks hidden_size, num_hidden_layers, num_attention_heads or vocab_size.');
 
-  // GPT-BigCode (StarCoder) uses multi-query attention unless multi_query is false.
-  const n_kv = mt === 'gpt_bigcode' ? (c.multi_query === false ? n_q : 1) : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
+  // GPT-BigCode (StarCoder) and the first Falcon design use multi-query attention unless multi_query is false.
+  const isFalcon = mt === 'falcon';
+  const oneKV = mt === 'gpt_bigcode' ? c.multi_query !== false : isFalcon && c.multi_query !== false && !c.new_decoder_architecture;
+  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
   let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
   // OPT's learned position table has two extra rows (an offset of 2).
@@ -241,7 +252,7 @@ export function fromHFConfig(raw, name) {
   let tie = c.tie_word_embeddings ?? raw.tie_word_embeddings;
   if (tie == null) {
     tie = !UNTIED_BY_DEFAULT.has(mt);
-    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$|^lfm2/.test(mt)) {
+    if (!UNTIED_BY_DEFAULT.has(mt) && !/^gemma|^gpt2$|^opt$|^lfm2|^falcon$|^cohere2?$/.test(mt)) {
       warnings.push(msg('tie_word_embeddings not set: assumed {tie} (Transformers default).', { tie }));
     }
   }
@@ -255,7 +266,7 @@ export function fromHFConfig(raw, name) {
   const isNeox = mt === 'gpt_neox';
   // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
   const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
-  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d;
+  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim', 'ffn_hidden_size') ?? 4 * d;
   // LFM2 derives its MLP width from block_ff_dim: 2/3 of it, times a multiplier, rounded up to a multiple.
   if (mt === 'lfm2' && c.block_ff_dim) {
     ff = c.block_ff_dim;
@@ -267,7 +278,7 @@ export function fromHFConfig(raw, name) {
     }
   }
   // Activation: names the GLU variant (SwiGLU, GeGLU); it does not change the counts.
-  const actName = String(pick('hidden_act', 'hidden_activation', 'activation_function') ?? 'silu').toLowerCase();
+  const actName = String(pick('hidden_act', 'hidden_activation', 'activation_function', 'activation') ?? (isFalcon ? 'gelu' : 'silu')).toLowerCase();
   const act = /gelu/.test(actName) ? 'gelu' : /relu/.test(actName) ? 'relu' : 'silu';
 
   // Biases.
@@ -275,23 +286,40 @@ export function fromHFConfig(raw, name) {
   let o_bias = Boolean(c.attention_bias);
   let mlp_bias = Boolean(c.mlp_bias);
   if (mt === 'qwen2' || mt === 'qwen2_moe') { qkv_bias = true; o_bias = false; }
-  if (mt === 'gptj') mlp_bias = true;
-  if (isGpt2 || isNeox || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
+  if (mt === 'gptj' || mt === 'codegen') mlp_bias = true;
+  if (isFalcon) qkv_bias = o_bias = mlp_bias = Boolean(c.bias);
+  if (mt === 'stablelm') { qkv_bias = Boolean(c.use_qkv_bias); o_bias = false; }
+  if (isGpt2 || isNeox || mt === 'phi' || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
 
-  // Norms.
-  const norm = isGpt2 || isNeox || isOpt || mt === 'gptj' ? 'layernorm' : 'rmsnorm';
-  const N_norm = /^gemma[23]/.test(mt) ? 4 : mt === 'gptj' ? 1 : 2;
+  const head_bias = /^(gptj|codegen|phi)$/.test(mt);
+
+  // Attention and MLP side by side on one input.
+  const parallel = /^(gptj|codegen|phi|cohere2?)$/.test(mt) || (isNeox && c.use_parallel_residual !== false)
+    || (isFalcon && c.parallel_attn !== false) || (mt === 'stablelm' && c.use_parallel_residual === true);
+
+  // Norms. A parallel block has one norm for both, except GPT-NeoX and Falcon's second design (one each).
+  const norm = isGpt2 || isNeox || isOpt || isFalcon || /^(gptj|codegen|phi|stablelm)$/.test(mt) ? 'layernorm' : /^cohere2?$/.test(mt) ? 'layernorm_w' : 'rmsnorm';
+  const ownNorms = isNeox || (isFalcon && Boolean(c.new_decoder_architecture) && (c.num_ln_in_parallel_attn ?? 2) === 2);
+  const N_norm = /^gemma[23]/.test(mt) ? 4 : parallel && !ownNorms ? 1 : 2;
   // OLMo 2/3 and EXAONE 4 normalize the output of attention and MLP instead of their input.
   const norm_pos = /^(olmo[23]|exaone4)/.test(mt) ? 'post' : 'pre';
-  if (PARALLEL.test(mt) && c.use_parallel_residual !== false && c.parallel_attn !== false) {
-    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other.'));
-  }
-  if (mt === 'gptj') warnings.push(msg('The LM head bias (V values) is not counted.'));
   let qk_norm = 'none';
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || mt === 'exaone4' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2' || mt === 'olmo3') qk_norm = 'full';
+  // One norm per head, each with its own weights: as many weights as a norm over the full projection.
+  if ((mt === 'stablelm' && c.qk_layernorm) || (/^cohere2?$/.test(mt) && c.use_qk_norm)) {
+    qk_norm = 'full';
+    warnings.push(msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'));
+  }
+  if (mt === 'phi' && c.qk_layernorm) warnings.push(msg('QK-norm (qk_layernorm) is not counted.'));
 
   const pos = isGpt2 || isOpt ? 'learned' : 'rope';
+  if (isFalcon && c.alibi) warnings.push(msg('ALiBi positions (a bias on the attention scores) are not supported: the diagrams show RoPE. The counts are not affected.'));
+
+  // RoPE on the first values of each head only: as a share of the head, or as a number of values.
+  const share = isNeox ? c.rotary_pct ?? c.rope_parameters?.partial_rotary_factor ?? 0.25
+    : mt === 'phi' || mt === 'stablelm' ? c.partial_rotary_factor ?? c.rope_parameters?.partial_rotary_factor ?? (mt === 'phi' ? 0.5 : 0.25) : 1;
+  const rope_dim = mt === 'gptj' || mt === 'codegen' ? posInt(c.rotary_dim) : share > 0 && share < 1 ? Math.floor(d_h * share) : 0;
 
   // SmolLM3 skips RoPE in some layers: a 0 in no_rope_layers, by default every 4th layer.
   let L_norope = 0;
@@ -301,7 +329,7 @@ export function fromHFConfig(raw, name) {
   }
 
   // Constant multipliers: no parameters, but they are steps of the forward pass.
-  const scaling = mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
+  const scaling = /^cohere2?$/.test(mt) && c.logit_scale !== 1 ? 'logits' : mt === 'gemma2' ? 'caps' : /^gemma(3|3_text)?$/.test(mt) ? 'emb' : 'none';
   const q_scale = /^gemma[23]/.test(mt) && posInt(c.query_pre_attn_scalar) !== d_h ? posInt(c.query_pre_attn_scalar) : 0;
   const rs = c.rope_scaling ?? c.rope_parameters;
   if (isMla && Number(rs?.mscale_all_dim) > 0 && Number(rs.factor) > 1) {
@@ -316,8 +344,8 @@ export function fromHFConfig(raw, name) {
   if (sw && sw < P) {
     if (Array.isArray(c.layer_types)) {
       L_swa = c.layer_types.filter((t) => t === 'sliding_attention').length;
-    } else if (c.sliding_window_pattern) {
-      L_swa = L - Math.floor(L / c.sliding_window_pattern);
+    } else if (c.sliding_window_pattern || mt === 'cohere2') {
+      L_swa = L - Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
     } else if (/^qwen2/.test(mt) && c.max_window_layers != null) {
       // Qwen2: layers from max_window_layers on use the window, and only with use_sliding_window.
       L_swa = c.use_sliding_window ? Math.max(0, L - c.max_window_layers) : 0;
@@ -328,6 +356,9 @@ export function fromHFConfig(raw, name) {
     }
     if (L_swa > 0) W = sw;
   }
+
+  // Command R7B (Cohere 2) rotates Q and K only in its sliding-window layers.
+  if (mt === 'cohere2') L_norope = Array.isArray(c.layer_types) ? c.layer_types.filter((x) => x === 'full_attention').length : Math.floor(L / (posInt(c.sliding_window_pattern) || 4));
 
   // Short convolutions (LFM2): layers listed as "conv" in layer_types, or all but full_attn_idxs.
   let L_conv = 0;
@@ -391,7 +422,7 @@ export function fromHFConfig(raw, name) {
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
-    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp, scaling, q_scale, L_norope, parallel, head_bias, rope_dim,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }
@@ -411,6 +442,9 @@ export function explainHFCount(arch, hf, ours, { multimodal = false } = {}) {
   }
   if (hf - ours === arch.L * arch.P * arch.P) {
     return { note: msg('safetensors also stores L causal-mask buffers of P × P values, which are not parameters'), unexplained: 0 };
+  }
+  if (arch.rope_dim > 0 && hf - ours === arch.L * (arch.P * arch.P + Math.floor(arch.rope_dim / 2))) {
+    return { note: msg('safetensors also stores causal-mask buffers (P × P) and RoPE inv_freq buffers for every layer, which are not parameters'), unexplained: 0 };
   }
   return { note: null, unexplained: hf - ours };
 }

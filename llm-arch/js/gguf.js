@@ -91,7 +91,7 @@ export function parseGGUF(buf) {
 
 // Tensor names the formulas cover (llama.cpp naming).
 // token_embd_norm is LFM2's final norm. MLA: attn_q_a/q_b/kv_a_mqa/kv_b (or kv_b split into k_b and v_b).
-const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|attn_q_a|attn_q_a_norm|attn_q_b|attn_kv_a_mqa|attn_kv_a_norm|attn_kv_b|attn_k_b|attn_v_b|shortconv\.(in_proj|conv|out_proj)|exp_probs_b|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
+const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(weight|bias)$|^blk\.\d+\.(attn_norm|attn_norm_2|ffn_norm|post_attention_norm|post_ffw_norm|attn_q|attn_k|attn_v|attn_qkv|attn_output|attn_q_norm|attn_k_norm|attn_q_a|attn_q_a_norm|attn_q_b|attn_kv_a_mqa|attn_kv_a_norm|attn_kv_b|attn_k_b|attn_v_b|shortconv\.(in_proj|conv|out_proj)|exp_probs_b|ffn_gate|ffn_up|ffn_down|ffn_gate_inp|ffn_(gate|up|down)_(exps|shexp))\.(weight|bias)$/;
 const numel = (t) => t.shape.reduce((a, b) => a * b, 1);
 const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
@@ -141,9 +141,14 @@ export function archFromGGUF({ kv, tensors }, name) {
 
   const qn = any('attn_q_norm.weight');
   const qk_norm = !qn ? 'none' : numel(qn) === d_h ? 'per_head' : 'full';
-  const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : 'rmsnorm';
+  const norm = has('blk.0.attn_norm.bias') ? 'layernorm' : /^(command-r|cohere2)$/.test(a) ? 'layernorm_w' : 'rmsnorm';
   // Block norms only: QK-norm and the MLA latent norms belong to the attention formula.
-  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm\.weight$/.test(t.name) && !/attn_(q|k|q_a|kv_a)_norm/.test(t.name)).length;
+  const N_norm = tensors.filter((t) => /^blk\.0\.\w*norm(_2)?\.weight$/.test(t.name) && !/attn_(q|k|q_a|kv_a)_norm/.test(t.name)).length;
+
+  // Not in the header, except for GPT-NeoX: families whose attention and MLP run side by side in llama.cpp.
+  const parallel = a === 'gptneox' ? get('use_parallel_residual') !== false
+    : a === 'stablelm' ? !has('blk.0.ffn_norm.weight') : /^(falcon|phi2|command-r|cohere2|gptj|codegen)$/.test(a);
+  const ropeDim = /^(gptneox|stablelm|phi2|gptj|codegen)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
 
   const up = T['blk.0.ffn_up.weight'];
   const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
@@ -178,9 +183,10 @@ export function archFromGGUF({ kv, tensors }, name) {
     pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
     // Not in the header: steps these families run by definition, as llama.cpp hard-codes them.
-    scaling: a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
+    scaling: /^(command-r|cohere2)$/.test(a) ? 'logits' : a === 'gemma2' ? 'caps' : /^gemma3?$/.test(a) ? 'emb' : 'none',
     q_scale: (a === 'gemma2' && L === 46) || (a === 'gemma3' && L === 62) ? d / n_q : 0, // the 27B models
-    L_norope: a === 'smollm3' ? Math.floor(L / 4) : 0,
+    L_norope: a === 'smollm3' || a === 'cohere2' ? Math.floor(L / 4) : 0,
+    parallel, head_bias: has('output.bias'), rope_dim: ropeDim < d_h ? ropeDim : 0,
   });
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);

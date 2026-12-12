@@ -2,7 +2,7 @@
 // Every fact drawn here is also listed as a number in the results table.
 
 import { t } from './i18n.js';
-import { mlpName as glu, normSlots } from './engine.js';
+import { mlpName as glu, normSlots, normName as normOf } from './engine.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -39,7 +39,7 @@ export function archDiagram(a) {
     return top;
   };
   const normBox = (x, w, text) => box(x, w, 30, PARAM_SLOTS.norm, text);
-  const normName = a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
+  const normName = normOf(a);
 
   center(y + 12, t('token ids'));
   y += 16;
@@ -56,7 +56,7 @@ export function archDiagram(a) {
   y += 34;
   const bx = pad + 12;
   const at = normSlots(a);
-  if (at.preAttn) { normBox(bx, inner, t(a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
+  if (at.preAttn) { normBox(bx, inner, t(a.parallel && !at.preMlp ? '{norm} (shared by attention and MLP)' : a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
   // Token mixing: short convolutions in L_conv layers, attention in the rest (LFM2 hybrids).
   const L_att = a.L - a.L_conv;
@@ -100,6 +100,7 @@ export function archDiagram(a) {
   }
   y += GAP;
   if (at.postAttn) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
+  if (a.parallel) { center(y + 4, t('in parallel, on the same input')); y += 16; }
   if (at.preMlp) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
   const mlpName = a.mlp === 'gated' ? t('Gated MLP ({name})', { name: glu(a) }) : `MLP (${glu(a)})`;
