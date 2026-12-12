@@ -208,12 +208,22 @@ const GATED_MLP = new Set([
   'smollm3', 'gemma', 'gemma2', 'gemma3', 'gemma3_text', 'granite', 'granitemoehybrid', 'cohere', 'cohere2', 'stablelm',
 ]);
 
+// What the diagrams leave out or simplify, said for both config.json and GGUF imports.
+export const NOTES = {
+  qkNormPerHead: () => msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'),
+  yarn: () => msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'),
+  granite: () => msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'),
+};
+
 // Convert a Hugging Face config.json into the calculator's architecture.
 // Returns { arch, warnings }. Throws for architectures the calculator cannot express.
 export function fromHFConfig(raw, name) {
   const warnings = [];
-  const c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
+  let c = raw.text_config ? { ...raw.text_config, model_type: raw.text_config.model_type ?? raw.model_type } : raw;
   if (raw.text_config) warnings.push(msg('Multimodal config: only the text model (text_config) is counted.'));
+  // Falcon before it joined Transformers: same model, older names (7B, then 40B).
+  if (c.model_type === 'RefinedWebModel') c = { ...c, model_type: 'falcon' };
+  if (c.model_type === 'RefinedWeb') c = { ...c, model_type: 'falcon', new_decoder_architecture: true, num_kv_heads: c.num_kv_heads ?? c.n_head_kv };
   // model_type is untrusted text (pasted configs): bounded before it appears in any message.
   const mt = cleanText(typeof c.model_type === 'string' ? c.model_type : '', '');
 
@@ -238,7 +248,7 @@ export function fromHFConfig(raw, name) {
   // GPT-BigCode (StarCoder) and the first Falcon design use multi-query attention unless multi_query is false.
   const isFalcon = mt === 'falcon';
   const oneKV = mt === 'gpt_bigcode' ? c.multi_query !== false : isFalcon && c.multi_query !== false && !c.new_decoder_architecture;
-  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? n_q;
+  const n_kv = oneKV ? 1 : mt === 'gpt_bigcode' ? n_q : pick('num_key_value_heads', 'num_kv_heads') ?? (mt === 'stablelm' ? 4 : n_q);
   const d_h = pick('head_dim') ?? Math.round(d / n_q);
   let P = pick('max_position_embeddings', 'n_positions', 'n_ctx') ?? 4096;
   // OPT's learned position table has two extra rows (an offset of 2).
@@ -266,7 +276,9 @@ export function fromHFConfig(raw, name) {
   const isNeox = mt === 'gpt_neox';
   // Granite 4.0 puts its dense MLP in shared_intermediate_size when it has no experts.
   const graniteDense = mt === 'granitemoehybrid' && !pick('num_local_experts');
-  let ff = (graniteDense ? c.shared_intermediate_size : undefined) ?? pick('intermediate_size', 'n_inner', 'ffn_dim', 'ffn_hidden_size') ?? 4 * d;
+  let ff = (graniteDense ? c.shared_intermediate_size : undefined)
+    // Falcon, GPT-J and CodeGen do not read intermediate_size.
+    ?? (isFalcon ? c.ffn_hidden_size : /^(gptj|codegen)$/.test(mt) ? c.n_inner : pick('intermediate_size', 'n_inner', 'ffn_dim')) ?? 4 * d;
   // LFM2 derives its MLP width from block_ff_dim: 2/3 of it, times a multiplier, rounded up to a multiple.
   if (mt === 'lfm2' && c.block_ff_dim) {
     ff = c.block_ff_dim;
@@ -290,6 +302,7 @@ export function fromHFConfig(raw, name) {
   if (isFalcon) qkv_bias = o_bias = mlp_bias = Boolean(c.bias);
   if (mt === 'stablelm') { qkv_bias = Boolean(c.use_qkv_bias); o_bias = false; }
   if (isGpt2 || isNeox || mt === 'phi' || (isOpt && c.enable_bias !== false)) { qkv_bias = true; o_bias = true; mlp_bias = true; }
+  if (isNeox && c.attention_bias === false) qkv_bias = o_bias = false;
 
   const head_bias = /^(gptj|codegen|phi)$/.test(mt);
 
@@ -309,7 +322,7 @@ export function fromHFConfig(raw, name) {
   // One norm per head, each with its own weights: as many weights as a norm over the full projection.
   if ((mt === 'stablelm' && c.qk_layernorm) || (/^cohere2?$/.test(mt) && c.use_qk_norm)) {
     qk_norm = 'full';
-    warnings.push(msg('QK-norm: every head has a LayerNorm with its own weights; the graph draws one norm over all heads, with the same number of weights.'));
+    warnings.push(NOTES.qkNormPerHead());
   }
   if (mt === 'phi' && c.qk_layernorm) warnings.push(msg('QK-norm (qk_layernorm) is not counted.'));
 
@@ -319,7 +332,7 @@ export function fromHFConfig(raw, name) {
   // RoPE on the first values of each head only: as a share of the head, or as a number of values.
   const share = isNeox ? c.rotary_pct ?? c.rope_parameters?.partial_rotary_factor ?? 0.25
     : mt === 'phi' || mt === 'stablelm' ? c.partial_rotary_factor ?? c.rope_parameters?.partial_rotary_factor ?? (mt === 'phi' ? 0.5 : 0.25) : 1;
-  const rope_dim = mt === 'gptj' || mt === 'codegen' ? posInt(c.rotary_dim) : share > 0 && share < 1 ? Math.floor(d_h * share) : 0;
+  const rope_dim = mt === 'gptj' || mt === 'codegen' ? posInt(c.rotary_dim === undefined ? 64 : c.rotary_dim) : share > 0 && share < 1 ? Math.floor(d_h * share) : 0;
 
   // SmolLM3 skips RoPE in some layers: a 0 in no_rope_layers, by default every 4th layer.
   let L_norope = 0;
@@ -333,9 +346,9 @@ export function fromHFConfig(raw, name) {
   const q_scale = /^gemma[23]/.test(mt) && posInt(c.query_pre_attn_scalar) !== d_h ? posInt(c.query_pre_attn_scalar) : 0;
   const rs = c.rope_scaling ?? c.rope_parameters;
   if (isMla && Number(rs?.mscale_all_dim) > 0 && Number(rs.factor) > 1) {
-    warnings.push(msg('YaRN also multiplies the attention scores by a constant, which the operation graph does not draw.'));
+    warnings.push(NOTES.yarn());
   }
-  if (/^granite/.test(mt)) warnings.push(msg('Granite multiplies the embedding, attention scores, residual adds and logits by constants, which the operation graph does not draw.'));
+  if (/^granite/.test(mt)) warnings.push(NOTES.granite());
 
   // Sliding-window attention.
   let W = 0;

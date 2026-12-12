@@ -254,7 +254,7 @@ test('GGUF header: architecture and exact parameter count from the tensor list',
   // A fused QKV tensor of the right width raises no warning; a wrong width does.
   const fused = (w) => ggufBytes({ 'general.architecture': 'toy', 'toy.block_count': 1, 'toy.attention.head_count': 4, 'toy.attention.head_count_kv': 2, 'toy.attention.key_length': dh },
     [['token_embd.weight', [d, V]], ['blk.0.attn_qkv.weight', [d, w]]]);
-  assert.deepEqual(archFromGGUF(parseGGUF(fused(8 * dh)), 'ok').warnings, []);
+  assert.ok(!archFromGGUF(parseGGUF(fused(8 * dh)), 'ok').warnings.some((w) => /Fused/.test(String(w))));
   assert.match(String(archFromGGUF(parseGGUF(fused(7 * dh)), 'bad').warnings[0]), /Fused QKV/);
   assert.equal(pickGGUF(['m-Q4_K_M.gguf', 'm-BF16-00001-of-00002.gguf', 'm-BF16-00002-of-00002.gguf', 'mmproj-F16.gguf']), 'm-BF16-00001-of-00002.gguf');
 });
@@ -727,4 +727,173 @@ test('parallel blocks: import of every family matches the parameter count of its
   assert.ok(!seq.parallel && notes.some((n) => /drawn one after the other/.test(String(n))));
   assert.equal(compute(normalizeArch(mixed), sc()).totals.params, 1170340608);
   assert.ok(archTags(preset('Phi-2 2.7B'))['Block × L'].some((x) => x.text === 'parallel'));
+});
+
+// The connections of a drawn graph, read back from the picture: the boxes every wire leaves and reaches.
+// Wires that meet (an end of one lies on the other) are one net; wires that only cross are not.
+function connections(svg, drawn) {
+  const boxes = drawn.filter((s) => s.box).map((s) => ({ id: `${s.part}.${s.id}`, box: s.box }));
+  const inside = ([x, y], { box: [l, t, r, b] }, tol) => x >= l - tol && x <= r + tol && y >= t - tol && y <= b + tol;
+  let wires = []; // straight pieces, in the direction they are drawn; first / last: an end of the whole wire
+  for (const [, d] of svg.matchAll(/<path d="([^"]+)" class="o-(?:w|stream)"/g)) {
+    for (const line of d.split('M').filter(Boolean)) {
+      const pts = [];
+      for (const [, op, n, m] of `M${line}`.matchAll(/([MLVH])\s*(-?[\d.]+)(?:\s+(-?[\d.]+))?/g)) {
+        const at = pts.at(-1);
+        pts.push(op === 'V' ? [at[0], +n] : op === 'H' ? [+n, at[1]] : [+n, +m]);
+      }
+      pts.slice(1).forEach((q, i) => wires.push({ p: pts[i], q, first: i === 0, last: i === pts.length - 2 }));
+    }
+  }
+  // The residual stream runs through its + signs: each ends one net and starts the next.
+  for (const { box: [l, t, r, b] } of boxes) {
+    wires = wires.flatMap((w) => (w.p[0] === w.q[0] && w.p[0] > l && w.p[0] < r && w.p[1] < t && w.q[1] > b
+      ? [{ ...w, q: [w.p[0], t], last: true }, { ...w, p: [w.p[0], b], first: true }] : [w]));
+  }
+  const on = ([x, y], { p, q }) => x >= Math.min(p[0], q[0]) - 0.5 && x <= Math.max(p[0], q[0]) + 0.5 && y >= Math.min(p[1], q[1]) - 0.5 && y <= Math.max(p[1], q[1]) + 0.5;
+  // Across the border of a group a wire is drawn in two parts, a few pixels apart.
+  const meets = (v, w) => v.last && w.first && v.q[0] === w.p[0] && Math.abs(v.q[1] - w.p[1]) <= 4;
+  const net = wires.map((_, i) => i);
+  const find = (i) => (net[i] === i ? i : (net[i] = find(net[i])));
+  wires.forEach((v, i) => wires.forEach((w, j) => { if (i !== j && (on(v.p, w) || on(v.q, w) || meets(v, w))) net[find(i)] = find(j); }));
+  const nets = new Map();
+  wires.forEach((w, i) => {
+    const n = nets.get(find(i)) ?? { from: new Set(), to: new Set() };
+    nets.set(find(i), n);
+    for (const b of boxes) {
+      if (w.first && inside(w.p, b, 3)) n.from.add(b.id);
+      if (w.last && inside(w.q, b, 3)) n.to.add(b.id);
+    }
+  });
+  return [...new Set([...nets.values()].flatMap((n) => [...n.to].flatMap((to) => [...n.from].map((from) => `${from} > ${to}`))))].sort();
+}
+
+test('operation graph: the wires of the picture connect what the steps say', async () => {
+  const { opGraph, GROUPS } = await import('../js/opgraph.js');
+  const { forwardPass } = await import('../js/steps.js');
+  for (const arch of graphArchs()) {
+    const { arch: a } = compute(arch, sc());
+    const { svg, drawn } = opGraph(a, { open: new Set(GROUPS) });
+    const boxed = new Set(drawn.filter((s) => s.box).map((s) => `${s.part}.${s.id}`));
+    const { input, stages, head, mtp } = forwardPass(a);
+    const want = new Set();
+    let x = `input.${input.at(-1).id}`; // what the stream holds: the embedding, then the last + drawn on it
+    for (const [part, steps] of [['input', input], ...stages.flat().map((k) => [k.part, k.steps]), ['head', head], ['mtp', mtp]]) {
+      const byId = new Map(steps.map((s) => [s.id, s]));
+      // A step that is only a label on a wire (one head, a slice) passes on what it reads.
+      const sources = (id) => (id === 'x' ? (part === 'mtp' ? [] : [x]) : boxed.has(`${part}.${id}`) ? [`${part}.${id}`] : byId.get(id).from.flatMap(sources));
+      for (const s of steps) if (boxed.has(`${part}.${s.id}`)) for (const from of s.from.flatMap(sources)) want.add(`${from} > ${part}.${s.id}`);
+      if (stages.flat().some((k) => k.steps === steps)) x = `${part}.${steps.at(-1).id}`;
+    }
+    assert.deepEqual(connections(svg, drawn), [...want].sort(), arch.name);
+    assert.equal(/>same input /.test(svg), a.parallel, `${arch.name}: label of the rail`);
+  }
+});
+
+test('forward pass as data: what every step reads, as in the reference modeling code', async () => {
+  const { forwardPass } = await import('../js/steps.js');
+  // Written by hand, like the order of operations above. step<inputs
+  const heads = 'scores<q_h+k_h scale<scores mask<scale softmax<mask mix<softmax+v_h';
+  const split = 'q_h<q_rope k_h<k_cache v_h<v_cache';
+  const gqa = 'concat_g<mix concat<concat_g o<concat';
+  const rope = 'q_rope<q k_rope<k k_cache<k_rope v_cache<v';
+  const qkv = (x) => `q<${x} k<${x} v<${x}`;
+  const glu = (x) => `gate<${x} up<${x} act<gate glu<act+up down<glu`;
+  const experts = `pre<x router<pre score<router topk<score ${glu('pre')} sum<topk+down`;
+  const want = {
+    'GPT-2 124M': { input: 'ids< emb<ids pos_ids< pos<pos_ids emb_pos<emb+pos', attention: `pre<x ${qkv('pre')} k_cache<k v_cache<v q_h<q k_h<k_cache v_h<v_cache ${heads} concat<mix o<concat add<x+o`, dense: 'pre<x up<pre act<up down<act add<x+down' },
+    'Llama 3.1 8B': { attention: `pre<x ${qkv('pre')} ${rope} ${split} ${heads} ${gqa} add<x+o`, dense: `pre<x ${glu('pre')} add<x+down`, head: 'final_norm<x head<final_norm probs<head' },
+    'Qwen3 8B': { attention: `pre<x ${qkv('pre')} q_norm<q k_norm<k q_rope<q_norm k_rope<k_norm k_cache<k_rope v_cache<v ${split} ${heads} ${gqa} add<x+o` },
+    'OLMo 2 7B': { attention: `${qkv('x')} q_norm<q k_norm<k q_rope<q_norm k_rope<k_norm k_cache<k_rope v_cache<v ${split} ${heads} concat<mix o<concat post<o add<x+post`, dense: `${glu('x')} post<down add<x+post` },
+    'Gemma 2 9B': { attention: `pre<x ${qkv('pre')} ${rope} ${split} ${heads.replace('mask<scale', 'cap<scale mask<cap')} ${gqa} post<o add<x+post`, head: 'final_norm<x head<final_norm logit_cap<head probs<logit_cap' },
+    'Mixtral 8x7B': { moe: `${experts} add<x+sum` },
+    'LFM2 8B-A1B': { conv: 'pre<x in<pre B<in C<in X<in bx<B+X state<bx conv<state cbx<conv+C out<cbx add<x+out', moe: `${experts} add<x+sum` },
+    'DeepSeek-V3 671B': {
+      mla: `pre<x q_a<pre q_norm<q_a q<q_norm q_rope<q kv_a<pre k_r<kv_a latent<kv_a k_rope<k_r kv_norm<latent k_cache<k_rope v_cache<kv_norm kv_b<v_cache k_n<kv_b v<kv_b k<k_n+k_cache q_h<q_rope k_h<k v_h<v ${heads} concat<mix o<concat add<x+o`,
+      moe: `${experts} shared<pre plus<sum+shared add<x+plus`,
+      mtp: 'next_ids< emb<next_ids x_norm<x emb_norm<emb join<x_norm+emb_norm proj<join block<proj norm<block head<norm',
+    },
+    'Pythia 6.9B': { parallel: `pre<x ${qkv('pre')} ${rope} ${split} ${heads} concat<mix o<concat pre_mlp<x up<pre_mlp act<up down<act add<x+o add_mlp<add+down` },
+    'Phi-2 2.7B': { parallel: `pre<x ${qkv('pre')} ${rope} ${split} ${heads} concat<mix o<concat up<pre act<up down<act add<x+o add_mlp<add+down` },
+    'Command R 35B': { parallel: `pre<x ${qkv('pre')} ${rope} ${split} ${heads} ${gqa} ${glu('pre')} add<x+o add_mlp<add+down`, head: 'final_norm<x head<final_norm logit_scale<head probs<logit_scale' },
+  };
+  for (const [name, parts] of Object.entries(want)) {
+    const pass = forwardPass(compute(normalizeArch(preset(name)), sc()).arch);
+    const got = { input: pass.input, head: pass.head, mtp: pass.mtp, ...Object.fromEntries(pass.stages.flat().map((k) => [k.part, k.steps])) };
+    for (const [part, text] of Object.entries(parts)) assert.deepEqual(got[part].map((s) => `${s.id}<${s.from.join('+')}`).sort(), text.split(' ').sort(), `${name}: ${part}`);
+  }
+});
+
+test('GGUF: parallel families by name and tensors, a warning for families that were not checked', async () => {
+  const { archFromGGUF } = await import('../js/gguf.js');
+  const [d, V, L, ff] = [16, 32, 8, 64];
+  // A small header: `norms` are block norms, `bias` puts a bias on every norm.
+  const load = (a, { norms, bias = true, fused = false, n_kv = 4, gated = false, qk = false, out = [], kv = {} }) => {
+    const tensors = [['token_embd.weight', [d, V]], ['output_norm.weight', [d]], ...(bias ? [['output_norm.bias', [d]]] : []), ...out];
+    for (let l = 0; l < L; l++) {
+      const b = `blk.${l}`;
+      for (const n of norms) tensors.push([`${b}.${n}.weight`, [d]], ...(bias ? [[`${b}.${n}.bias`, [d]]] : []));
+      if (fused) tensors.push([`${b}.attn_qkv.weight`, [d, (4 + 2 * n_kv) * 4]]);
+      else tensors.push([`${b}.attn_q.weight`, [d, d]], [`${b}.attn_k.weight`, [d, 4 * n_kv]], [`${b}.attn_v.weight`, [d, 4 * n_kv]]);
+      if (qk) tensors.push([`${b}.attn_q_norm.weight`, [4, 4]], [`${b}.attn_k_norm.weight`, [4, n_kv]]);
+      tensors.push([`${b}.attn_output.weight`, [d, d]], [`${b}.ffn_up.weight`, [d, ff]], [`${b}.ffn_down.weight`, [ff, d]], ...(gated ? [[`${b}.ffn_gate.weight`, [d, ff]]] : []));
+    }
+    const meta = { block_count: L, embedding_length: d, 'attention.head_count': 4, 'attention.head_count_kv': n_kv, feed_forward_length: ff, ...kv };
+    const m = archFromGGUF({ kv: { 'general.architecture': a, ...Object.fromEntries(Object.entries(meta).map(([k, v]) => [`${a}.${k}`, v])) }, tensors: tensors.map(([name, shape]) => ({ name, shape })) }, a);
+    assert.equal(compute(m.arch, sc()).totals.params, m.params, `${a}: count`);
+    assert.deepEqual(m.extra, [], `${a}: every tensor is known`);
+    return { ...m, said: m.warnings.map(String).join(' ') };
+  };
+  const is = ({ arch, said }, want, warns = null) => {
+    assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, arch[k]])), want, arch.name);
+    if (warns) assert.match(said, warns); else assert.equal(said, '', arch.name);
+  };
+  const head = [['output.weight', [d, V]]];
+  is(load('falcon', { norms: ['attn_norm'], fused: true, n_kv: 1 }), { parallel: true, N_norm: 1, norm: 'layernorm', n_kv: 1, act: 'gelu', mlp: 'standard' });
+  is(load('falcon', { norms: ['attn_norm', 'attn_norm_2'], fused: true, n_kv: 2 }), { parallel: true, N_norm: 2 });
+  is(load('phi2', { norms: ['attn_norm'], out: [...head, ['output.bias', [V]]], kv: { 'rope.dimension_count': 2 } }), { parallel: true, N_norm: 1, head_bias: true, tie: false, rope_dim: 2 });
+  const neox = { norms: ['attn_norm', 'ffn_norm'], fused: true, out: head };
+  is(load('gptneox', { ...neox, kv: { use_parallel_residual: true, 'rope.dimension_count': 1 } }), { parallel: true, N_norm: 2, rope_dim: 1, head_bias: false });
+  is(load('gptneox', { ...neox, kv: { use_parallel_residual: false } }), { parallel: false, N_norm: 2 });
+  const cohere = { norms: ['attn_norm'], bias: false, gated: true, n_kv: 2 };
+  is(load('command-r', cohere), { parallel: true, N_norm: 1, norm: 'layernorm_w', scaling: 'logits', L_norope: 0, tie: true, qk_norm: 'none' });
+  is(load('command-r', { ...cohere, qk: true }), { parallel: true, qk_norm: 'full' }, /every head has a LayerNorm/);
+  is(load('cohere2', cohere), { parallel: true, norm: 'layernorm_w', scaling: 'logits', L_norope: 2 });
+  is(load('stablelm', { norms: ['attn_norm'], gated: true, qk: true, out: head }), { parallel: true, N_norm: 1, qk_norm: 'full' }, /every head has a LayerNorm/);
+  is(load('stablelm', { norms: ['attn_norm', 'ffn_norm'], gated: true, out: head }), { parallel: false, N_norm: 2, norm: 'layernorm' });
+  // Sequential and checked: nothing to say. Not checked: the count is right, but the order is a guess.
+  is(load('llama', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false, norm: 'rmsnorm' });
+  is(load('granite', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false }, /Granite multiplies/);
+  is(load('newfamily', { norms: ['attn_norm', 'ffn_norm'], bias: false, gated: true }), { parallel: false }, /^Unknown GGUF family "newfamily"[^]*still wrong\.$/);
+  is(load('plamo', { norms: ['attn_norm'], bias: false, gated: true, out: head }), { parallel: false, N_norm: 1 }, /Unknown GGUF family "plamo"[^]*One norm per layer/);
+});
+
+test('parallel families: defaults of missing keys, older names, notes in the overview', async () => {
+  const { archDiagram } = await import('../js/viz.js');
+  const base = { vocab_size: 100, num_hidden_layers: 8, hidden_size: 1024, num_attention_heads: 8, intermediate_size: 300, tie_word_embeddings: false };
+  const arch = (c) => fromHFConfig({ ...base, ...c }).arch;
+  const old = { vocab_size: 100, n_embd: 1024, n_layer: 8, n_head: 8 };
+  // The class defaults of HF Transformers.
+  assert.equal(fromHFConfig({ model_type: 'gptj', ...old }).arch.rope_dim, 64);
+  assert.equal(fromHFConfig({ model_type: 'codegen', ...old, rotary_dim: 32 }).arch.rope_dim, 32);
+  assert.deepEqual([arch({ model_type: 'stablelm' }).n_kv, arch({ model_type: 'stablelm' }).rope_dim, arch({ model_type: 'phi' }).rope_dim], [4, 32, 64]);
+  assert.equal(arch({ model_type: 'gpt_neox' }).rope_dim, 32);
+  // Transformers 5 moves the share of the head into rope_parameters.
+  for (const model_type of ['gpt_neox', 'phi', 'stablelm']) assert.equal(arch({ model_type, rope_parameters: { partial_rotary_factor: 0.75 } }).rope_dim, 96, model_type);
+  // Falcon, GPT-J and CodeGen do not read intermediate_size.
+  for (const model_type of ['falcon', 'gptj', 'codegen']) assert.equal(arch({ model_type }).ff, 4096, model_type);
+  const bare = arch({ model_type: 'gpt_neox', attention_bias: false });
+  assert.deepEqual([bare.qkv_bias, bare.o_bias, bare.mlp_bias], [false, false, true]);
+  const cohere = fromHFConfig({ ...base, model_type: 'cohere', use_qk_norm: true });
+  assert.equal(cohere.arch.qk_norm, 'full');
+  assert.ok(cohere.warnings.some((w) => /every head has a LayerNorm/.test(String(w))));
+  // Falcon under the names it had before it joined Transformers: totals of the 7B and the 40B.
+  const rw = { vocab_size: 65024, alibi: false, bias: false, parallel_attn: true };
+  const total = (c) => { const { arch: a, warnings } = fromHFConfig({ ...rw, ...c }); assert.deepEqual(warnings.map(String).filter((w) => /Unknown/.test(w)), []); return [a.N_norm, a.n_kv, compute(a, sc()).totals.params]; };
+  assert.deepEqual(total({ model_type: 'RefinedWebModel', hidden_size: 4544, n_layer: 32, n_head: 71, multi_query: true }), [1, 1, 6921720704]);
+  assert.deepEqual(total({ model_type: 'RefinedWeb', hidden_size: 8192, n_layer: 60, n_head: 128, n_head_kv: 8 }), [2, 8, 41303293952]);
+  const says = (name) => ['in parallel, on the same input', '(shared by attention and MLP)', 'with a bias'].map((s) => archDiagram(preset(name)).includes(s));
+  assert.deepEqual(says('Phi-2 2.7B'), [true, true, true]);
+  assert.deepEqual(says('Pythia 6.9B'), [true, false, false]);
+  assert.deepEqual(says('Llama 3.1 8B'), [false, false, false]);
 });

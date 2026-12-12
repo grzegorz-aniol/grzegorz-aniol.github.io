@@ -130,7 +130,7 @@ export function archDiagram(a) {
 
   normBox(pad, W - 2 * pad, t('Final {norm}', { norm: normName }));
   arrow();
-  box(pad, W - 2 * pad, boxH(1), a.tie ? PARAM_SLOTS.emb : PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
+  box(pad, W - 2 * pad, boxH(1), a.tie ? PARAM_SLOTS.emb : PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}${a.head_bias ? `, ${t('with a bias')}` : ''}`], a.tie);
   arrow();
   center(y + 10, t('next-token logits'));
   y += 18;

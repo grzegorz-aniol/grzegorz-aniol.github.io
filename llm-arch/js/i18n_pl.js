@@ -683,4 +683,7 @@ export const PL = {
   "the MLP was given the input of the block, not this sum": "MLP dostało wejście bloku, a nie tę sumę",
   "blocks, attention and MLP in parallel": "bloki, atencja i MLP równolegle",
   "logits are multiplied by a constant, logit_scale in the config": "logity są mnożone przez stałą, logit_scale w configu",
+  "Unknown GGUF family \"{a}\": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.": "Nieznana rodzina GGUF „{a}”: rozmiary pochodzą z pliku, ale kolejność operacji, normy i stałe mnożniki przyjęto jak w Llamie. Liczba parametrów może być dokładna, a diagramy mimo to błędne.",
+  "One norm per layer usually means attention and MLP in parallel: check the field \"Attention and MLP in parallel\".": "Jedna norma na warstwę zwykle oznacza równoległą atencję i MLP: sprawdź pole „Atencja i MLP równolegle”.",
+  "with a bias": "z biasem",
 };

@@ -69,7 +69,12 @@ This file is the contract: a change that breaks a requirement below is a regress
   with a norm for each, GPT-J, CodeGen, Phi, Cohere 1 and 2, Falcon 7B / 11B and StableLM 2 12B with one
   norm for both. Their details: LM head bias (`head_bias`: GPT-J, CodeGen, Phi), LayerNorm without bias
   (Cohere), RoPE on part of each head (`rope_dim`), logits × constant (Cohere), no RoPE in the full-attention
-  layers of Cohere 2. ALiBi is not supported (warning).
+  layers of Cohere 2. ALiBi is not supported (warning). Falcon's older names `RefinedWebModel` (7B) and
+  `RefinedWeb` (40B) load as `falcon`.
+  A GGUF header does not say whether a block is parallel or which constants apply, so families whose order
+  of operations was checked are listed (`CHECKED` in `gguf.js`). Any other loads with a warning, also when
+  the parameter count is exact (Cohere 2 MoE, PLaMo); with one norm per layer it points to the field
+  `parallel`. Notes on what the diagrams simplify are shared by both imports (`NOTES` in `model.js`).
 - R8. Parameter counts of all presets equal the Hub safetensors count exactly, or differ only by a
   documented storage artefact (tied LM head stored twice; GPT-2 causal-mask buffers; MLA RoPE
   `inv_freq` buffers of d_rope values per layer, as in Moonlight; both kinds of buffers in GPT-NeoX). Tested. Presets: GPT-2, Llama 3.2 1B,
@@ -119,7 +124,8 @@ This file is the contract: a change that breaks a requirement below is a regress
     MoE, experts, MTP) start closed, open on click, Enter or Space, for both models at once; "Open all" and
     "Close all". Focus stays on the button after a redraw.
   - Tests check that every step of R33 is drawn exactly once, with groups open or closed, and never above
-    the steps it reads. No label may overlap another, sit on a wire or leave the graph (checked in Chrome).
+    the steps it reads. With all groups open they also read the wires back from the SVG and compare what
+    each box is connected to with the data, so a wire from the wrong place fails. No label may overlap another, sit on a wire or leave the graph (checked in Chrome).
 - R33. The forward pass is data (`forwardPass` in `steps.js`), and the operation graph only places it. Each
   step has an operation, the steps it reads, an output shape and its parameters. A block is a list of stages
   (token mixing, then the MLP); a stage holds one or more kinds of layer with their share of the L layers.
@@ -127,7 +133,7 @@ This file is the contract: a change that breaks a requirement below is a regress
   preset and a set of odd variants: shapes fit from step to step (`OPS` has one rule per kind of
   connection), slices add up to their source, no step is left unread, parameters add up to the engine's rows
   and to P_total, the KV cache and conv state match, and the order of operations equals a reference written
-  by hand from the HF modeling code.
+  by hand from the HF modeling code, as does what every step reads, for one model of each structure.
 - R29. Multi-head latent attention (`deepseek_v2`, `deepseek_v3`, `kimi_k2`; GGUF `deepseek2`). Fields:
   attention type (standard / MLA), q_lora (0 = none), kv_lora, d_nope, d_rope, d_v. Q goes d → n_q ·
   (d_nope + d_rope), or through a q_lora bottleneck with its norm; KV goes d → kv_lora + d_rope (with a

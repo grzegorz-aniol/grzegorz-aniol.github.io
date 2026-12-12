@@ -3,7 +3,7 @@
 // metadata key/values and the tensor list with shapes, never the weights.
 // Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
 
-import { normalizeArch, cleanText, unsupportedReason, UNSUPPORTED_GGUF } from './model.js';
+import { normalizeArch, cleanText, unsupportedReason, UNSUPPORTED_GGUF, NOTES } from './model.js';
 import { msg, LocError } from './i18n.js';
 
 export class NeedMoreBytes extends Error {}
@@ -95,6 +95,10 @@ const KNOWN = /^(token_embd|token_embd_norm|output|output_norm|position_embd)\.(
 const numel = (t) => t.shape.reduce((a, b) => a * b, 1);
 const first = (v) => (v && typeof v === 'object' ? Math.max(...v.head) : v);
 
+// Families (general.architecture) whose order of operations was checked. For any other, sizes come from the
+// file, but nothing in the header says whether blocks are parallel or which constants apply.
+const CHECKED = /^(llama|qwen2|qwen2moe|qwen3|qwen3moe|gemma|gemma2|gemma3|phi2|phi3|olmo|olmo2|smollm3|exaone4|granite|gpt2|starcoder|starcoder2|gptneox|falcon|command-r|cohere2|stablelm|lfm2|lfm2moe|deepseek2)$/;
+
 // Turn a parsed header into the calculator's architecture.
 // GGUF stores shapes innermost first: token_embd.weight is [d, V], ffn_up.weight is [d, ff].
 export function archFromGGUF({ kv, tensors }, name) {
@@ -147,8 +151,8 @@ export function archFromGGUF({ kv, tensors }, name) {
 
   // Not in the header, except for GPT-NeoX: families whose attention and MLP run side by side in llama.cpp.
   const parallel = a === 'gptneox' ? get('use_parallel_residual') !== false
-    : a === 'stablelm' ? !has('blk.0.ffn_norm.weight') : /^(falcon|phi2|command-r|cohere2|gptj|codegen)$/.test(a);
-  const ropeDim = /^(gptneox|stablelm|phi2|gptj|codegen)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
+    : a === 'stablelm' ? !has('blk.0.ffn_norm.weight') : /^(falcon|phi2|command-r|cohere2)$/.test(a);
+  const ropeDim = /^(gptneox|stablelm|phi2)$/.test(a) ? get('rope.dimension_count') ?? 0 : 0;
 
   const up = T['blk.0.ffn_up.weight'];
   const mlp = has('blk.0.ffn_gate.weight') || has('blk.0.ffn_gate_exps.weight') ? 'gated' : 'standard';
@@ -188,6 +192,13 @@ export function archFromGGUF({ kv, tensors }, name) {
     L_norope: a === 'smollm3' || a === 'cohere2' ? Math.floor(L / 4) : 0,
     parallel, head_bias: has('output.bias'), rope_dim: ropeDim < d_h ? ropeDim : 0,
   });
+  if (!CHECKED.test(a)) {
+    warnings.push(msg('Unknown GGUF family "{a}": sizes are read from the file, but the order of operations, the norms and constant multipliers are assumed to be like Llama. The count can be exact and the diagrams still wrong.', { a }));
+    if (N_norm === 1) warnings.push(msg('One norm per layer usually means attention and MLP in parallel: check the field "Attention and MLP in parallel".'));
+  }
+  if (a === 'granite') warnings.push(NOTES.granite());
+  if (mla && get('rope.scaling.yarn_log_multiplier')) warnings.push(NOTES.yarn());
+  if (qk_norm === 'full' && /^(stablelm|command-r|cohere2)$/.test(a)) warnings.push(NOTES.qkNormPerHead());
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));
   const params = tensors.reduce((s, t) => s + numel(t), 0);
   // Tensors the calculator has no formula for (e.g. per-layer scalars of a custom block).

@@ -5,7 +5,8 @@
 //
 // What is drawn comes from forwardPass (steps.js): operations, shapes and parameters. This file only places
 // them: positions are set by hand, per part (PARTS). opGraph(arch, opts) returns { svg, drawn }; `drawn` lists
-// every step with the height it was drawn at, so a test can check that none is missing or out of order.
+// every step with its height and, unless it is only a label on a wire, its box, so a test can read the
+// connections back from the picture and compare them with the data.
 
 import { t } from './i18n.js';
 import { fmtNum } from './expr.js';
@@ -50,7 +51,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   const wires = [];
   const back = []; // [depth, svg]: frames of groups, outer ones first
   const over = []; // group headers, above the wires
-  const drawn = []; // { part, id, y }
+  const drawn = []; // { part, id, y, box: [left, top, right, bottom] }
   const pass = forwardPass(a);
   let y = 8;
 
@@ -62,7 +63,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     if (!s) throw new Error(`${cur.part} has no step ${id}`);
     return s;
   };
-  const mark = (yy, ids) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy }));
+  const mark = (yy, ids, box) => [].concat(ids ?? []).forEach((id) => drawn.push({ part: cur.part, id: step(id).id, y: yy, box }));
 
   const show = (x) => (sym ? x.s : fmtNum(x.v));
   const shape = (...xs) => `[${xs.map((x) => (typeof x === 'string' ? x : show(x))).join(', ')}]`;
@@ -108,26 +109,26 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     return bus + 12;
   };
   const pill = (cx, top, s, kind, tip, id, slot) => {
-    mark(top, id);
     const w = Math.max(40, width(s, SANS) + 18);
+    mark(top, id, [cx - w / 2, top, cx + w / 2, top + 20]);
     const style = slot ? ` style="fill:color-mix(in srgb, var(--c${slot}) 30%, var(--panel));stroke:var(--c${slot})"` : '';
     wires.push(`<g class="o-hov"${tipA(tip)}><rect x="${cx - w / 2}" y="${top}" width="${w}" height="20" rx="10" class="o-pill ${kind}"${style}/><text x="${cx}" y="${top + 14}" text-anchor="middle">${rich(s)}</text></g>`);
     return top + 20;
   };
   const circle = (cx, cy, s, tip, id) => {
-    mark(cy, id);
+    mark(cy, id, [cx - 9, cy - 9, cx + 9, cy + 9]);
     wires.push(`<g class="o-hov"${tipA(tip)}><circle cx="${cx}" cy="${cy}" r="9" class="o-circ"/><text x="${cx}" y="${cy + 4.5}" class="o-op" text-anchor="middle">${s}</text></g>`);
   };
   // Glyph sides follow the matrix: height = input size, width = output size, on a log scale.
   const side = (n) => clamp(6 + 6 * Math.log2(n / 128), 8, 50);
   // A learned weight matrix, its label on one side (in two lines when `room` is too small for one).
   const matrix = (cx, top, id, what, { left = false, room = 200, op, times = '' } = {}) => {
-    mark(top, id);
     const { name, rows: rin, cols: cout, bias, tied } = step(id).w;
     const slot = C[step(id).w.slot];
     const w = side(cout.v);
     const h = side(rin.v);
     const x = cx - w / 2;
+    mark(top, id, [x, top, x + w, top + h]);
     const n = rin.v * cout.v;
     const tip = [what, op ?? `${symShape('s', rin)} × ${symShape(rin, cout)} → ${symShape('s', cout)}`,
       tied && bias ? `${fmtNum(cout.v)} ${t('parameters')} (${t('bias')})` : !tied ? `${rin.s} × ${cout.s} = ${fmtNum(rin.v)} × ${fmtNum(cout.v)} = ${fmtNum(n)} ${t('parameters')}${bias ? ` + ${fmtNum(cout.v)} (${t('bias')})` : ''}` : t('no parameters of its own'),
@@ -162,8 +163,8 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
   };
   // Memory kept between tokens.
   const store = (x, top, w, cx, name, values, slot, tip, ids) => {
-    mark(top, ids);
     const h = 36;
+    ids.forEach((id, i) => mark(top, id, [x + (i * w) / ids.length, top, x + ((i + 1) * w) / ids.length, top + h])); // side by side
     wires.push(`<g class="o-hov"${tipA(tip)}><path d="M${x} ${top + 5} a${w / 2} 5 0 0 1 ${w} 0 v${h - 10} a${w / 2} 5 0 0 1 ${-w} 0 z" class="o-store" style="stroke:var(--c${slot})"/><path d="M${x} ${top + 5} a${w / 2} 5 0 0 0 ${w} 0" class="o-store-l" style="stroke:var(--c${slot})"/><text x="${cx}" y="${top + 20}" text-anchor="middle" class="o-strong">${rich(name)}</text><text x="${cx}" y="${top + 31}" text-anchor="middle" class="o-mono">${rich(values)}</text></g>`);
     return top + h;
   };
@@ -458,7 +459,7 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     circle(CX, m1, '⊙', `${t('element-wise product')} B ⊙ X: ${outBoth('bx')}`, 'bx');
     wire([[CX, m1 + 9], [CX, m1 + 20]]);
     r = store(CX - 62, m1 + 21, 124, CX, t('conv state'), show(step('state').values), MEM.state,
-      `${t('the last k_conv inputs per channel, per sequence: does not grow with T')}\nd · k_conv = ${fmtNum(step('state').values.v)}`, 'state');
+      `${t('the last k_conv inputs per channel, per sequence: does not grow with T')}\nd · k_conv = ${fmtNum(step('state').values.v)}`, ['state']);
     wire([[CX, r], [CX, r + 12]]);
     r = matrix(CX, r + 14, 'conv', t('depthwise convolution: each channel mixes its own last k_conv tokens'), { op: `${outSym('state')} → ${outSym('conv')}` });
     const m2 = r + 28;
@@ -567,7 +568,8 @@ export function opGraph(a, { sym = true, open = new Set(), kvTok = null } = {}) 
     if (a.S > 0) {
       const ffs = step('shared').w.size;
       const st = sum + 18;
-      wire([[SH, start - 2], [SH, st]], { id: 'shared', arrow: false });
+      wire([[SH, start - 2], [SH, st]], { arrow: false });
+      mark(st, 'shared', [66, st, 272, st + 48]);
       const sb = st + 30;
       wires.push(`<g${tipA(`${t('shared experts, active for every token: {S}', a)}\n${t('each')}: ${chainTip(ffs)}`)}><rect x="68" y="${st + 24}" width="196" height="20" fill="transparent"/><text x="80" y="${sb + 8}" class="o-mono">${rich(`${mlpName(a)}: ${chain(ffs)}`)}</text></g>`);
       group(66, st, 206, 48, count('S', a.S), t('shared experts'), { depth: 1, slot: C.moe, repeats: a.S > 1 });
