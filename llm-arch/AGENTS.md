@@ -280,7 +280,8 @@ residual stream, layers with a different number of stages.
   colors in schematics and bars (the MLP / MoE group takes c4, the dense MLP colour; experts are c5); the
   categorical palette is validated for light and dark (dataviz validator). Bar segments are focusable and
   show the same tooltip on keyboard focus as on hover.
-- R20. Footer, small and muted: Grzegorz Anioł, appga.pl, huggingface.co/gangel, consonata.com, ffleet.app.
+- R20. Footer, small and muted: Grzegorz Anioł, appga.pl, huggingface.co/gangel, consonata.com, ffleet.app,
+  grzegorz-aniol.github.io/llm-arch (this page, also useful on the Hugging Face Space).
 - R21. Language switch EN | PL in the header; English is the default; the choice survives a reload and
   goes into the link as `?lang=` (R3).
   Polish translates UI text only, never symbols (`n_kv`, `d_h`), formulas, numbers or their format, model
