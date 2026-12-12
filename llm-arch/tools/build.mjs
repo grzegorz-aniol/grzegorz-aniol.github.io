@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const ORDER = ['i18n_pl', 'i18n', 'expr', 'model', 'spec', 'engine', 'viz', 'hub', 'gguf', 'app'];
+const ORDER = ['i18n_pl', 'i18n', 'expr', 'model', 'spec', 'engine', 'viz', 'opgraph', 'hub', 'gguf', 'app'];
 const root = new URL('..', import.meta.url);
 
 export function bundle() {

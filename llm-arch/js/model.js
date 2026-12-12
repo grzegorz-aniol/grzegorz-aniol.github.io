@@ -24,6 +24,8 @@ export const FIELDS = [
   { key: 'norm', label: 'Norm type', group: 'Block × L', type: 'select',
     options: [['rmsnorm', 'RMSNorm (weight)'], ['layernorm', 'LayerNorm (weight + bias)']] },
   { key: 'N_norm', sym: 'N_norm', label: 'Norms per layer', group: 'Block × L', type: 'int', min: 0 },
+  { key: 'norm_pos', label: 'Norm position', group: 'Block × L', type: 'select', show: (a) => a.N_norm === 2, optional: true,
+    options: [['pre', 'before attention and MLP'], ['post', 'after attention and MLP']] },
 
   { key: 'attn', label: 'Attention type', group: 'Attention', type: 'select', optional: true,
     options: [['std', 'MHA / GQA / MQA'], ['mla', 'MLA (multi-head latent)']] },
@@ -65,7 +67,7 @@ export const DEFAULT_ARCH = {
   attn: 'std', n_q: 32, n_kv: 8, d_h: 128, q_lora: 0, kv_lora: 512, d_nope: 128, d_rope: 64, d_v: 128,
   qkv_bias: false, o_bias: false, qk_norm: 'none', W: 0, L_swa: 0, L_conv: 0, k_conv: 3,
   mlp: 'gated', act: 'silu', ff: 14336, mlp_bias: false, E: 0, k: 0, ff_e: 0, S: 0, ff_s: 0, L_moe: 0, router_bias: false,
-  norm: 'rmsnorm', N_norm: 2, pos: 'rope', tie: false, n_mtp: 0,
+  norm: 'rmsnorm', N_norm: 2, norm_pos: 'pre', pos: 'rope', tie: false, n_mtp: 0,
 };
 
 export const SELECT_VALUES = Object.fromEntries(FIELDS.filter((f) => f.type === 'select').map((f) => [f.key, f.options.map(([v]) => v)]));
@@ -258,6 +260,11 @@ export function fromHFConfig(raw, name) {
   // Norms.
   const norm = isGpt2 || isNeox || mt === 'opt' ? 'layernorm' : 'rmsnorm';
   const N_norm = /^gemma[23]/.test(mt) ? 4 : 2;
+  // OLMo 2/3 and EXAONE 4 normalize the output of attention and MLP instead of their input.
+  const norm_pos = /^(olmo[23]|exaone4)/.test(mt) ? 'post' : 'pre';
+  if (mt === 'gptj' || (isNeox && c.use_parallel_residual !== false)) {
+    warnings.push(msg('This family runs attention and MLP in parallel; the diagrams draw them one after the other. The counts are not affected.'));
+  }
   let qk_norm = 'none';
   if (mt === 'qwen3' || mt === 'qwen3_moe' || mt === 'gemma3' || mt === 'gemma3_text' || isConv) qk_norm = 'per_head';
   if (mt === 'olmo2') qk_norm = 'full';
@@ -346,7 +353,7 @@ export function fromHFConfig(raw, name) {
   const arch = normalizeArch({
     name: cleanText(name ?? c._name_or_path ?? mt, 'Imported'),
     V, d, L, P, n_q, n_kv, d_h, qkv_bias, o_bias, qk_norm, W, L_swa, L_conv, k_conv, ...mla,
-    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, pos, tie, n_mtp,
+    mlp, act, ff, mlp_bias, E, k, ff_e, S, ff_s, L_moe, router_bias, norm, N_norm, norm_pos, pos, tie, n_mtp,
   });
   return { arch, warnings, multimodal: Boolean(raw.text_config) };
 }

@@ -78,6 +78,13 @@ const GLU = { silu: 'SwiGLU', gelu: 'GeGLU', relu: 'ReGLU' };
 const ACT = { silu: 'SiLU', gelu: 'GELU', relu: 'ReLU' };
 export const mlpName = (a) => (a.mlp === 'gated' ? GLU[a.act] ?? 'GLU' : ACT[a.act] ?? 'MLP');
 
+// Where the norms of a layer sit, from their number: 1 = before attention, 2 = also before the MLP (or
+// both after, with norm_pos = post), 3 = also after attention, 4 = also after the MLP.
+export function normSlots(a) {
+  if (a.N_norm === 2 && a.norm_pos === 'post') return { preAttn: false, postAttn: true, preMlp: false, postMlp: true };
+  return { preAttn: a.N_norm >= 1, postAttn: a.N_norm >= 3, preMlp: a.N_norm >= 2, postMlp: a.N_norm >= 4 };
+}
+
 // MLA, as formula terms: the Q path (direct, or through a q_lora bottleneck), the KV latent, the output.
 const mlaQ = (a) => (a.q_lora ? 'd · q_lora + q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
 const mlaQLin = (a) => (a.q_lora ? 'd · q_lora + q_lora · n_q · (d_nope + d_rope)' : 'd · n_q · (d_nope + d_rope)');
@@ -115,6 +122,9 @@ function properties(a, vars) {
   r.text('swa', 'Sliding window', a.L_swa ? ['{W} tokens in {L_swa} of {L} layers', a] : 'none', 'W, L_swa');
   r.text('mlp_type', 'MLP type', a.mlp === 'gated' ? ['{name}: gated, 3 matrices (gate, up, down)', { name: mlpName(a) }] : ['{name}: standard, 2 matrices (up, down)', { name: mlpName(a) }], 'mlp, act');
   r.text('norms', 'Norms', ['{n} per layer + 1 final, {norm}', { n: a.N_norm, norm: a.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm' }], 'N_norm');
+  const at = normSlots(a);
+  const places = [at.preAttn && t('before attention'), at.postAttn && t('after attention'), at.preMlp && t('before the MLP'), at.postMlp && t('after the MLP')].filter(Boolean);
+  r.text('norm_pos_p', 'Norm position', places.length ? lit(places.join(', ')) : 'none', 'N_norm, norm_pos');
   r.text('qk_norm_p', 'QK-norm', { none: 'no', per_head: 'yes, per head', full: 'yes, full projection' }[a.qk_norm], 'qk_norm');
   const biases = [a.qkv_bias && 'Q/K/V', a.o_bias && t('output'), a.mlp_bias && 'MLP'].filter(Boolean);
   r.text('biases', 'Linear biases', biases.length ? lit(biases.join(', ')) : 'none', 'qkv_bias, o_bias, mlp_bias');
@@ -399,6 +409,7 @@ export function archTags(arch) {
     if (a.L_moe < a.L) mlp.push(tag(`MoE ${a.L_moe}/${a.L}`, 'MoE in {n} of {L} layers, a dense MLP in the rest', { n: a.L_moe, L: a.L }));
   }
   const block = [a.norm === 'rmsnorm' ? tag('RMSNorm', 'RMSNorm: a weight per channel, no bias') : tag('LayerNorm', 'LayerNorm: a weight and a bias per channel')];
+  if (a.N_norm === 2 && a.norm_pos === 'post') block.push(tag('post-norm', 'norms after attention and after the MLP, before each is added to the stream'));
   if (a.N_norm === 4) block.push(tag('sandwich norm', 'norms before and after both attention and the MLP, 4 per layer'));
   const emb = [a.pos === 'rope' ? tag('RoPE', 'rotary position embedding: positions rotate Q and K, no parameters') : tag('learned pos.', 'learned position embedding: a P × d table')];
   emb.push(a.tie ? tag('tied embeddings', 'the LM head reuses the token embedding matrix') : tag('untied embeddings', 'the LM head has its own V × d matrix, separate from the token embedding'));

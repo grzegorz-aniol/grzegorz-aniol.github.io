@@ -25,7 +25,7 @@ This file is the contract: a change that breaks a requirement below is a regress
   this spec), which is fine: the repository is public anyway and the page loads only `index.html` and
   the bundle.
 - R3. The URL carries only the interface language (`?lang=en` / `?lang=pl`); there is no shareable model
-  state, and a reload starts from the default models. Models move between cards, sessions and people as
+  state, and a reload starts from the default models and the default diagram view. Models move between cards, sessions and people as
   specs (R22). The only stored state is the interface language (`localStorage` key `llm-arch:lang`).
   Language order at start: `?lang=` in the link, then the stored choice, then English. Switching sets
   `?lang=` with `history.replaceState` (no reload, no extra history entry), so a saved link keeps it;
@@ -53,7 +53,7 @@ This file is the contract: a change that breaks a requirement below is a regress
 - R7. Supported: MHA/GQA/MQA, explicit head dim, Q/K/V and output biases, QK-norm (per head or full),
   gated (3 matrices) or standard (2) MLP, MoE (routed experts, top-k, shared experts, router, mixed
   dense/MoE layers), RMSNorm or LayerNorm, 2 or 4 norms per layer, RoPE or learned positions,
-  tied embedding, sliding-window layers. Family details handled: OPT (learned positions with P + 2
+  tied embedding, sliding-window layers, norms before or (OLMo 2/3, EXAONE 4) after each sublayer. Family details handled: OPT (learned positions with P + 2
   rows, biases), GPT-BigCode (multi-query), Qwen2 window (`max_window_layers`), Gemma 2/3 (4 norms,
   QK-norm, window pattern), Granite 4.0 pure-attention (dense MLP in `shared_intermediate_size`),
   multimodal configs (text model only, top-level `tie_word_embeddings`, the Hub gap explained as the
@@ -77,12 +77,33 @@ This file is the contract: a change that breaks a requirement below is a regress
   8 339 930 560 from the GGUF (which stores the expert bias, 22 × 32); DeepSeek-V2-Lite 15 706 484 224;
   DeepSeek-V3 684 489 845 504 with its MTP module, 671 026 419 200 without (= the GGUF); MLA KV cache
   576 values per token per layer for DeepSeek (kv_lora 512 + d_rope 64).
-- R27. Schematic: a short-conv box ("Short conv (k = 3), in 10 of 16 layers") above the attention box,
+- R27. Overview schematic (`archDiagram` in `viz.js`): a short-conv box ("Short conv (k = 3), in 10 of 16 layers") above the attention box,
   joined by "or", when L_conv > 0; MLA drawn as d → q_lora → heads and d → kv_lora → heads with its cache
   width; a dashed MTP box after the logits when n_mtp > 0; the MLP box named after the activation
-  (SwiGLU, GeGLU). E > 0 with L_moe = 0 is drawn as a dense MLP; norm boxes follow N_norm (1 pre-attention,
-  2 + pre-MLP, 3 + post-attention, 4 + post-MLP). Substituted values keep one decimal above 10 000 and
+  (SwiGLU, GeGLU). E > 0 with L_moe = 0 is drawn as a dense MLP; norm boxes follow `normSlots` (N_norm: 1 pre-attention,
+  2 + pre-MLP, 3 + post-attention, 4 + post-MLP; `norm_pos = post` with N_norm = 2 puts both after);
+  a tied LM head takes the embedding colour. Substituted values keep one decimal above 10 000 and
   print exponents explicitly (× 10^) from 1e21.
+- R32. Operation graph (`opGraph` in `opgraph.js`), the default view of the Architecture section; a switch
+  "Operations / Overview" shows the R27 schematic instead. One forward pass, top to bottom, in true order:
+  token ids, embedding, the residual stream as a thick line on the left, each sublayer leaving it and
+  added back at +, final norm, LM head, softmax. It covers every supported variant (R7, R29, R30), norms
+  where `normSlots` puts them, and layer kinds that alternate (conv / attention, dense / MoE) in their own
+  frames with their share of the layers. Parallel attention + MLP (GPT-NeoX, GPT-J) is drawn in sequence,
+  with a warning in the card.
+  - Every wire is labelled with its tensor shape (s = tokens, batch left out), every matrix with input ×
+    output; matrix glyph sides follow the two sizes on a log scale. Labels show symbols by default, a switch
+    shows numbers; hover always gives both, the multiplication and the parameter count.
+  - Color means learned weights, in the colours of the parameter bars (QK-norm and MLA norms belong to
+    attention, the router to MoE, a tied head to the embedding). Steps without weights are neutral:
+    white, or dark for non-linear ones (softmax, activation). Memory kept between tokens is a cylinder in its
+    colour from the inference bar: the KV cache sits after RoPE, on the K and V wires (MLA: on the latent
+    and the RoPE key), and its hover quotes `kv_tok`.
+  - Repeated groups are dashed bubbles with a count. Groups (attention core, short conv, dense MLP next to
+    MoE, experts, MTP) start closed, open on click, Enter or Space, for both models at once; "Open all" and
+    "Close all". Focus stays on the button after a redraw.
+  - A test opens every group for every preset and checks that the drawn weights add up to P_emb, P_pos,
+    P_attn, P_conv, P_mlp, P_moe, P_norm, P_head and P_mtp. No label may overlap another or leave the graph.
 - R29. Multi-head latent attention (`deepseek_v2`, `deepseek_v3`, `kimi_k2`; GGUF `deepseek2`). Fields:
   attention type (standard / MLA), q_lora (0 = none), kv_lora, d_nope, d_rope, d_v. Q goes d → n_q ·
   (d_nope + d_rope), or through a q_lora bottleneck with its norm; KV goes d → kv_lora + d_rope (with a
@@ -150,17 +171,18 @@ This file is the contract: a change that breaks a requirement below is a regress
 ## Comparison and UI
 
 - R15. Two cards (A blue, B orange) share one scenario. Field groups follow the schematic: "Embedding
-  and LM head" (V, P, positions, tie, MTP), "Block × L" (d, L, norm type, N_norm), "Attention" (type,
+  and LM head" (V, P, positions, tie, MTP), "Block × L" (d, L, norm type, N_norm, norm position), "Attention" (type,
   heads, MLA fields, biases, QK-norm, window, short-conv layers), "MLP / MoE" (type, activation, sizes,
   experts, router bias). They start at the same height in both cards (CSS subgrid), whatever the loader
   panel height. Below 900 px the field grids tighten and the scenario stacks; A and B stay side by side
   down to 760 px, then stack, with no horizontal scrolling. Fields that do not apply are hidden, values
   kept (`show` in FIELDS): expert fields when E = 0 (behind a one-line hint), MLA fields for standard
-  attention and n_kv, d_h, Q/K/V bias, QK-norm for MLA, k_conv without short-conv layers. A field hidden
+  attention and n_kv, d_h, Q/K/V bias, QK-norm for MLA, k_conv without short-conv layers, norm position
+  unless N_norm = 2. A field hidden
   on either side is not compared (R16).
 - R31. Architecture labels in standard abbreviations, computed live from the effective architecture
   (`archTags` in `engine.js`): in each group legend and, joined, as a line under the model name. E.g.
-  `RoPE`, `tied embeddings` / `untied embeddings`, `MTP ×1`; `RMSNorm`, `sandwich norm`; `MHA` / `MQA` /
+  `RoPE`, `tied embeddings` / `untied embeddings`, `MTP ×1`; `RMSNorm`, `sandwich norm`, `post-norm`; `MHA` / `MQA` /
   `GQA 4:1` / `MLA`, `QK-norm`, `QKV bias`, `SWA 512 ×22`, `conv 10/16`; `SwiGLU` / `GeGLU` / `GELU`,
   `MoE 128 top-8`, `+1 shared`, `MoE 58/61`. Labels are technical terms and stay English in Polish; each
   explains itself on hover (translated). A label the other model lacks in the same group gets the R16
@@ -186,7 +208,8 @@ This file is the contract: a change that breaks a requirement below is a regress
   headers, and its "Difference vs reference" row shows "—" (the reference counts the model as loaded).
   Scenario fields work the same against the defaults, with "Reset scenario (n)" next to the heading.
 - R18. Page order: model cards, Architecture, Scenario, charts, Results, Symbols and Assumptions, footer.
-  Schematics sit in the same two columns as the cards and are not cramped vertically.
+  Diagrams sit in the same two columns as the cards and are not cramped vertically; two operation graphs
+  stack below 960 px, where their labels would get too small.
 - R19. Base font 15px (larger was rejected). Number inputs are right-aligned and narrower than their
   grid cell (about 9rem), which keeps its width for the long labels. Field-group colors match component
   colors in schematics and bars (the MLP / MoE group takes c4, the dense MLP colour; experts are c5); the

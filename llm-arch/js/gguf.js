@@ -171,7 +171,9 @@ export function archFromGGUF({ kv, tensors }, name) {
     router_bias: Boolean(any('exp_probs_b.bias')),
     // MTP modules are left out of GGUF conversions (llama.cpp does not run them).
     n_mtp: 0,
-    norm, N_norm, pos: has('position_embd.weight') ? 'learned' : 'rope',
+    // Post-norm models (OLMo 2) have no norm in front of attention.
+    norm, N_norm, norm_pos: N_norm === 2 && !has('blk.0.attn_norm.weight') && has('blk.0.post_attention_norm.weight') ? 'post' : 'pre',
+    pos: has('position_embd.weight') ? 'learned' : 'rope',
     tie: !has('output.weight'),
   });
   if (kv[`${a}.attention.sliding_window`]) warnings.push(msg('The GGUF declares a sliding window, but not which layers use it: KV cache is counted at full length.'));

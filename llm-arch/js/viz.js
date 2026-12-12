@@ -2,7 +2,7 @@
 // Every fact drawn here is also listed as a number in the results table.
 
 import { t } from './i18n.js';
-import { mlpName as glu } from './engine.js';
+import { mlpName as glu, normSlots } from './engine.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -55,7 +55,8 @@ export function archDiagram(a) {
   const blockTop = y;
   y += 34;
   const bx = pad + 12;
-  if (a.N_norm >= 1) { normBox(bx, inner, t(a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
+  const at = normSlots(a);
+  if (at.preAttn) { normBox(bx, inner, t(a.L_conv > 0 ? '{norm} (before attention or conv)' : '{norm} (pre-attention)', { norm: normName })); y += GAP; }
 
   // Token mixing: short convolutions in L_conv layers, attention in the rest (LFM2 hybrids).
   const L_att = a.L - a.L_conv;
@@ -98,9 +99,8 @@ export function archDiagram(a) {
     }
   }
   y += GAP;
-  // Norm placement: 1 = pre-attention; 2 adds pre-MLP; 3 adds post-attention; 4 adds post-MLP.
-  if (a.N_norm >= 3) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
-  if (a.N_norm >= 2) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
+  if (at.postAttn) { normBox(bx, inner, t('{norm} (post-attention)', { norm: normName })); y += GAP; }
+  if (at.preMlp) { normBox(bx, inner, t('{norm} (pre-MLP)', { norm: normName })); y += GAP; }
 
   const mlpName = a.mlp === 'gated' ? t('Gated MLP ({name})', { name: glu(a) }) : `MLP (${glu(a)})`;
   // Experts only matter in MoE layers: E > 0 with L_moe = 0 is a dense model.
@@ -121,7 +121,7 @@ export function archDiagram(a) {
   } else {
     box(bx, inner, boxH(2), PARAM_SLOTS.mlp, mlpName, [`d → ff → d = ${n(a.d)} → ${n(a.ff)} → ${n(a.d)}`, t(a.mlp_bias ? '{n} matrices with biases' : '{n} matrices', { n: a.mlp === 'gated' ? 3 : 2 })]);
   }
-  if (a.N_norm >= 4) { y += GAP; normBox(bx, inner, t('{norm} (post-MLP)', { norm: normName })); }
+  if (at.postMlp) { y += GAP; normBox(bx, inner, t('{norm} (post-MLP)', { norm: normName })); }
   y += 14;
   parts.push(`<rect x="${pad}" y="${blockTop}" width="${W - 2 * pad}" height="${y - blockTop}" rx="9" class="d-block"/>`);
   label(pad + 12, blockTop + 22, t('Transformer block × L = {L}', a), 'd-t d-strong');
@@ -129,7 +129,7 @@ export function archDiagram(a) {
 
   normBox(pad, W - 2 * pad, t('Final {norm}', { norm: normName }));
   arrow();
-  box(pad, W - 2 * pad, boxH(1), PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
+  box(pad, W - 2 * pad, boxH(1), a.tie ? PARAM_SLOTS.emb : PARAM_SLOTS.head, a.tie ? t('LM head (tied to the embedding)') : 'LM head', [`d × V = ${n(a.d)} × ${n(a.V)}`], a.tie);
   arrow();
   center(y + 10, t('next-token logits'));
   y += 18;

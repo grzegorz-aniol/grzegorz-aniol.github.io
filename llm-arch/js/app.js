@@ -3,6 +3,7 @@ import { exportSpec, readPasted, REPO } from './spec.js';
 import { compute, archTags, DEFAULT_SCENARIO, PRECISIONS, OPTIMIZERS, METHODS } from './engine.js';
 import { fmtNum } from './expr.js';
 import { archDiagram, stackedBars, PARAM_SLOTS } from './viz.js';
+import { opGraph, groupsOf } from './opgraph.js';
 import { OWNERS, fetchOwnerModels, selectModels, naturalCompare } from './hub.js';
 import { fetchGGUFModel, archFromGGUF, pickGGUF } from './gguf.js';
 import { t, msg, errText, setLang, getLang, LANGS, LocError, missing } from './i18n.js';
@@ -47,6 +48,9 @@ const state = {
   sc: { ...DEFAULT_SCENARIO },
   diffOnly: false,
   hub: { top: 30 }, // model-list size, shared by both cards
+  // Architecture section: view 'ops' (operation graph) or 'overview' (schematic). Labels in symbols or
+  // numbers, and the open groups, are shared by both models.
+  arch: { view: 'ops', sym: true, open: new Set() },
 };
 
 // A loaded model: `orig` keeps the values as loaded, so edits can be shown and undone.
@@ -699,14 +703,64 @@ function markDiffs() {
   }
 }
 
+// Architecture section: the operation graph or the overview schematic of each model.
+let drawn = { results: [], names: [] }; // what update() computed last, so a click redraws only this section
+function renderDiagrams() {
+  const { view, sym, open } = state.arch;
+  const { results, names } = drawn;
+  const ops = view === 'ops';
+  const draw = (r) => (ops ? opGraph(r.arch, { sym, open, kvTok: r.inf.find((x) => x.id === 'kv_tok')?.value }).svg : archDiagram(r.arch));
+  const root = $('#diagrams');
+  root.classList.toggle('ops', ops);
+  root.innerHTML = results.map((r, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${r ? draw(r) : `<p class="muted small">${esc(t('No model loaded.'))}</p>`}</figure>`).join('');
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  document.querySelectorAll('[data-dims]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.dims === 'sym') === sym)));
+  document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== view; });
+  const groups = new Set(results.flatMap((r) => (r ? groupsOf(r.arch) : [])));
+  $('#ops-open').disabled = [...groups].every((g) => open.has(g));
+  $('#ops-close').disabled = ![...groups].some((g) => open.has(g));
+  // Colors of the components these models have, with the names and colors of the parameter bars.
+  const parts = new Map(results.flatMap((r) => (r ? r.bars.params.filter(([, , v]) => v > 0) : [])).map(([key, lbl]) => [key, lbl]));
+  $('#ops-colors').innerHTML = Object.keys(PARAM_SLOTS).filter((k) => parts.has(k)).map((k) => `<span class="lg"><i style="background:var(--c${PARAM_SLOTS[k]})"></i>${esc(parts.get(k))}</span>`).join('');
+}
+
+function setGroups(open) {
+  state.arch.open = new Set(open);
+  $('#tip').hidden = true;
+  renderDiagrams();
+}
+
+function archControls() {
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.arch.view = b.dataset.view; renderDiagrams(); }));
+  document.querySelectorAll('[data-dims]').forEach((b) => b.addEventListener('click', () => { state.arch.sym = b.dataset.dims === 'sym'; renderDiagrams(); }));
+  $('#ops-open').addEventListener('click', () => setGroups(drawn.results.flatMap((r) => (r ? groupsOf(r.arch) : []))));
+  $('#ops-close').addEventListener('click', () => setGroups([]));
+  const root = $('#diagrams');
+  const flip = (el) => {
+    const key = el.dataset.toggle;
+    const side = [...root.children].indexOf(el.closest('figure'));
+    const focused = document.activeElement === el;
+    const open = new Set(state.arch.open);
+    if (!open.delete(key)) open.add(key);
+    setGroups(open);
+    // The graph was redrawn: a keyboard user stays on the same button.
+    if (focused) root.children[side]?.querySelector(`[data-toggle="${key}"][role=button]`)?.focus();
+  };
+  root.addEventListener('click', (e) => { const el = e.target.closest('[data-toggle]'); if (el) flip(el); });
+  root.addEventListener('keydown', (e) => {
+    const el = e.target.closest('[data-toggle]');
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(el); }
+  });
+}
+
 function update() {
   const idx = state.compare ? [0, 1] : [0];
   const models = idx.map((i) => state.models[i]);
   const results = models.map((m) => (m.empty ? null : compute(m.arch, state.sc, { ...m, modified: editedKeys(m).length > 0 })));
   const names = models.map((m, k) => `${k === 0 ? 'A' : 'B'}: ${displayName(m)}`);
 
-  $('#diagrams').innerHTML = models.map((m, k) => `<figure><figcaption>${esc(names[k])}</figcaption>${
-    m.empty ? `<p class="muted small">${esc(t('No model loaded.'))}</p>` : archDiagram(results[k].arch)}</figure>`).join('');
+  drawn = { results, names };
+  renderDiagrams();
   // Limits applied by the formulas (e.g. L_moe > L), shown live in the card.
   idx.forEach((i, k) => {
     const el = $(`#card-${i} [data-act=adjust]`);
@@ -825,6 +879,7 @@ async function main() {
   renderCard(1);
   renderScenario();
   tooltip();
+  archControls();
   update();
 }
 

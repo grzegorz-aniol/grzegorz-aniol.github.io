@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluate, substitute, fmtNum } from '../js/expr.js';
 import { fromHFConfig, normalizeArch, effectiveArch, explainHFCount, unsupportedReason } from '../js/model.js';
-import { compute, DEFAULT_SCENARIO } from '../js/engine.js';
+import { compute, normSlots, archTags, DEFAULT_SCENARIO } from '../js/engine.js';
 
 const presets = JSON.parse(readFileSync(new URL('../data/presets.json', import.meta.url)));
 const preset = (name) => presets.find((p) => p.name === name).arch;
@@ -339,6 +339,7 @@ test('GGUF download: only partial (206) answers, incremental ranges, all shards 
 test('Polish interface: no missing keys, formulas untouched, messages follow the language', async () => {
   const { setLang, missing, msg, t } = await import('../js/i18n.js');
   const { archDiagram } = await import('../js/viz.js');
+  const { opGraph, GROUPS } = await import('../js/opgraph.js');
   const { METHODS, PRECISIONS, OPTIMIZERS } = await import('../js/engine.js');
   const { FIELDS } = await import('../js/model.js');
   const { PL } = await import('../js/i18n_pl.js');
@@ -349,11 +350,13 @@ test('Polish interface: no missing keys, formulas untouched, messages follow the
     const archs = [...presets.map((p) => normalizeArch(p.arch)),
       normalizeArch({ ...base, pos: 'learned', qkv_bias: true, o_bias: true, mlp_bias: true, qk_norm: 'full', mlp: 'standard', tie: false, norm: 'layernorm', N_norm: 4, W: 512, L_swa: 4 }),
       normalizeArch({ ...base, n_kv: 1, E: 8, k: 2, ff_e: 512, S: 1, ff_s: 512, L_moe: 2 }),
-      normalizeArch({ ...base, E: 4, k: 9, L_moe: 999, n_kv: 99, L_swa: 999, W: 0, d: 0 })];
+      normalizeArch({ ...base, E: 4, k: 9, L_moe: 999, n_kv: 99, L_swa: 999, W: 0, d: 0 }),
+      normalizeArch({ ...base, norm_pos: 'post', n_kv: 32 })];
     for (const a of archs) for (const method of Object.keys(METHODS)) for (const prec of Object.keys(PRECISIONS)) for (const opt of Object.keys(OPTIMIZERS)) {
       const r = compute(a, sc({ method, prec, opt, attn: 'eager', loss: 'standard', ckpt: false, dq: false }), { hf_params: 1, count_src: 'gguf', modified: true });
       r.notes.map(String);
       archDiagram(r.arch);
+      for (const open of [new Set(), new Set(GROUPS)]) opGraph(r.arch, { open, kvTok: 1 });
     }
     for (const f of FIELDS) [f.label, f.group, ...(f.options ?? []).map((o) => o[1])].forEach((k) => t(k));
     assert.deepEqual([...missing], []);
@@ -461,7 +464,7 @@ test('GGUF: LFM2 short-conv and DeepSeek MLA tensors map to the same fields as c
 });
 
 test('architecture labels and older specs without the new fields', async () => {
-  const { archTags } = await import('../js/engine.js');
+
   const { exportSpec, importSpec } = await import('../js/spec.js');
   const tags = (name, g) => archTags(normalizeArch(preset(name)))[g].map((x) => x.text);
   assert.deepEqual(tags('Gemma 3 1B', 'Attention'), ['MQA', 'QK-norm', 'SWA 512 ×22']);
@@ -476,4 +479,57 @@ test('architecture labels and older specs without the new fields', async () => {
   const got = importSpec(spec);
   assert.deepEqual(got.warnings, []);
   assert.equal(compute(got.arch, sc()).totals.params, 8190735360);
+});
+
+// R32: the operation graph draws every weight the formulas count, per component, for every family.
+test('operation graph: drawn matrices add up to the parameter rows, symbols match their values', async () => {
+  const { opGraph, groupsOf, GROUPS } = await import('../js/opgraph.js');
+  const { PARAM_SLOTS: C } = await import('../js/viz.js');
+  const base = normalizeArch(preset('Qwen3 8B'));
+  const ds = normalizeArch(preset('DeepSeek-V3 671B'));
+  const archs = [...presets.map((p) => normalizeArch(p.arch)),
+    normalizeArch({ ...base, pos: 'learned', qkv_bias: true, o_bias: true, mlp_bias: true, qk_norm: 'full', mlp: 'standard', norm: 'layernorm', N_norm: 4, W: 512, L_swa: 4 }),
+    normalizeArch({ ...base, n_kv: 1, E: 8, k: 2, ff_e: 512, S: 2, ff_s: 256, L_moe: 2, N_norm: 1, mlp_bias: true }),
+    normalizeArch({ ...base, N_norm: 0, L_conv: 36 }),
+    normalizeArch({ ...ds, n_mtp: 2, norm: 'layernorm', o_bias: true, N_norm: 3 }),
+    normalizeArch({ ...base, name: '<img src=x>"', n_q: 1e12, d: 1e12, E: 1e12, k: 1e12, L_moe: 2, ff_e: 1e12, d_h: 0 })];
+  for (const arch of archs) {
+    const r = compute(arch, sc());
+    const P = (id) => row(r.params, id).value;
+    for (const open of [new Set(), new Set(GROUPS)]) for (const sym of [true, false]) {
+      const { svg, weights } = opGraph(r.arch, { sym, open, kvTok: 1 });
+      const sum = (slot, scope) => weights.filter((w) => w.slot === slot && w.scope === scope).reduce((s, w) => s + w.params, 0);
+      const same = (got, want, what) => assert.ok(Math.abs(got - want) <= want * 1e-12, `${arch.name}: ${what} ${got} vs ${want}`);
+      const a = r.arch;
+      same(sum(C.emb, 'model'), P('P_emb'), 'P_emb');
+      same(sum(C.pos, 'model'), P('P_pos'), 'P_pos');
+      same(sum(C.head, 'model'), P('P_head'), 'P_head');
+      same(sum(C.attn, 'layer'), a.L_conv < a.L ? P('P_attn') : 0, 'P_attn');
+      same(sum(C.conv, 'layer'), a.L_conv > 0 ? P('P_conv') : 0, 'P_conv');
+      same(sum(C.mlp, 'layer'), a.L_moe < a.L ? P('P_mlp') : 0, 'P_mlp');
+      same(sum(C.moe, 'layer'), a.L_moe > 0 ? P('P_moe') : 0, 'P_moe');
+      same(sum(C.norm, 'layer'), P('P_norm'), 'P_norm');
+      if (a.n_mtp > 0 && open.size) same(sum(C.mtp, 'mtp'), P('P_mtp') / a.n_mtp - P('P_attn') - P('P_moe') - P('P_norm'), 'P_mtp');
+      assert.ok(!/NaN|undefined|Infinity/.test(svg), `${arch.name}: bad number in the graph`);
+      assert.ok(!svg.includes('<img'), 'model name is escaped');
+      // Every group of this architecture has its button, and no other.
+      const keys = [...svg.matchAll(/data-toggle="(\w+)" role="button"/g)].map((m) => m[1]).sort();
+      assert.deepEqual(keys, groupsOf(a).sort(), arch.name);
+    }
+  }
+});
+
+test('norm position: OLMo 2 normalizes after attention and after the MLP', () => {
+  const arch = fromHFConfig({ model_type: 'olmo2', vocab_size: 10, hidden_size: 8, num_hidden_layers: 2, num_attention_heads: 2, intermediate_size: 16 }).arch;
+  assert.equal(arch.norm_pos, 'post');
+  assert.equal(normalizeArch(preset('OLMo 2 7B')).norm_pos, 'post');
+  assert.deepEqual(normSlots(arch), { preAttn: false, postAttn: true, preMlp: false, postMlp: true });
+  assert.deepEqual(normSlots({ ...arch, N_norm: 4 }), { preAttn: true, postAttn: true, preMlp: true, postMlp: true });
+  assert.deepEqual(normSlots({ N_norm: 2, norm_pos: 'pre' }), { preAttn: true, postAttn: false, preMlp: true, postMlp: false });
+  assert.equal(row(compute(arch, sc()).props, 'norm_pos_p').text, 'after attention, after the MLP');
+  assert.ok(archTags(arch)['Block × L'].some((x) => x.text === 'post-norm'));
+  // Parallel attention + MLP (GPT-NeoX) is drawn in sequence, and the card says so.
+  const neox = (over) => fromHFConfig({ model_type: 'gpt_neox', vocab_size: 10, hidden_size: 8, num_hidden_layers: 2, num_attention_heads: 2, intermediate_size: 16, ...over }).warnings.map(String);
+  assert.ok(neox({}).some((w) => /in parallel/.test(w)));
+  assert.ok(!neox({ use_parallel_residual: false }).some((w) => /in parallel/.test(w)));
 });

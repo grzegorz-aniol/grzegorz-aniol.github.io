@@ -143,6 +143,58 @@
   .d-arrow { stroke: var(--muted); stroke-width: 1.4; }
   .d-kv { fill: var(--muted); }
   .d-off { fill: none; stroke-width: 1; }
+  /* Operation graph (js/opgraph.js): color = weights, neutral = steps without weights. */
+  #diagrams svg.ops { width: min(100%, 575px); }
+  .ops text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--fg); }
+  .ops .o-mono { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--muted); }
+  .ops .o-strong { font-weight: 700; }
+  .ops .o-muted { fill: var(--muted); }
+  .ops .o-sub { font-size: .76em; }
+  .o-w { fill: none; stroke: color-mix(in srgb, var(--muted) 75%, var(--panel)); stroke-width: 1.3; }
+  .o-dash { stroke-dasharray: 3 3; }
+  .o-stream { fill: none; stroke: color-mix(in srgb, var(--fg) 80%, var(--panel)); stroke-width: 3; stroke-linejoin: round; }
+  .o-hit { fill: none; stroke: transparent; stroke-width: 12; }
+  .o-hit:hover + path { stroke: var(--fg); stroke-width: 2.2; }
+  .o-hit:hover + .o-stream { stroke-width: 4; }
+  .o-ah { fill: var(--muted); }
+  .o-pill { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2; }
+  .o-norm { stroke-width: 1.6; }
+  .o-nl { fill: var(--muted); }
+  .ops .o-nl + text { fill: var(--panel); font-weight: 600; }
+  .o-circ { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+  .ops .o-op { font-size: 13px; font-weight: 600; }
+  .o-mat { stroke-width: 1.5; }
+  .o-grid { fill: none; stroke-width: .6; opacity: .55; }
+  .o-store { fill: var(--panel); stroke-width: 1.6; }
+  .o-store-l { fill: none; stroke-width: 1.6; }
+  .o-group { fill: var(--soft); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .o-alt { stroke-dasharray: none; stroke-opacity: .6; }
+  .o-ghost { fill: var(--soft); stroke: var(--line); }
+  .o-badge { fill: var(--fg); }
+  .ops .o-badge-t { fill: var(--bg); font-size: 10.5px; font-weight: 600; }
+  .ops .o-halo { paint-order: stroke; stroke: var(--soft); stroke-width: 5px; stroke-linejoin: round; }
+  .o-cell { fill: none; stroke: var(--c5); }
+  .o-cell.on { fill: var(--c5); }
+  .ops [data-tip] { cursor: help; }
+  .o-tog, .ops .o-click { cursor: pointer; }
+  .o-tog-b { fill: var(--panel); stroke: var(--muted); }
+  .o-tog:hover .o-tog-b, .o-click:hover .o-pill { stroke: var(--fg); stroke-width: 1.8; }
+  .o-tog:focus { outline: none; }
+  .o-tog:focus-visible .o-tog-b { stroke: var(--fg); stroke-width: 2.6; }
+  .o-hov:hover .o-mat, .o-hov:hover .o-pill, .o-hov:hover .o-circ, .o-hov:hover .o-store { stroke-width: 2.6; }
+  .arch-bar { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; }
+  .arch-bar [hidden] { display: none; }
+  .sw { display: inline-flex; border: 1px solid var(--muted); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+  .sw button { background: var(--panel); color: var(--fg); border: 0; border-radius: 0; padding: .2rem .7rem; font-weight: 600; }
+  .sw button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .sw button:focus-visible { outline: 2px solid var(--link); outline-offset: -3px; }
+  .arch-bar button.plain { color: var(--fg); }
+  .arch-bar button.plain:disabled { cursor: default; }
+  .ops-legend { margin-top: .4rem; }
+  .ops-legend > span { display: contents; }
+  .ops-legend b { display: inline-block; width: 18px; height: 11px; margin-right: .4rem; vertical-align: -1px; border: 1.5px solid var(--muted); }
+  .k-mat { border-radius: 2px; } .k-pill, .k-nl { border-radius: 6px; } .k-nl { background: var(--muted); }
+  .k-store { border-radius: 50% / 35%; } .k-group { border-radius: 4px; border-style: dashed !important; }
   .charts { display: grid; gap: 1.1rem; }
   .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.2rem; }
   .chart h3 { margin: 0 0 .6rem; }
@@ -157,7 +209,7 @@
   .seg:only-child { border-radius: 4px; }
   .seg:hover { outline: 2px solid var(--fg); outline-offset: 1px; }
   .bar-total { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-  #tip { position: fixed; z-index: 10; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: .35rem .6rem; border-radius: 6px; max-width: 340px; }
+  #tip { position: fixed; z-index: 10; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: .35rem .6rem; border-radius: 6px; max-width: 380px; white-space: pre-line; }
   table.res { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; table-layout: fixed; overflow: hidden; }
   table.res th, table.res td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-top: 1px solid var(--line); }
   table.res thead th { border-top: 0; font-weight: 700; background: var(--soft); }
@@ -197,6 +249,8 @@
     .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .row2 { grid-template-columns: 1fr; }
   }
+  /* Two operation graphs side by side need the room for their labels. */
+  @media (max-width: 960px) { #diagrams.ops { grid-template-columns: 1fr; row-gap: 1rem; } }
   @media (max-width: 760px) {
     .cards, #diagrams { grid-template-columns: 1fr; }
     #diagrams { row-gap: 1rem; }
@@ -231,7 +285,16 @@
 
   <section>
     <h2 data-i18n="arch">Architecture</h2>
-    <p class="small muted" data-i18n="arch-hint">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
+    <div class="bar arch-bar">
+      <span class="sw" role="group" aria-label="View"><button type="button" data-view="ops" aria-pressed="true" data-i18n="view-ops">Operations</button><button type="button" data-view="overview" aria-pressed="false" data-i18n="view-overview">Overview</button></span>
+      <span class="dims" data-only="ops"><span data-i18n="dims">Dimensions</span> <span class="sw" role="group"><button type="button" data-dims="sym" aria-pressed="true" data-i18n="dims-sym">symbols</button><button type="button" data-dims="num" aria-pressed="false" data-i18n="dims-num">numbers</button></span></span>
+      <span data-only="ops"><button type="button" class="plain" id="ops-open" data-i18n="ops-open">Open all groups</button> <button type="button" class="plain" id="ops-close" data-i18n="ops-close">Close all groups</button></span>
+    </div>
+    <div data-only="ops">
+      <p class="small muted" data-i18n="ops-hint">Read from top to bottom. The thick line is the residual stream: each sublayer reads it and adds its output back at +. Every wire shows its tensor shape, with s tokens. Click a group with + to see its operations; hover anything for the full shapes and parameter counts.</p>
+      <div class="legend ops-legend"><span id="ops-colors"></span><span data-i18n="ops-legend"><span class="lg"><b class="k-mat"></b>weight matrix (height = input, width = output)</span><span class="lg"><b class="k-pill"></b>step without weights</span><span class="lg"><b class="k-nl"></b>non-linear step</span><span class="lg"><b class="k-store"></b>kept between tokens</span><span class="lg"><b class="k-group"></b>repeated group</span></span></div>
+    </div>
+    <p class="small muted" data-only="overview" hidden data-i18n="arch-hint">Circles are query heads; the bar under each group is the key/value head they share. Filled squares are the experts active for one token.</p>
     <div id="diagrams"></div>
   </section>
 
@@ -273,7 +336,7 @@
         <dt>N<sub>norm</sub></dt><dd>norms per layer</dd>
         <dt>T, B</dt><dd>inference: tokens per sequence, concurrent sequences</dd>
         <dt>w<sub>bits</sub>, kv<sub>bits</sub></dt><dd>bits per weight, bits per KV-cache element</dd>
-        <dt>b, s</dt><dd>training: micro-batch size, sequence length</dd>
+        <dt>b, s</dt><dd>training: micro-batch size, sequence length (in the operation graph, s is any number of tokens)</dd>
         <dt>b<sub>w</sub>, b<sub>g</sub>, b<sub>m</sub></dt><dd>bytes per weight, per gradient, per master-weight copy</dd>
         <dt>n<sub>st</sub>, b<sub>st</sub></dt><dd>optimizer states per parameter, bytes per state</dd>
         <dt>b<sub>a</sub></dt><dd>bytes per activation element</dd>

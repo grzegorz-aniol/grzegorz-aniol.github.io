@@ -22,7 +22,8 @@ Rules:
 - `js/expr.js` - formula evaluator and number formatting
 - `js/model.js` - architecture fields and Hugging Face `config.json` conversion
 - `js/engine.js` - all calculations, as formula rows
-- `js/viz.js` - architecture schematic (SVG) and stacked bars
+- `js/viz.js` - overview schematic (SVG) and stacked bars
+- `js/opgraph.js` - operation graph (SVG): operations in order, tensor shapes, groups that open on click
 - `js/gguf.js` - reads the architecture and exact tensor count from a GGUF header (HTTP range requests, no weights, split files merged), for repos without `config.json`
 - `js/hub.js` - owner model lists from the Hugging Face Hub, without quantized copies, adapters and tokenizers
 - `js/spec.js` - model spec export and strict import (Copy spec / Paste)
